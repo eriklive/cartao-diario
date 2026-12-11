@@ -21,7 +21,8 @@ export type NomeIcone =
   | 'arquivo'
   | 'cadeado'
   | 'lista'
-  | 'busca';
+  | 'busca'
+  | 'alerta';
 
 /** Ícones de contorno 1,75 px, cantos arredondados. Sempre decorativos: o texto ou `aria-label` vai no botão. */
 @Component({
@@ -121,6 +122,10 @@ export type NomeIcone =
         @case ('busca') {
           <circle cx="11" cy="11" r="6" />
           <path d="M15.5 15.5L20 20" />
+        }
+        @case ('alerta') {
+          <path d="M10.3 4.6L2.9 17.5a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.7 4.6a2 2 0 0 0-3.4 0z" />
+          <path d="M12 9.5v4M12 17h.01" />
         }
       }
     </svg>
