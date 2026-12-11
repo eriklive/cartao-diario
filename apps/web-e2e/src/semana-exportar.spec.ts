@@ -98,6 +98,53 @@ test('exporta PDF e planilha gerados no aparelho', async ({ page }) => {
   expect(textos).toContain('Subseção');
   expect(textos).toContain('Mente Sábia');
   expect(textos).not.toContain('Habilidades (0–7)');
+  expect(textos).toContain('Agiu (S/N)');
+  expect(textos).not.toContain('Seguiu');
+});
+
+test('anotações do dia só saem na planilha com a opção marcada, que sempre abre desmarcada', async ({ page }) => {
+  await preencherSemana(page);
+  const anotacao = page.getByRole('textbox', { name: 'Anotação do dia' });
+  await anotacao.fill('Diário secreto do domingo');
+  await anotacao.blur();
+  await expect(page.getByText('Salvo neste celular')).toBeVisible();
+
+  await page.goto('./exportar');
+  const opcao = page.getByRole('checkbox', { name: 'Anotações do dia (seu diário)' });
+  const ajuda = page.getByText('Quem receber o arquivo vai ler o que você escreveu.');
+  await expect(opcao).not.toBeChecked();
+  await expect(ajuda).toBeHidden();
+
+  const gerarPlanilha = async () => {
+    await page.getByRole('button', { name: 'Gerar planilha' }).click();
+    const folha = page.getByRole('dialog', { name: 'Arquivo pronto' });
+    const [xlsx] = await Promise.all([
+      page.waitForEvent('download'),
+      folha.getByRole('button', { name: 'Baixar' }).click(),
+    ]);
+    const planilha = await readFile(await xlsx.path());
+    await folha.getByRole('button', { name: 'Fechar' }).click();
+    return lerDoZip(planilha, 'xl/sharedStrings.xml');
+  };
+
+  await page.getByText('XLS', { exact: true }).click();
+  const sem = await gerarPlanilha();
+  expect(sem).not.toContain('Diário secreto do domingo');
+  expect(sem).not.toContain('Anotação do dia');
+
+  await opcao.check();
+  await expect(ajuda).toBeVisible();
+  await expect(opcao).toHaveAccessibleDescription('Quem receber o arquivo vai ler o que você escreveu.');
+  await verificarAcessibilidade(page);
+  const com = await gerarPlanilha();
+  expect(com).toContain('Anotação do dia');
+  expect(com).toContain('Diário secreto do domingo');
+
+  await page.getByRole('link', { name: 'Hoje' }).click();
+  await page.waitForURL('**/hoje');
+  await page.goBack();
+  await expect(opcao).not.toBeChecked();
+  await expect(ajuda).toBeHidden();
 });
 
 test('sem nada em "Incluir" não dá para gerar', async ({ page }) => {
