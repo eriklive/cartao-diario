@@ -1,4 +1,11 @@
-import { BACKUP_APP, BACKUP_SCHEMA_VERSION, BackupSchema, type Backup, type Dados } from '@cartao/shared/models';
+import {
+  BACKUP_APP,
+  BACKUP_SCHEMA_VERSION,
+  BackupSchema,
+  canonizarHabilidades,
+  type Backup,
+  type Dados,
+} from '@cartao/shared/models';
 import { normalizarResposta } from './registro';
 
 export function criarBackup(dados: Dados, agora: Date): Backup {
@@ -11,11 +18,53 @@ export function nomeArquivoBackup(data: string): string {
 
 export type LeituraBackup = { ok: true; backup: Backup } | { ok: false; erro: string };
 
+type Bruto = Record<string, unknown>;
+
+function ehObjeto(v: unknown): v is Bruto {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** Troca DEAR/MAN por DEAR MAN no campo `habilidades` de cada item, se for uma lista de textos. */
+function canonizarItens(lista: unknown): unknown {
+  if (!Array.isArray(lista)) return lista;
+  return lista.map((item: unknown) => {
+    if (!ehObjeto(item)) return item;
+    const habilidades = item['habilidades'];
+    if (!Array.isArray(habilidades) || !habilidades.every((h) => typeof h === 'string')) return item;
+    return { ...item, habilidades: canonizarHabilidades(habilidades) };
+  });
+}
+
+/**
+ * 1 → 2: H e habilidades passam a ser do dia (os campos dos registros viram legado,
+ * mantidos como estão), DEAR e MAN viram DEAR MAN e, se já havia registros,
+ * o aviso único de nomes fica pendente.
+ */
+function migrar1para2(bruto: Bruto): Bruto {
+  const dados = bruto['dados'];
+  if (!ehObjeto(dados)) return bruto;
+  const registros = dados['registros'];
+  const perfil = dados['perfil'];
+  const temRegistros = Array.isArray(registros) && registros.length > 0;
+  return {
+    ...bruto,
+    dados: {
+      ...dados,
+      registros: canonizarItens(registros),
+      dias: canonizarItens(dados['dias']),
+      perfil:
+        temRegistros && ehObjeto(perfil) && perfil['avisoNomesHabilidades'] === undefined
+          ? { ...perfil, avisoNomesHabilidades: 'pendente' }
+          : perfil,
+    },
+  };
+}
+
 /**
  * Migrações de versões antigas do backup: cada função leva da versão `n`
- * para `n + 1`. Vazio enquanto só existe a versão 1.
+ * para `n + 1`.
  */
-const MIGRACOES: Record<number, (bruto: Record<string, unknown>) => Record<string, unknown>> = {};
+const MIGRACOES: Record<number, (bruto: Bruto) => Bruto> = { 1: migrar1para2 };
 
 const NAO_E_BACKUP = 'Este arquivo não é um backup do Cartão Diário.';
 
@@ -33,7 +82,7 @@ export function lerBackup(conteudo: unknown): LeituraBackup {
     return { ok: false, erro: NAO_E_BACKUP };
   }
 
-  let atual = bruto as Record<string, unknown>;
+  let atual = bruto as Bruto;
   let versao = atual['schemaVersion'];
   if (typeof versao !== 'number' || !Number.isInteger(versao) || versao < 1) {
     return { ok: false, erro: NAO_E_BACKUP };
@@ -68,7 +117,8 @@ export function lerBackup(conteudo: unknown): LeituraBackup {
       ...resultado.data,
       dados: {
         ...dados,
-        registros: dados.registros.map((r) => ({ ...r, ...normalizarResposta(r) })),
+        // Só zera "seguiu" sem impulso: H e habilidades legados nunca são apagados.
+        registros: dados.registros.map(normalizarResposta),
       },
     },
   };

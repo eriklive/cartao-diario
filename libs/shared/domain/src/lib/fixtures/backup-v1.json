@@ -1,0 +1,98 @@
+{
+  "app": "cartao-diario",
+  "schemaVersion": 1,
+  "exportadoEm": "2026-10-18T21:04:00.000Z",
+  "dados": {
+    "perfil": {
+      "nome": "Ana",
+      "lembrete": {
+        "ativo": true,
+        "horario": "21:00"
+      },
+      "onboardingConcluidoEm": "2026-10-18T21:04:00.000Z",
+      "atualizadoEm": "2026-10-18T21:04:00.000Z"
+    },
+    "comportamentos": [
+      {
+        "id": "6f1c2b1e-3a4d-4b5c-9d8e-1f2a3b4c5d01",
+        "tipo": "impulso",
+        "chave": "me-matar",
+        "nome": "Me matar",
+        "ordem": 0,
+        "ativoDesde": "2026-10-12",
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      },
+      {
+        "id": "6f1c2b1e-3a4d-4b5c-9d8e-1f2a3b4c5d02",
+        "tipo": "impulso",
+        "chave": "me-ferir",
+        "nome": "Me ferir",
+        "ordem": 1,
+        "ativoDesde": "2026-10-12",
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      },
+      {
+        "id": "6f1c2b1e-3a4d-4b5c-9d8e-1f2a3b4c5d03",
+        "tipo": "impulso",
+        "chave": "usar-drogas",
+        "nome": "Usar drogas",
+        "ordem": 2,
+        "ativoDesde": "2026-10-12",
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      },
+      {
+        "id": "6f1c2b1e-3a4d-4b5c-9d8e-1f2a3b4c5d04",
+        "tipo": "alvo",
+        "nome": "Comer compulsivamente",
+        "ordem": 0,
+        "ativoDesde": "2026-10-12",
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      }
+    ],
+    "dias": [
+      {
+        "data": "2026-10-16",
+        "concluidoEm": "2026-10-18T21:04:00.000Z",
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      }
+    ],
+    "registros": [
+      {
+        "data": "2026-10-17",
+        "comportamentoId": "6f1c2b1e-3a4d-4b5c-9d8e-1f2a3b4c5d02",
+        "intensidade": 3,
+        "seguiu": false,
+        "usoHabilidade": 5,
+        "habilidades": ["interpessoal.dear", "interpessoal.man", "tolerancia.tip"],
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      },
+      {
+        "data": "2026-10-17",
+        "comportamentoId": "6f1c2b1e-3a4d-4b5c-9d8e-1f2a3b4c5d04",
+        "intensidade": 2,
+        "seguiu": true,
+        "usoHabilidade": 2,
+        "habilidades": [],
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      },
+      {
+        "data": "2026-10-18",
+        "comportamentoId": "6f1c2b1e-3a4d-4b5c-9d8e-1f2a3b4c5d01",
+        "intensidade": 0,
+        "seguiu": false,
+        "usoHabilidade": 0,
+        "habilidades": [],
+        "criadoEm": "2026-10-18T21:04:00.000Z",
+        "atualizadoEm": "2026-10-18T21:04:00.000Z"
+      }
+    ],
+    "fechamentos": []
+  }
+}
