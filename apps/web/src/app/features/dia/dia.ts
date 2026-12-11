@@ -5,6 +5,7 @@ import {
   NOMES_DIAS,
   diaDaSemana,
   diferencaEmDias,
+  estaOculto,
   formatarDiaMes,
   podeEditarDia,
   registrosDoDia,
@@ -30,6 +31,8 @@ interface Linha {
   comportamento: Comportamento;
   marcado: boolean;
   resumo: string;
+  /** Oculto do registro, mas na página porque o dia já tem resposta dele. */
+  oculto: boolean;
 }
 
 @Component({
@@ -69,7 +72,7 @@ export class DiaPagina {
     const linhas: Linha[] = visiveisNoDia(this.store.comportamentos(), this.data(), new Set(registros.keys())).map(
       (c) => {
         const r = registros.get(c.id);
-        return { comportamento: c, marcado: !!r, resumo: resumirResposta(r) };
+        return { comportamento: c, marcado: !!r, resumo: resumirResposta(r), oculto: estaOculto(c) };
       },
     );
     return [

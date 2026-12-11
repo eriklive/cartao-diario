@@ -55,6 +55,12 @@
       }
     </fieldset>
 
+    @if (store.impulsoOculto(); as oculto) {
+      <p class="cd-aviso">
+        “{{ oculto.nome }}” está oculto. Ele só aparece no arquivo nas semanas em que tiver registro.
+      </p>
+    }
+
     <button
       type="button"
       class="cd-botao cd-botao--primario cd-botao--largo"

@@ -28,7 +28,7 @@ const INCLUSOES: { chave: keyof Inclusoes; rotulo: string }[] = [
   styleUrl: './exportar.scss',
 })
 export class ExportarPagina {
-  private readonly store = inject(CartaoStore);
+  protected readonly store = inject(CartaoStore);
   private readonly exportacao = inject(Exportacao);
   private readonly arquivos = inject(Arquivos);
   private readonly avisos = inject(Avisos);

@@ -61,6 +61,9 @@
               <button type="button" class="textos" (click)="abrir(l.comportamento)">
                 <span class="nome">{{ l.comportamento.nome }}</span>
                 <span class="resumo">{{ l.resumo }}</span>
+                @if (l.oculto) {
+                  <span class="resumo">Oculto no registro. Aparece aqui porque este dia já tem resposta.</span>
+                }
               </button>
               @if (l.marcado) {
                 <button
