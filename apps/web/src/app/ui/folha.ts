@@ -103,7 +103,7 @@ let folhasAbertas = 0;
     }
   `,
   template: `
-    <dialog #dialogo [attr.aria-labelledby]="rotuladoPor()" (cancel)="aoCancelar($event)">
+    <dialog #dialogo [attr.aria-labelledby]="rotuladoPor()" (cancel)="aoCancelar($event)" (close)="aoFecharSozinho()">
       <div class="corpo"><ng-content /></div>
       <div class="rodape"><ng-content select="[cdFolhaRodape]" /></div>
     </dialog>
@@ -161,6 +161,18 @@ export class Folha {
     this.fechar.emit();
   }
 
+  /**
+   * O navegador fechou o `<dialog>` sem `cancel` (Chrome com `CloseWatcher`
+   * sem ativação recente). Se o pai ainda o tem como aberto, limpa a trava de
+   * rolagem e a entrada do histórico e avisa o pai, para não ficar dessincronizado.
+   * Quando quem fechou foi a própria folha, `aberta` já é `false` e nada acontece.
+   */
+  aoFecharSozinho(): void {
+    if (!this.aberta()) return;
+    this.depoisDeFechar();
+    this.fechar.emit();
+  }
+
   /** Toque no fundo escurecido: o alvo é o próprio `<dialog>`, fora do retângulo dele. */
   aoClicar(evento: MouseEvent): void {
     const el = this.dialogo().nativeElement;
@@ -192,6 +204,11 @@ export class Folha {
 
   private fecharDialogo(el: HTMLDialogElement): void {
     el.close();
+    this.depoisDeFechar();
+  }
+
+  /** Destrava a rolagem, consome a entrada do histórico e devolve o foco. */
+  private depoisDeFechar(): void {
     this.destravarRolagem();
     if (this.entradaNoHistorico && this.historico?.state?.[MARCA_HISTORICO]) {
       this.ignorarPopstate = true;

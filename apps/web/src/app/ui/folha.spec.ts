@@ -109,6 +109,34 @@ describe('cd-folha', () => {
     expect(back).toHaveBeenCalledTimes(1);
   });
 
+  it('se o navegador fecha o <dialog> sozinho (sem cancel), destrava, consome a entrada e avisa o pai', async () => {
+    const { host, dialogo, back, abrir, fixture } = await montar();
+    await abrir();
+    // CloseWatcher sem ativação recente: fecha direto e só dispara `close`.
+    dialogo.close();
+    dialogo.dispatchEvent(new Event('close'));
+    await fixture.whenStable();
+    expect(host.fechamentos).toBe(1);
+    expect(host.aberta()).toBe(false);
+    expect(document.documentElement.classList.contains(CLASSE_ROLAGEM_TRAVADA)).toBe(false);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(history.state?.cdFolha).toBeFalsy();
+    expect(document.activeElement).toBe(host.abridor().nativeElement);
+
+    // Reabre normalmente depois.
+    await abrir();
+    expect(dialogo.open).toBe(true);
+  });
+
+  it('o close disparado pelo próprio fechamento não emite fechar de novo', async () => {
+    const { host, dialogo, back, abrir, fechar } = await montar();
+    await abrir();
+    await fechar();
+    dialogo.dispatchEvent(new Event('close'));
+    expect(host.fechamentos).toBe(0);
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
   it('destruída aberta, não chama history.back() e solta a trava de rolagem', async () => {
     const { fixture, back, abrir } = await montar();
     await abrir();

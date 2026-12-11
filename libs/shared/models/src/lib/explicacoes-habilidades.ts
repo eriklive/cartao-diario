@@ -38,7 +38,7 @@ export const EXPLICACOES_HABILIDADES: Readonly<Record<string, ExplicacaoHabilida
   },
   'atencao-plena.descreva': {
     paraQueServe: 'Colocar em palavras simples o que você percebeu, separando o fato da opinião sobre ele.',
-    quandoUsar: 'Quando uma situação parece maior do que é ou você se pega tirando conclusões rápidas.',
+    quandoUsar: 'Quando é difícil separar o que aconteceu do que você concluiu sobre isso.',
   },
   'atencao-plena.participe': {
     paraQueServe: 'Entrar de corpo inteiro no que você está fazendo, sem ficar se assistindo de fora.',
@@ -102,17 +102,18 @@ export const EXPLICACOES_HABILIDADES: Readonly<Record<string, ExplicacaoHabilida
   'caminho-do-meio.aumentar-comportamento': {
     paraQueServe:
       'Fazer um comportamento desejado aparecer mais vezes, notando e valorizando cada vez que ele acontece.',
-    quandoUsar: 'Quando você quer firmar um hábito novo, seu ou na convivência com alguém.',
+    quandoUsar: 'Quando você quer firmar um hábito novo, em você ou na convivência com alguém.',
   },
   'caminho-do-meio.diminuir-comportamento': {
     paraQueServe:
       'Fazer um comportamento indesejado aparecer menos, tirando o que o alimenta e oferecendo uma alternativa.',
-    quandoUsar: 'Quando um hábito, seu ou da convivência, está trazendo problemas e você quer que ele perca força.',
+    quandoUsar:
+      'Quando um hábito, seu ou de alguém com quem você convive, está trazendo problemas e você quer que ele perca força.',
   },
 
   /* Regulação Emocional */
   'regulacao.verificar-fatos': {
-    paraQueServe: 'Conferir se a emoção combina com o que de fato aconteceu, e não só com o que você imaginou.',
+    paraQueServe: 'Conferir se a emoção combina com o que de fato aconteceu, e não só com a sua interpretação.',
     quandoUsar: 'Quando uma emoção chega forte e você não tem certeza se entendeu bem a situação.',
   },
   'regulacao.acao-oposta': {
@@ -137,7 +138,7 @@ export const EXPLICACOES_HABILIDADES: Readonly<Record<string, ExplicacaoHabilida
   },
   'regulacao.abc-saber': {
     sigla:
-      'Junta Acumular emoções positivas, Construir maestria e Antecipação (o ABC) com cuidados básicos do corpo (o SABER), como saúde, alimentação, sono, exercício e distância de substâncias que alteram o humor.',
+      'Junta Acumular emoções positivas, Construir maestria e Antecipação com cuidados básicos do corpo, como saúde, alimentação, sono, exercício e distância de substâncias que alteram o humor.',
     paraQueServe: 'Deixar você menos vulnerável a emoções intensas, cuidando do corpo e da rotina.',
     quandoUsar: 'Quando cansaço, fome, dor ou noites mal dormidas estão deixando tudo mais difícil.',
   },
@@ -173,19 +174,19 @@ export const EXPLICACOES_HABILIDADES: Readonly<Record<string, ExplicacaoHabilida
   },
   'tolerancia.autoacalmando-se': {
     paraQueServe: 'Oferecer conforto a si pelos sentidos, com algo bom de ver, ouvir, cheirar, provar ou tocar.',
-    quandoUsar: 'Quando você precisa de acolhimento num momento de dor e não tem ninguém por perto.',
+    quandoUsar: 'Quando a dor está forte e você precisa de um pouco de acolhimento agora.',
     crise: true,
   },
   'tolerancia.melhore-o-momento': {
     sigla:
-      'Reúne jeitos de tornar o momento mais suportável, como imaginar um lugar seguro, buscar sentido no que dói, relaxar, se encorajar e fazer uma pausa curta.',
+      'Reúne jeitos de tornar o momento mais suportável, como imaginar um lugar seguro, buscar sentido no que dói, relaxar o corpo, focar numa coisa de cada vez, fazer uma pausa curta e se encorajar.',
     paraQueServe: 'Deixar um momento difícil um pouco mais leve enquanto ele não passa.',
-    quandoUsar: 'Quando não dá para mudar a situação agora e você precisa atravessá-la até ela melhorar.',
+    quandoUsar: 'Quando não dá para mudar a situação agora e você precisa atravessar o momento enquanto ele dura.',
     crise: true,
   },
   'tolerancia.aceitacao-radical': {
     paraQueServe:
-      'Reconhecer de verdade uma realidade que não dá para mudar, para gastar menos energia brigando com ela.',
+      'Reconhecer de verdade uma realidade que não dá para mudar agora, sem precisar aprovar nem concordar com ela, para gastar menos energia brigando com ela.',
     quandoUsar: 'Quando você se pega repetindo que algo não era para ter acontecido.',
   },
   'tolerancia.voltar-a-mente': {
@@ -194,7 +195,7 @@ export const EXPLICACOES_HABILIDADES: Readonly<Record<string, ExplicacaoHabilida
   },
   'tolerancia.estar-disposto': {
     paraQueServe: 'Fazer o que a situação pede, de forma aberta, em vez de cruzar os braços ou tentar controlar tudo.',
-    quandoUsar: 'Quando bate a vontade de desistir, de emburrar ou de forçar as coisas do seu jeito.',
+    quandoUsar: 'Quando bate a vontade de desistir, de se fechar ou de forçar as coisas do seu jeito.',
   },
   'tolerancia.meio-sorriso': {
     paraQueServe: 'Usar o rosto e as mãos para dar ao corpo uma postura mais aberta diante do que está acontecendo.',

@@ -115,3 +115,29 @@ test('ocultar e mostrar “Usar drogas” sem perder registros', async ({ page }
   await page.goto('./dia/2026-10-18');
   await expect(page.getByRole('button', { name: 'Marcar Usar drogas' })).toBeVisible();
 });
+
+test('se a gravação do interruptor falha, ele volta ao estado anterior e aparece o aviso', async ({ page }) => {
+  await configurar(page, ['Gastar demais']);
+  await page.goto('./ajustes/comportamentos');
+  const interruptor = page.getByRole('switch', { name: 'Mostrar “Usar drogas” no registro' });
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<typeof original>) {
+      if (this.name === 'comportamentos') throw new DOMException('Cheio', 'QuotaExceededError');
+      return original.apply(this, args);
+    };
+  });
+
+  await interruptor.click();
+  await page.getByRole('dialog', { name: 'Ocultar “Usar drogas”?' }).getByRole('button', { name: 'Ocultar' }).click();
+  await expect(page.getByText('Não deu para salvar o ajuste. Tente de novo.')).toBeVisible();
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Aparece no registro')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Mostrar “Usar drogas” no registro' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+});
