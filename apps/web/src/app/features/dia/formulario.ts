@@ -1,13 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { Router } from '@angular/router';
-import {
-  ESCALA_USO_HABILIDADE,
-  INTENSIDADE_MAX,
-  MODULOS_HABILIDADES,
-  nomeHabilidade,
-  type RespostaRegistro,
-} from '@cartao/shared/models';
+import { INTENSIDADE_MAX, type RespostaRegistro } from '@cartao/shared/models';
 import {
   NOMES_DIAS,
   RESPOSTA_EM_BRANCO,
@@ -24,14 +18,6 @@ import { Avisos } from '../../ui/avisos';
 import { Dialogo } from '../../ui/dialogo';
 import { Icone } from '../../ui/icone';
 import { corIntensidade } from '../../ui/intensidade';
-
-/** H e habilidades ainda no formulário por comportamento, até os blocos do dia. */
-type RespostaDoFormulario = Required<RespostaRegistro>;
-
-const EM_BRANCO: RespostaDoFormulario = { ...RESPOSTA_EM_BRANCO, usoHabilidade: 0, habilidades: [] };
-
-/** Nível de uso a partir do qual o formulário libera escolher habilidades. */
-const USO_MINIMO_PARA_HABILIDADES = 4;
 
 @Component({
   selector: 'cd-formulario',
@@ -66,10 +52,9 @@ export class FormularioPagina implements OnInit {
     return `${NOMES_DIAS[diaDaSemana(d)]}, ${formatarDiaMes(d)}${distancia === 0 ? ' · hoje' : distancia === 1 ? ' · ontem' : ''}`;
   });
 
-  protected readonly resposta = signal<RespostaDoFormulario>({ ...EM_BRANCO, habilidades: [] });
+  protected readonly resposta = signal<RespostaRegistro>({ ...RESPOSTA_EM_BRANCO });
   protected readonly nomeNovo = signal('');
   protected readonly erroNome = signal('');
-  protected readonly modulo = signal(0);
   protected readonly confirmandoLimpeza = signal(false);
   protected readonly salvando = signal(false);
 
@@ -77,31 +62,14 @@ export class FormularioPagina implements OnInit {
     v,
     cor: corIntensidade(v),
   }));
-  protected readonly escalaUso = ESCALA_USO_HABILIDADE;
-  protected readonly modulos = MODULOS_HABILIDADES;
 
   protected readonly temImpulso = computed(() => podeResponderSeguiu(this.resposta()));
-  protected readonly liberaHabilidades = computed(
-    () => this.temImpulso() && this.resposta().usoHabilidade >= USO_MINIMO_PARA_HABILIDADES,
-  );
   protected readonly mostrarApoio = computed(() => {
     const c = this.comportamento();
     return !!c && exigeApoio(this.resposta(), c);
   });
   protected readonly telefoneTerapeuta = this.store.telefoneTerapeuta;
 
-  protected readonly selecionadas = computed(() => new Set(this.resposta().habilidades));
-  protected readonly contagemPorModulo = computed(() =>
-    this.modulos.map((m) => m.habilidades.filter((h) => this.selecionadas().has(h.id)).length),
-  );
-  protected readonly textoHabilidades = computed(() => {
-    if (!this.temImpulso()) return 'Disponível quando o impulso for maior que 0.';
-    if (!this.liberaHabilidades())
-      return 'Disponível se você usou alguma habilidade (“Tentei, usei…” ou “Usei automaticamente…”).';
-    const sel = this.resposta().habilidades;
-    if (!sel.length) return 'Toque para marcar uma ou mais.';
-    return `${sel.length} ${sel.length === 1 ? 'selecionada' : 'selecionadas'}: ${sel.map(nomeHabilidade).join(', ')}`;
-  });
   protected readonly podeSalvar = computed(() => !this.ehNovo() || !!this.nomeNovo().trim());
 
   ngOnInit(): void {
@@ -117,34 +85,17 @@ export class FormularioPagina implements OnInit {
     }
     const existente = id ? this.store.registro(this.data(), id) : undefined;
     if (existente) {
-      const { intensidade, seguiu, usoHabilidade = 0, habilidades = [] } = existente;
-      this.resposta.set({ intensidade, seguiu, usoHabilidade, habilidades: [...habilidades] });
-      const primeiro = this.modulos.findIndex((m) => m.habilidades.some((h) => habilidades.includes(h.id)));
-      if (primeiro >= 0) this.modulo.set(primeiro);
+      const { intensidade, seguiu } = existente;
+      this.resposta.set({ intensidade, seguiu });
     }
   }
 
   escolherIntensidade(v: number): void {
-    this.resposta.update((r) => (v === 0 ? { ...EM_BRANCO, habilidades: [] } : { ...r, intensidade: v }));
+    this.resposta.update((r) => (v === 0 ? { ...RESPOSTA_EM_BRANCO } : { ...r, intensidade: v }));
   }
 
   escolherSeguiu(seguiu: boolean): void {
     this.resposta.update((r) => ({ ...r, seguiu }));
-  }
-
-  escolherUso(v: number): void {
-    this.resposta.update((r) => ({
-      ...r,
-      usoHabilidade: v,
-      habilidades: v < USO_MINIMO_PARA_HABILIDADES ? [] : r.habilidades,
-    }));
-  }
-
-  alternarHabilidade(id: string): void {
-    this.resposta.update((r) => ({
-      ...r,
-      habilidades: r.habilidades.includes(id) ? r.habilidades.filter((h) => h !== id) : [...r.habilidades, id],
-    }));
   }
 
   async salvar(): Promise<void> {

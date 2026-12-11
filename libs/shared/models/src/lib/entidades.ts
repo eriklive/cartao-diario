@@ -60,11 +60,10 @@ export const RegistroSchema = VersionadoSchema.extend({
 export type Registro = z.infer<typeof RegistroSchema>;
 
 /**
- * Respostas de um comportamento, sem os campos de controle.
- * H e habilidades ainda aceitos aqui enquanto o formulário por comportamento
- * os grava; saem quando os blocos do dia substituírem o formulário.
+ * Respostas de um comportamento, sem os campos de controle. H e habilidades
+ * são do dia (`Dia`); os legados do registro nunca vêm da resposta.
  */
-export type RespostaRegistro = Pick<Registro, 'intensidade' | 'seguiu' | 'usoHabilidade' | 'habilidades'>;
+export type RespostaRegistro = Pick<Registro, 'intensidade' | 'seguiu'>;
 
 export const ANOTACAO_MAX = 4000;
 

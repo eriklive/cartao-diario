@@ -16,7 +16,15 @@ import {
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { Avisos } from '../../ui/avisos';
 import { Dialogo } from '../../ui/dialogo';
+import { EscalaUso } from '../../ui/escala-uso';
 import { Icone } from '../../ui/icone';
+import { ListaHabilidades, type AlternarHabilidade } from '../../ui/lista-habilidades';
+
+/** Mudança ainda não gravada (estado otimista), para o dia da URL. */
+interface Pendente<T> {
+  data: string;
+  valor: T;
+}
 
 interface Linha {
   comportamento: Comportamento;
@@ -27,7 +35,7 @@ interface Linha {
 @Component({
   selector: 'cd-dia',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Dialogo, Icone],
+  imports: [RouterLink, Dialogo, EscalaUso, Icone, ListaHabilidades],
   templateUrl: './dia.html',
   styleUrl: './dia.scss',
 })
@@ -71,6 +79,31 @@ export class DiaPagina {
   });
   protected readonly marcados = computed(() => this.registros().size);
 
+  /* Habilidades e H do dia */
+
+  protected readonly rotuloHoje = computed(() => (this.data() === this.hoje() ? 'hoje' : 'neste dia'));
+  private readonly consolidado = computed(() => this.store.diaConsolidado(this.data()));
+  /** Toques ainda gravando, por habilidade; aparecem na hora e voltam se a gravação falhar. */
+  private readonly habilidadesPendentes = signal<Pendente<AlternarHabilidade>[]>([]);
+  private readonly usoPendente = signal<Pendente<number | null> | null>(null);
+  /** As gravações do dia vão uma de cada vez: cada uma parte do estado já gravado pela anterior. */
+  private fila: Promise<unknown> = Promise.resolve();
+
+  protected readonly habilidades = computed(() => {
+    const marcadas = new Set(this.consolidado().habilidades);
+    for (const p of this.habilidadesPendentes()) {
+      if (p.data !== this.data()) continue;
+      if (p.valor.marcada) marcadas.add(p.valor.id);
+      else marcadas.delete(p.valor.id);
+    }
+    return [...marcadas];
+  });
+  protected readonly uso = computed(() => {
+    const p = this.usoPendente();
+    return p && p.data === this.data() ? p.valor : this.consolidado().usoHabilidade;
+  });
+  protected readonly formatoAntigo = computed(() => this.consolidado().formatoAntigo);
+
   protected readonly desmarcando = signal<Comportamento | null>(null);
   protected readonly concluindo = signal(false);
 
@@ -96,6 +129,62 @@ export class DiaPagina {
     } catch (erro) {
       this.avisos.falha(erro);
     }
+  }
+
+  alternarHabilidade(mudanca: AlternarHabilidade): Promise<void> {
+    const data = this.data();
+    const pendente: Pendente<AlternarHabilidade> = { data, valor: mudanca };
+    this.habilidadesPendentes.update((l) => [...l, pendente]);
+    return this.enfileirar(async () => {
+      try {
+        await this.store.marcarHabilidadeDoDia(data, mudanca.id, mudanca.marcada);
+      } catch (erro) {
+        console.error(erro);
+        this.avisos.erro('Não deu para salvar a habilidade. Tente de novo.');
+      } finally {
+        this.habilidadesPendentes.update((l) => l.filter((p) => p !== pendente));
+      }
+    });
+  }
+
+  responderUso(valor: number | null): Promise<void> {
+    const data = this.data();
+    const anterior = this.uso();
+    const pendente: Pendente<number | null> = { data, valor };
+    this.usoPendente.set(pendente);
+    return this.enfileirar(async () => {
+      try {
+        await this.store.responderUsoDoDia(data, valor);
+        if (valor === null && anterior !== null) {
+          this.avisos.info('Resposta da escala apagada.', {
+            rotulo: 'Desfazer',
+            executar: () => void this.desfazerLimpeza(data, anterior),
+          });
+        }
+      } catch (erro) {
+        console.error(erro);
+        this.avisos.erro('Não deu para salvar a resposta da escala. Tente de novo.');
+      } finally {
+        if (this.usoPendente() === pendente) this.usoPendente.set(null);
+      }
+    });
+  }
+
+  private async desfazerLimpeza(data: string, valor: number): Promise<void> {
+    await this.enfileirar(async () => {
+      try {
+        await this.store.responderUsoDoDia(data, valor);
+      } catch (erro) {
+        console.error(erro);
+        this.avisos.erro('Não deu para salvar a resposta da escala. Tente de novo.');
+      }
+    });
+  }
+
+  private enfileirar(tarefa: () => Promise<void>): Promise<void> {
+    const proxima = this.fila.then(tarefa);
+    this.fila = proxima.catch(() => undefined);
+    return proxima;
   }
 
   async concluir(): Promise<void> {

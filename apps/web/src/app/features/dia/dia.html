@@ -88,6 +88,30 @@
         }
       </section>
     }
+
+    <section class="bloco" aria-labelledby="titulo-habilidades">
+      <h2 class="cd-rotulo-secao" id="titulo-habilidades">Habilidades usadas {{ rotuloHoje() }}</h2>
+      <p class="cd-ajuda">Marque as que você usou. Não precisa responder a escala abaixo antes.</p>
+      <cd-lista-habilidades
+        [marcadas]="habilidades()"
+        [rotuloDia]="rotuloHoje()"
+        (alternar)="alternarHabilidade($event)"
+      />
+    </section>
+
+    <section class="bloco" aria-labelledby="titulo-uso">
+      <h2 class="cd-rotulo-secao" id="titulo-uso">Uso de habilidades {{ rotuloHoje() }} · opcional</h2>
+      <p class="cd-ajuda" id="ajuda-uso">Se a escala não fizer sentido para você, pode pular.</p>
+      <cd-escala-uso
+        [valor]="uso()"
+        rotuladoPor="titulo-uso"
+        descritoPor="ajuda-uso"
+        (responder)="responderUso($event)"
+      />
+      @if (formatoAntigo()) {
+        <p class="cd-ajuda">Registrado no formato antigo, uma nota por comportamento: mostramos a maior nota do dia.</p>
+      }
+    </section>
   </div>
 
   <div class="cd-rodape">

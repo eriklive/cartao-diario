@@ -87,57 +87,6 @@
         </div>
       </fieldset>
     }
-
-    <fieldset [disabled]="!temImpulso()" [class.apagado]="!temImpulso()">
-      <legend class="cd-legenda">Uso de habilidades</legend>
-      @if (!temImpulso()) {
-        <p class="cd-ajuda dica">Disponível quando o impulso for maior que 0.</p>
-      }
-      <div class="cd-grade duas">
-        @for (e of escalaUso; track e.valor) {
-          <button
-            type="button"
-            class="cd-opcao cartao-opcao"
-            [attr.aria-pressed]="temImpulso() && resposta().usoHabilidade === e.valor"
-            (click)="escolherUso(e.valor)"
-          >
-            {{ e.rotulo }}
-          </button>
-        }
-      </div>
-    </fieldset>
-
-    <fieldset [disabled]="!liberaHabilidades()" [class.apagado]="!liberaHabilidades()">
-      <legend class="cd-legenda">Quais habilidades você usou?</legend>
-      <p class="cd-ajuda dica" aria-live="polite">{{ textoHabilidades() }}</p>
-      <div class="modulos" role="group" aria-label="Módulos de habilidades">
-        @for (m of modulos; track m.id; let i = $index) {
-          <button type="button" class="modulo" [attr.aria-pressed]="modulo() === i" (click)="modulo.set(i)">
-            {{ m.nome }}
-            @if (contagemPorModulo()[i]; as n) {
-              <span class="contagem" [attr.aria-label]="n + (n === 1 ? ' selecionada' : ' selecionadas')">{{ n }}</span>
-            }
-          </button>
-        }
-      </div>
-      <div class="cd-grade duas">
-        @for (h of modulos[modulo()].habilidades; track h.id) {
-          <button
-            type="button"
-            class="habilidade"
-            [attr.aria-pressed]="selecionadas().has(h.id)"
-            (click)="alternarHabilidade(h.id)"
-          >
-            <span class="caixa" aria-hidden="true">
-              @if (selecionadas().has(h.id)) {
-                <cd-icone nome="check" [tamanho]="14" [espessura]="3.5" />
-              }
-            </span>
-            {{ h.nome }}
-          </button>
-        }
-      </div>
-    </fieldset>
   </div>
 
   <div class="cd-rodape">

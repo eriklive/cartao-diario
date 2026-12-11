@@ -28,13 +28,9 @@ export function rotuloUsoHabilidade(valor: number): string {
   return ESCALA_USO_HABILIDADE[valor]?.rotulo ?? String(valor);
 }
 
-/** Linha de resumo da lista do dia. */
+/** Linha de resumo da lista do dia. H e habilidades são do dia e não entram aqui. */
 export function resumirResposta(r: RespostaRegistro | undefined): string {
   if (!r) return 'Não registrado · conta como 0';
   if (r.intensidade === 0) return 'Impulso 0 · sem impulso';
-  const n = r.habilidades?.length ?? 0;
-  const partes = [`Impulso ${r.intensidade}`, r.seguiu ? 'seguiu' : 'não seguiu'];
-  if (n) partes.push(`${n} ${n === 1 ? 'habilidade' : 'habilidades'}`);
-  else if (r.usoHabilidade !== undefined) partes.push(rotuloUsoHabilidade(r.usoHabilidade));
-  return partes.join(' · ');
+  return [`Impulso ${r.intensidade}`, r.seguiu ? 'seguiu' : 'não seguiu'].join(' · ');
 }

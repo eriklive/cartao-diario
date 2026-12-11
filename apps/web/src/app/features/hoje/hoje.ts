@@ -71,15 +71,7 @@ export class HojePagina {
       .flatMap((r) => {
         const c = porId.get(r.comportamentoId);
         if (!c) return [];
-        const n = r.habilidades?.length ?? 0;
-        return [
-          {
-            id: c.id,
-            nome: c.nome,
-            intensidade: r.intensidade,
-            detalhe: n ? `${n} ${n === 1 ? 'habilidade' : 'habilidades'}` : '',
-          },
-        ];
+        return [{ id: c.id, nome: c.nome, intensidade: r.intensidade }];
       })
       .sort((a, b) => b.intensidade - a.intensidade);
   });

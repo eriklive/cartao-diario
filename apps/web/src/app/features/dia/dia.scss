@@ -191,3 +191,10 @@
   font-size: 15px;
   font-weight: 700;
 }
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+}

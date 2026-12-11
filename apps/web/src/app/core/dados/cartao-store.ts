@@ -61,9 +61,6 @@ function substituirPor<T>(lista: T[], novos: T[] | undefined, id: (x: T) => stri
   return [...porId.values()];
 }
 
-/** A resposta traz H ou habilidades por comportamento (formato antigo, ainda usado pelo formulário). */
-const trazLegado = (r: RespostaRegistro) => r.usoHabilidade !== undefined || r.habilidades !== undefined;
-
 const VAZIO: Dados = { perfil: null, comportamentos: [], registros: [], dias: [], fechamentos: [] };
 
 function mesclar(d: Dados, m: Mudancas): Dados {
@@ -215,7 +212,7 @@ export class CartaoStore {
   }
 
   async salvarResposta(data: DataLocal, comportamentoId: string, resposta: RespostaRegistro): Promise<void> {
-    await this.gravarRegistro(this.montarRegistro(data, comportamentoId, resposta), trazLegado(resposta));
+    await this.gravarRegistro(this.montarRegistro(data, comportamentoId, resposta));
   }
 
   /** Desmarcar ou limpar: o item volta a contar como 0 naquele dia. */
@@ -244,9 +241,7 @@ export class CartaoStore {
       atualizadoEm: agora,
     };
     if (resposta) {
-      await this.gravarRegistro(this.montarRegistro(ativoDesde, alvo.id, resposta), trazLegado(resposta), {
-        comportamentos: [alvo],
-      });
+      await this.gravarRegistro(this.montarRegistro(ativoDesde, alvo.id, resposta), { comportamentos: [alvo] });
     } else await this.salvar({ comportamentos: [alvo] });
     return alvo;
   }
@@ -353,15 +348,14 @@ export class CartaoStore {
 
   /**
    * Resposta de um comportamento. Monta o registro campo a campo: H e habilidades
-   * legados do registro existente são preservados, a não ser que a resposta
-   * traga os seus (o formulário por comportamento, até a #21).
+   * legados do registro existente são preservados (nunca vêm da resposta).
    */
   private montarRegistro(data: DataLocal, comportamentoId: string, resposta: RespostaRegistro): Registro {
     const agora = this.relogio.instante();
     const existente = this.registrosBrutos().get(chave(data, comportamentoId));
     const { intensidade, seguiu } = normalizarResposta(resposta);
-    const usoHabilidade = resposta.usoHabilidade !== undefined ? resposta.usoHabilidade : existente?.usoHabilidade;
-    const habilidades = resposta.habilidades !== undefined ? resposta.habilidades : existente?.habilidades;
+    const usoHabilidade = existente?.usoHabilidade;
+    const habilidades = existente?.habilidades;
     return {
       data,
       comportamentoId,
@@ -377,13 +371,11 @@ export class CartaoStore {
   /**
    * Grava o registro. Se o dia ainda está no formato antigo, materializa o
    * `Dia` na mesma transação, para que o que a pessoa vê não mude com a
-   * gravação. Exceção de transição: se a resposta traz H ou habilidades (o
-   * formulário por comportamento, até a #21), o dia continua derivado dos
-   * registros, senão as próximas edições do formulário deixariam de contar.
+   * gravação.
    */
-  private async gravarRegistro(registro: Registro, legado: boolean, extras: Mudancas = {}): Promise<void> {
+  private async gravarRegistro(registro: Registro, extras: Mudancas = {}): Promise<void> {
     const mudancas: Mudancas = { ...extras, registros: [...(extras.registros ?? []), registro] };
-    if (legado || this.diaNoModeloNovo(registro.data)) await this.salvar(mudancas);
+    if (this.diaNoModeloNovo(registro.data)) await this.salvar(mudancas);
     else await this.gravarDia(registro.data, {}, mudancas);
   }
 

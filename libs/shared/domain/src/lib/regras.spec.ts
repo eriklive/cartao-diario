@@ -67,17 +67,25 @@ describe('regras do formulário', () => {
     expect(exigeApoio({ intensidade: 5 }, {})).toBe(false);
   });
 
-  it('resume a resposta para a lista do dia', () => {
+  it('resume a resposta para a lista do dia, sem citar H nem habilidades (são do dia)', () => {
     expect(resumirResposta(undefined)).toBe('Não registrado · conta como 0');
-    expect(resumirResposta({ intensidade: 0, seguiu: false, usoHabilidade: 0, habilidades: [] })).toBe(
-      'Impulso 0 · sem impulso',
-    );
-    expect(resumirResposta({ intensidade: 3, seguiu: false, usoHabilidade: 5, habilidades: ['a.b', 'c.d'] })).toBe(
-      'Impulso 3 · não seguiu · 2 habilidades',
-    );
-    expect(resumirResposta({ intensidade: 1, seguiu: true, usoHabilidade: 2, habilidades: [] })).toBe(
-      'Impulso 1 · seguiu · Pensei, não usei, mas gostaria',
-    );
+    expect(resumirResposta({ intensidade: 0, seguiu: false })).toBe('Impulso 0 · sem impulso');
+    const legado = registro({
+      data: '2026-10-15',
+      comportamentoId: 'c1',
+      intensidade: 3,
+      usoHabilidade: 5,
+      habilidades: ['a.b', 'c.d'],
+    });
+    expect(resumirResposta(legado)).toBe('Impulso 3 · não seguiu');
+    const comH = registro({
+      data: '2026-10-15',
+      comportamentoId: 'c1',
+      intensidade: 1,
+      seguiu: true,
+      usoHabilidade: 2,
+    });
+    expect(resumirResposta(comH)).toBe('Impulso 1 · seguiu');
     expect(resumirResposta({ intensidade: 2, seguiu: false })).toBe('Impulso 2 · não seguiu');
   });
 });

@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { lerBackup } from '@cartao/shared/domain';
+import { habilidadesMaisUsadas, lerBackup } from '@cartao/shared/domain';
 import { Relogio } from '../relogio';
 import { CartaoRepository } from './cartao-repository';
 import { CartaoStore, ErroDeValidacao } from './cartao-store';
@@ -32,7 +32,7 @@ async function criarStore(repo = new IndexedDbCartaoRepository(new BancoCartao(`
   return { store, repo };
 }
 
-const resposta = { intensidade: 3, seguiu: false, usoHabilidade: 5, habilidades: ['atencao-plena.mente-sabia'] };
+const resposta = { intensidade: 3, seguiu: false };
 
 describe('CartaoStore', () => {
   it('começa vazio e sem configuração', async () => {
@@ -66,20 +66,13 @@ describe('CartaoStore', () => {
     await store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
     const ferir = store.impulsos()[1];
 
-    // H não corta mais as habilidades (são do dia); só "seguiu" depende do impulso.
-    await store.salvarResposta('2026-10-16', ferir.id, { ...resposta, usoHabilidade: 2 });
-    expect(store.registro('2026-10-16', ferir.id)).toMatchObject({
-      intensidade: 3,
-      usoHabilidade: 2,
-      habilidades: resposta.habilidades,
-    });
+    await store.salvarResposta('2026-10-16', ferir.id, resposta);
+    expect(store.registro('2026-10-16', ferir.id)).toMatchObject({ intensidade: 3, seguiu: false });
+    // Registro novo não ganha H nem habilidades: são do dia.
+    expect(store.registro('2026-10-16', ferir.id)).not.toHaveProperty('usoHabilidade');
+    expect(store.registro('2026-10-16', ferir.id)).not.toHaveProperty('habilidades');
     await store.salvarResposta('2026-10-16', ferir.id, { intensidade: 0, seguiu: true });
     expect(store.registro('2026-10-16', ferir.id)).toEqual(expect.objectContaining({ intensidade: 0, seguiu: false }));
-    // Sem H nem habilidades na resposta, os legados do registro ficam como estavam.
-    expect(store.registro('2026-10-16', ferir.id)).toMatchObject({
-      usoHabilidade: 2,
-      habilidades: resposta.habilidades,
-    });
     expect(store.primeiroDia()).toBe('2026-10-16');
 
     await store.limparResposta('2026-10-16', ferir.id);
@@ -272,6 +265,27 @@ describe('CartaoStore', () => {
       const primeiro = dia?.concluidoEm;
       await store.concluirDia('2026-10-15');
       expect((await repo.lerTudo()).dias.find((d) => d.data === '2026-10-15')?.concluidoEm).toBe(primeiro);
+    });
+
+    it('depois de concluir, marcar TIP no dia conta no dia, na Semana e na exportação', async () => {
+      const { store } = await criarStore();
+      await store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+      const ferir = store.impulsos()[1];
+      await store.concluirDia('2026-10-18');
+      await store.salvarResposta('2026-10-18', ferir.id, { intensidade: 3, seguiu: false });
+      await store.marcarHabilidadeDoDia('2026-10-18', tip, true);
+      await store.responderUsoDoDia('2026-10-18', 5);
+
+      expect(store.diaConsolidado('2026-10-18')).toEqual({
+        usoHabilidade: 5,
+        habilidades: [tip],
+        formatoAntigo: false,
+      });
+      expect(habilidadesMaisUsadas(store.indice(), '2026-10-12', '2026-10-18').map((h) => h.id)).toEqual([tip]);
+      // Limpar o comportamento não mexe nas habilidades do dia, e o registro não guarda H nem habilidades.
+      expect(store.registro('2026-10-18', ferir.id)).not.toHaveProperty('habilidades');
+      await store.limparResposta('2026-10-18', ferir.id);
+      expect(store.diaConsolidado('2026-10-18').habilidades).toEqual([tip]);
     });
 
     it('se o banco falha, a memória não muda', async () => {

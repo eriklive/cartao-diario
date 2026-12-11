@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { configurar, responder, verificarAcessibilidade } from './apoio';
+import { configurar, marcarNoDia, responder, verificarAcessibilidade } from './apoio';
 
 test.beforeEach(async ({ page }) => {
   await configurar(page, ['Gastar demais']);
@@ -13,32 +13,24 @@ test('o formulário segue as regras do cartão e o resumo aparece na lista', asy
 
   await page.getByRole('button', { name: 'Marcar Me ferir' }).click();
   await expect(page.getByRole('heading', { name: 'Me ferir' })).toBeVisible();
-  // Intensidade 0: sem "Seguiu?" e sem habilidades.
+  // Intensidade 0: sem "Seguiu?". H e habilidades não ficam mais no formulário (são do dia).
   await expect(page.getByText('Você seguiu o impulso?')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Não pensei' })).toBeDisabled();
+  await expect(page.getByText('Uso de habilidades')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Mente Sábia' })).toBeHidden();
 
   await page.getByRole('button', { name: '3', exact: true }).click();
   await expect(page.getByText('Você seguiu o impulso?')).toBeVisible();
-  await page.getByRole('button', { name: 'Pensei, não usei, mas gostaria' }).click();
-  await expect(page.getByRole('button', { name: 'Mente Sábia' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Tentei, usei, ajudaram' }).click();
-  await page.getByRole('button', { name: 'Mente Sábia' }).click();
-  await page.getByRole('button', { name: /^Tolerância ao Mal-estar/ }).click();
-  await page.getByRole('button', { name: 'TIP' }).click();
-  await expect(page.getByText('2 selecionadas: Mente Sábia, TIP')).toBeVisible();
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Mente Sábia' })).toBeHidden();
   await verificarAcessibilidade(page);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 
-  await expect(page.getByText('Impulso 3 · não seguiu · 2 habilidades')).toBeVisible();
+  await expect(page.getByText('Impulso 3 · não seguiu', { exact: true })).toBeVisible();
   await expect(page.getByText('1 marcado')).toBeVisible();
 
   // Editar mantém as respostas.
   await page.getByRole('button', { name: 'Editar resposta de Me ferir' }).click();
   await expect(page.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  // Abre no primeiro módulo com habilidade marcada.
-  await expect(page.getByRole('button', { name: 'Mente Sábia' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: /^Tolerância ao Mal-estar/ }).click();
-  await expect(page.getByRole('button', { name: 'TIP' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Voltar à lista sem salvar' }).click();
 
   // Desmarcar pede confirmação e zera o item.
@@ -112,14 +104,178 @@ test('Hoje resume o dia e a semana', async ({ page }) => {
   await page.goto('./dia/2026-10-16');
   await responder(page, 'Usar drogas', { intensidade: 2, seguiu: true });
   await page.goto('./dia/2026-10-18');
-  await responder(page, 'Me ferir', {
-    intensidade: 3,
-    uso: 'Tentei, usei, ajudaram',
-    habilidades: [['Atenção Plena', 'Mente Sábia']],
-  });
+  await responder(page, 'Me ferir', { intensidade: 3 });
+  await marcarNoDia(page, { habilidades: [['Atenção Plena', 'Mente Sábia']], uso: 5 });
   await page.getByRole('link', { name: 'Voltar ao início' }).click();
   await expect(page.getByText('2 de 3 dias preenchidos · faltou sábado')).toBeVisible();
   await expect(page.getByText('1 marcado')).toBeVisible();
-  await expect(page.getByText('1 habilidade')).toBeVisible();
+  // O resumo de Hoje não cita habilidades por comportamento.
+  await expect(page.getByText('1 habilidade')).toBeHidden();
   await expect(page.getByRole('link', { name: 'Revisar registro do dia' })).toBeVisible();
+});
+
+test.describe('habilidades e H do dia', () => {
+  test('marca habilidade sem responder H nem marcar comportamento, e continua marcada ao recarregar', async ({
+    page,
+  }) => {
+    await page.goto('./dia/2026-10-18');
+    await expect(page.getByRole('heading', { name: 'Habilidades usadas hoje' })).toBeVisible();
+    await expect(page.getByText('Sem resposta')).toBeVisible();
+    // Nunca desabilitada por causa de H.
+    for (const chip of await page.locator('.habilidade').all()) await expect(chip).toBeEnabled();
+
+    await page.getByRole('button', { name: /^Tolerância ao Mal-estar/ }).click();
+    const tip = page.getByRole('button', { name: 'TIP', exact: true });
+    await tip.click();
+    await expect(tip).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('Marcadas hoje (1)')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Desmarcar TIP' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Tolerância ao Mal-estar \(1 marcada\)/ })).toBeVisible();
+
+    await page.getByRole('button', { name: /^Efetividade Interpessoal/ }).click();
+    await expect(page.getByRole('heading', { level: 3, name: 'Caminho do Meio' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Caminho do Meio/ })).toHaveCount(0);
+    await verificarAcessibilidade(page);
+
+    await page.reload();
+    await expect(page.getByText('Marcadas hoje (1)')).toBeVisible();
+    await expect(page.getByText('0 marcados')).toBeVisible();
+    await page.getByRole('button', { name: /^Tolerância ao Mal-estar/ }).click();
+    await expect(page.getByRole('button', { name: 'TIP', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('responde H e limpa com Desfazer, sem mexer nas habilidades', async ({ page }) => {
+    await page.goto('./dia/2026-10-17');
+    await expect(page.getByRole('heading', { name: 'Uso de habilidades neste dia · opcional' })).toBeVisible();
+    await marcarNoDia(page, { habilidades: [['Atenção Plena', 'Mente Sábia']] });
+    const grupo = page.getByRole('radiogroup', { name: 'Uso de habilidades neste dia · opcional' });
+    await grupo.getByRole('radio', { name: '5 · Tentei, usei, ajudaram' }).click();
+    await expect(page.getByText('Resposta: 5 · Tentei, usei, ajudaram')).toBeVisible();
+    // Tocar de novo não desmarca.
+    await grupo.getByRole('radio', { name: '5 · Tentei, usei, ajudaram' }).click();
+    await expect(grupo.getByRole('radio', { name: '5 · Tentei, usei, ajudaram' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await verificarAcessibilidade(page);
+
+    await page.getByRole('button', { name: 'Limpar resposta' }).click();
+    await expect(page.getByText('Sem resposta')).toBeVisible();
+    await expect(page.getByText('Resposta da escala apagada.')).toBeVisible();
+    await expect(page.getByText('Marcadas neste dia (1)')).toBeVisible();
+    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await expect(page.getByText('Resposta: 5 · Tentei, usei, ajudaram')).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Resposta: 5 · Tentei, usei, ajudaram')).toBeVisible();
+  });
+
+  test('dia antigo mostra a união das habilidades, a maior nota e a frase do formato antigo', async ({ page }) => {
+    await page.goto('./dia/2026-10-16');
+    await expect(page.getByRole('heading', { name: 'Habilidades usadas neste dia' })).toBeVisible();
+    // Semeia o dia como o app antigo gravava: H e habilidades por comportamento.
+    await page.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((ok, falha) => {
+        const req = indexedDB.open('cartao-diario');
+        req.onsuccess = () => ok(req.result);
+        req.onerror = () => falha(req.error);
+      });
+      const ler = <T>(loja: string) =>
+        new Promise<T[]>((ok) => {
+          const req = db.transaction(loja).objectStore(loja).getAll();
+          req.onsuccess = () => ok(req.result as T[]);
+        });
+      const comportamentos = await ler<{ id: string; chave?: string }>('comportamentos');
+      const id = (chave: string) => comportamentos.find((c) => c.chave === chave)?.id;
+      const t = '2026-10-16T22:00:00.000Z';
+      const tx = db.transaction('registros', 'readwrite');
+      const base = { data: '2026-10-16', seguiu: false, criadoEm: t, atualizadoEm: t };
+      tx.objectStore('registros').put({
+        ...base,
+        comportamentoId: id('me-ferir'),
+        intensidade: 2,
+        usoHabilidade: 3,
+        habilidades: ['tolerancia.tip', 'interpessoal.dear'],
+      });
+      tx.objectStore('registros').put({
+        ...base,
+        comportamentoId: id('usar-drogas'),
+        intensidade: 4,
+        usoHabilidade: 5,
+        habilidades: ['tolerancia.tip', 'interpessoal.man'],
+      });
+      await new Promise((ok) => (tx.oncomplete = ok));
+      db.close();
+    });
+    await page.reload();
+
+    await expect(page.getByText('Resposta: 5 · Tentei, usei, ajudaram')).toBeVisible();
+    await expect(page.getByText('Marcadas neste dia (2)')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Desmarcar DEAR MAN' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Desmarcar TIP' })).toHaveCount(1);
+    const frase = page.getByText(
+      'Registrado no formato antigo, uma nota por comportamento: mostramos a maior nota do dia.',
+    );
+    await expect(frase).toBeVisible();
+    await verificarAcessibilidade(page);
+
+    // A primeira mudança no bloco grava no modelo novo e a frase some.
+    await page.getByRole('button', { name: 'Desmarcar TIP' }).click();
+    await expect(page.getByText('Marcadas neste dia (1)')).toBeVisible();
+    await expect(frase).toBeHidden();
+    await expect(page.getByText('Resposta: 5 · Tentei, usei, ajudaram')).toBeVisible();
+    // O foco foi para o próximo marcado.
+    await expect(page.getByRole('button', { name: 'Desmarcar DEAR MAN' })).toBeFocused();
+  });
+
+  test('dá para marcar, desmarcar, responder e limpar só com o teclado', async ({ page }) => {
+    await page.goto('./dia/2026-10-18');
+    const atencao = page.getByRole('button', { name: /^Atenção Plena/ });
+    await atencao.focus();
+    // Abas → chips do módulo.
+    for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Mente Sábia', exact: true })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Mente Sábia', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('button', { name: 'Observe', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    // Desmarcar por "Marcadas hoje": o foco vai ao próximo e, no último, ao início do bloco.
+    await page.getByRole('button', { name: 'Desmarcar Mente Sábia' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Desmarcar Observe' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^Marcadas hoje/)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Atenção Plena', exact: true })).toBeFocused();
+
+    // Do início do bloco até a escala H.
+    await page.getByRole('radio', { name: /^7 · / }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Resposta: 7 · Usei automaticamente, ajudou')).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Limpar resposta' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Sem resposta')).toBeVisible();
+    await expect(page.getByRole('radio', { name: /^0 · / })).toBeFocused();
+  });
+
+  test('se a gravação falha, o chip volta ao estado anterior e aparece o aviso', async ({ page }) => {
+    await page.goto('./dia/2026-10-18');
+    await expect(page.getByRole('heading', { name: 'Habilidades usadas hoje' })).toBeVisible();
+    await page.evaluate(() => {
+      const original = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<typeof original>) {
+        if (this.name === 'dias') throw new DOMException('Cheio', 'QuotaExceededError');
+        return original.apply(this, args);
+      };
+    });
+    const mente = page.getByRole('button', { name: 'Mente Sábia', exact: true });
+    await mente.click();
+    await expect(page.getByText('Não deu para salvar a habilidade. Tente de novo.')).toBeVisible();
+    await expect(mente).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText(/^Marcadas hoje/)).toBeHidden();
+  });
 });

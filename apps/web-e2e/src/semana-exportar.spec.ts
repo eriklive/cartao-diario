@@ -1,15 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { configurar, responder, verificarAcessibilidade } from './apoio';
+import { configurar, marcarNoDia, responder, verificarAcessibilidade } from './apoio';
 
 async function preencherSemana(page: Page) {
   await configurar(page, ['Gastar demais']);
   await page.goto('./dia/2026-10-14');
-  await responder(page, 'Me ferir', {
-    intensidade: 4,
-    uso: 'Usei automaticamente, ajudou',
-    habilidades: [['Atenção Plena', 'Mente Sábia']],
-  });
+  await responder(page, 'Me ferir', { intensidade: 4 });
+  await marcarNoDia(page, { habilidades: [['Atenção Plena', 'Mente Sábia']], uso: 7 });
   await page.goto('./dia/2026-10-18');
   await responder(page, 'Gastar demais', { intensidade: 1, seguiu: true });
 }
