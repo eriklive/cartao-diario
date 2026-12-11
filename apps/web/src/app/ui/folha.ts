@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { NavigationSkipped, Router, Scroll } from '@angular/router';
 
 /** Classe no `<html>` que prende a rolagem do fundo enquanto houver folha aberta. */
 export const CLASSE_ROLAGEM_TRAVADA = 'cd-rolagem-travada';
@@ -32,6 +33,9 @@ let folhasAbertas = 0;
  * - Slot opcional `[cdFolhaRodape]`, fixo fora da área que rola.
  * - Ao fechar, devolve o foco a quem estava focado ao abrir ou, se ele saiu do
  *   documento, ao elemento indicado por `devolverFocoA`.
+ * - A rolagem da página não muda: o `popstate` da entrada da folha vira, no
+ *   Router, uma navegação ignorada para a mesma URL, que rola para o topo
+ *   (`scrollPositionRestoration: 'top'`); a folha devolve a rolagem de antes.
  *
  * Quem decide fechar é o pai, pelo input `aberta`: a folha só emite `fechar`.
  */
@@ -125,6 +129,10 @@ export class Folha {
   private ignorarPopstate = false;
   private focoAoAbrir: Element | null = null;
   private travada = false;
+  private readonly router = inject(Router, { optional: true });
+  /** Rolagem da página ao abrir, devolvida depois do `popstate` da folha. */
+  private rolagemAoAbrir: [number, number] | null = null;
+  private pararDeProteger: (() => void) | null = null;
 
   private readonly aoPopstate = (): void => {
     if (this.ignorarPopstate) {
@@ -133,6 +141,7 @@ export class Folha {
     }
     if (this.entradaNoHistorico && !this.historico?.state?.[MARCA_HISTORICO]) {
       this.entradaNoHistorico = false;
+      this.protegerRolagem();
       this.fechar.emit();
     }
   };
@@ -152,6 +161,7 @@ export class Folha {
       // Destruída aberta (ex.: navegação): não mexe no histórico.
       this.janela?.removeEventListener('popstate', this.aoPopstate);
       this.destravarRolagem();
+      this.pararDeProteger?.();
     });
   }
 
@@ -193,6 +203,8 @@ export class Folha {
 
   private abrir(el: HTMLDialogElement): void {
     this.focoAoAbrir = this.documento.activeElement;
+    const janela = this.janela;
+    this.rolagemAoAbrir = janela ? [janela.scrollX, janela.scrollY] : null;
     el.showModal();
     this.travarRolagem();
     const historico = this.historico;
@@ -212,10 +224,39 @@ export class Folha {
     this.destravarRolagem();
     if (this.entradaNoHistorico && this.historico?.state?.[MARCA_HISTORICO]) {
       this.ignorarPopstate = true;
+      this.protegerRolagem();
       this.historico.back();
     }
     this.entradaNoHistorico = false;
     this.devolverFoco();
+  }
+
+  /**
+   * Depois do `popstate` da entrada da folha, o Router rola para o topo (mesma
+   * URL, navegação ignorada). Devolve a rolagem de quando a folha abriu, só
+   * nesse caso; uma navegação de verdade segue as regras do Router.
+   */
+  private protegerRolagem(): void {
+    const rolagem = this.rolagemAoAbrir;
+    const router = this.router;
+    if (!rolagem || !router) return;
+    this.pararDeProteger?.();
+    const inscricao = router.events.subscribe((e) => {
+      if (!(e instanceof Scroll)) return;
+      parar();
+      // O Router repassa o evento antes de rolar para o topo: devolve logo depois.
+      if (e.routerEvent instanceof NavigationSkipped) {
+        queueMicrotask(() => this.janela?.scrollTo({ left: rolagem[0], top: rolagem[1], behavior: 'instant' }));
+      }
+    });
+    // Sem o evento do Router logo depois, desiste (nada a corrigir).
+    const limite = setTimeout(() => parar(), 1000);
+    const parar = () => {
+      inscricao.unsubscribe();
+      clearTimeout(limite);
+      if (this.pararDeProteger === parar) this.pararDeProteger = null;
+    };
+    this.pararDeProteger = parar;
   }
 
   private devolverFoco(): void {
