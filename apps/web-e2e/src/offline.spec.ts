@@ -34,4 +34,10 @@ test('depois da primeira visita o app abre e exporta sem internet', async ({ pag
   await page.getByRole('link', { name: 'Exportar', exact: true }).click();
   await page.getByRole('button', { name: 'Gerar PDF' }).click();
   await expect(page.getByRole('dialog', { name: 'Arquivo pronto' })).toBeVisible();
+
+  // O guia de habilidades vem com o app: abre sem rede.
+  await page.goto('./habilidades');
+  await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
+  await page.getByRole('button', { name: 'TIP', exact: true }).click();
+  await expect(page.getByText('Cuide da sua saúde')).toBeVisible();
 });
