@@ -45,7 +45,9 @@ export function consolidarDia(dia: Dia | undefined, registrosDoDia: readonly Reg
   }
   const vivos = registrosDoDia.filter((r) => !r.removidoEm);
   const habilidades = naOrdemDoCatalogo(canonizarHabilidades(vivos.flatMap((r) => r.habilidades ?? [])));
-  const usos = vivos.flatMap((r) => (r.intensidade > 0 && r.usoHabilidade !== undefined ? [r.usoHabilidade] : []));
+  const usos = vivos.flatMap((r) =>
+    (r.intensidade ?? 0) > 0 && r.usoHabilidade !== undefined ? [r.usoHabilidade] : [],
+  );
   const usoHabilidade = usos.length ? Math.max(...usos) : null;
   return { usoHabilidade, habilidades, formatoAntigo: usoHabilidade !== null || habilidades.length > 0 };
 }

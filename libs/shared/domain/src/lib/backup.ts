@@ -73,10 +73,17 @@ function migrar1para2(bruto: Bruto): Bruto {
 }
 
 /**
+ * 2 → 3: impulso e "agiu?" passam a aceitar `null` (linha marcada sem nota).
+ * Nada muda nos dados: a versão sobe para que um app anterior recuse o backup
+ * novo com a mensagem de "versão mais nova", em vez de falhar na validação.
+ */
+const migrar2para3 = (bruto: Bruto): Bruto => bruto;
+
+/**
  * Migrações de versões antigas do backup: cada função leva da versão `n`
  * para `n + 1`.
  */
-const MIGRACOES: Record<number, (bruto: Bruto) => Bruto> = { 1: migrar1para2 };
+const MIGRACOES: Record<number, (bruto: Bruto) => Bruto> = { 1: migrar1para2, 2: migrar2para3 };
 
 const NAO_E_BACKUP = 'Este arquivo não é um backup do Cartão Diário.';
 
@@ -129,7 +136,7 @@ export function lerBackup(conteudo: unknown): LeituraBackup {
       ...resultado.data,
       dados: {
         ...dados,
-        // Só zera "seguiu" sem impulso: H e habilidades legados nunca são apagados.
+        // Só ajusta "seguiu" pelo impulso (0 → não, sem nota → sem resposta): H e habilidades legados nunca são apagados.
         registros: dados.registros.map(normalizarResposta),
       },
     },

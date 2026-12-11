@@ -45,10 +45,10 @@ export const UsoHabilidadeSchema = z.int().min(0).max(USO_HABILIDADE_MAX);
 export const RegistroSchema = VersionadoSchema.extend({
   data: DataLocalSchema,
   comportamentoId: IdSchema,
-  /** I: intensidade do impulso, 0 a 5. */
-  intensidade: z.int().min(0).max(INTENSIDADE_MAX),
-  /** A: seguiu o impulso? */
-  seguiu: z.boolean(),
+  /** I: intensidade do impulso, 0 a 5; `null` = marcado sem nota (sai em branco na exportação). */
+  intensidade: z.int().min(0).max(INTENSIDADE_MAX).nullable(),
+  /** A: agiu pelo impulso? `null` = "agiu?" sem resposta (sai em branco na exportação). */
+  seguiu: z.boolean().nullable(),
   /**
    * **Legado** (só leitura): H por comportamento, do formato antigo.
    * Hoje H é do dia (`Dia.usoHabilidade`); o valor antigo nunca é apagado.
@@ -62,8 +62,12 @@ export type Registro = z.infer<typeof RegistroSchema>;
 /**
  * Respostas de um comportamento, sem os campos de controle. H e habilidades
  * são do dia (`Dia`); os legados do registro nunca vêm da resposta.
+ * `null` = sem resposta ainda (linha incompleta), nunca o mesmo que 0 ou "Não".
  */
-export type RespostaRegistro = Pick<Registro, 'intensidade' | 'seguiu'>;
+export interface RespostaRegistro {
+  intensidade: number | null;
+  seguiu: boolean | null;
+}
 
 export const ANOTACAO_MAX = 4000;
 

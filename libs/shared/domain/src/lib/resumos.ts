@@ -18,6 +18,7 @@ import {
   somarDias,
 } from './datas';
 import { consolidarDia, type DiaConsolidado } from './dia';
+import { estadoDaLinha } from './registro';
 
 /** Registros e dias indexados por data, já sem lápides. */
 export interface Indice {
@@ -64,8 +65,8 @@ export function registrosDoPeriodo(indice: Indice, inicio: DataLocal, fim: DataL
 }
 
 /**
- * Preenchido = a pessoa tocou "Concluir", respondeu pelo menos um item,
- * marcou uma habilidade, respondeu H ou escreveu uma anotação.
+ * Preenchido = a pessoa tocou "Concluir", marcou pelo menos um item (mesmo
+ * sem nota ainda), marcou uma habilidade, respondeu H ou escreveu uma anotação.
  */
 export function diaPreenchido(indice: Indice, data: DataLocal): boolean {
   return (
@@ -73,6 +74,11 @@ export function diaPreenchido(indice: Indice, data: DataLocal): boolean {
     registrosDoDia(indice, data).length > 0 ||
     diaTemConteudo(indice.diasPorData.get(data))
   );
+}
+
+/** Linhas marcadas do dia ainda sem nota ou, com impulso > 0, sem "agiu?". */
+export function incompletasDoDia(indice: Indice, data: DataLocal): number {
+  return registrosDoDia(indice, data).filter((r) => estadoDaLinha(r) !== 'completa').length;
 }
 
 export function podeEditarDia(data: DataLocal, hoje: DataLocal): boolean {
@@ -183,7 +189,8 @@ export function maiorImpulso(
   let maior: MaiorImpulso | null = null;
   for (const r of registros) {
     const c = porId.get(r.comportamentoId);
-    if (!c || r.removidoEm || r.intensidade === 0) continue;
+    // Sem nota (`null`) não conta: o app nunca inventa um número.
+    if (!c || r.removidoEm || r.intensidade === null || r.intensidade === 0) continue;
     if (!maior || r.intensidade > maior.intensidade || (r.intensidade === maior.intensidade && r.data < maior.data)) {
       maior = { comportamento: c, intensidade: r.intensidade, data: r.data };
     }
