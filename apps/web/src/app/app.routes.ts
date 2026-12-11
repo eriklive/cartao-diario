@@ -1,5 +1,6 @@
-import { Route } from '@angular/router';
-import { exigeConfiguracao, exigeDiaEditavel, exigeSemConfiguracao } from './core/guardas';
+import { inject } from '@angular/core';
+import { Route, Router } from '@angular/router';
+import { confirmarSaida, exigeConfiguracao, exigeDiaEditavel, exigeSemConfiguracao } from './core/guardas';
 
 export const appRoutes: Route[] = [
   {
@@ -48,6 +49,11 @@ export const appRoutes: Route[] = [
             loadComponent: () => import('./features/ajustes/ajustes').then((m) => m.AjustesPagina),
           },
           {
+            path: 'habilidades',
+            title: 'Guia de habilidades',
+            loadComponent: () => import('./features/habilidades/habilidades').then((m) => m.HabilidadesPagina),
+          },
+          {
             path: 'ajustes/comportamentos',
             title: 'Meus comportamentos',
             loadComponent: () => import('./features/ajustes/comportamentos').then((m) => m.ComportamentosPagina),
@@ -58,13 +64,14 @@ export const appRoutes: Route[] = [
         path: 'dia/:data',
         title: 'Registro do dia',
         canActivate: [exigeDiaEditavel],
+        canDeactivate: [confirmarSaida],
         loadComponent: () => import('./features/dia/dia').then((m) => m.DiaPagina),
       },
       {
+        // Link antigo do formulário: a resposta agora fica na própria linha da página.
         path: 'dia/:data/item/:id',
-        title: 'Registro do dia',
-        canActivate: [exigeDiaEditavel],
-        loadComponent: () => import('./features/dia/formulario').then((m) => m.FormularioPagina),
+        redirectTo: ({ params }) =>
+          inject(Router).createUrlTree(['/dia', params['data']], { queryParams: { c: params['id'] } }),
       },
       {
         path: 'dia/:data/novo',

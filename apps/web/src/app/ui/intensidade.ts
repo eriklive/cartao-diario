@@ -12,7 +12,7 @@ export function corIntensidade(i: number): { fundo: string; texto: string } {
   host: {
     '[style.background]': 'cor().fundo',
     '[style.color]': 'cor().texto',
-    '[attr.aria-label]': '"Intensidade " + valor()',
+    '[attr.aria-label]': 'valor() === null ? "Sem nota ainda" : "Intensidade " + valor()',
     role: 'img',
   },
   styles: `
@@ -28,9 +28,10 @@ export function corIntensidade(i: number): { fundo: string; texto: string } {
       border: 1px solid var(--cd-borda);
     }
   `,
-  template: `{{ valor() }}`,
+  template: `{{ valor() ?? '–' }}`,
 })
 export class SeloIntensidade {
-  readonly valor = input.required<number>();
-  protected readonly cor = computed(() => corIntensidade(this.valor()));
+  /** `null` = marcado sem nota: mostra "–", nunca 0. */
+  readonly valor = input.required<number | null>();
+  protected readonly cor = computed(() => corIntensidade(this.valor() ?? 0));
 }

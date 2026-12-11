@@ -27,36 +27,64 @@ export const ComportamentoSchema = VersionadoSchema.extend({
   ativoDesde: DataLocalSchema,
   /** Arquivado: sai do registro do dia, mas o histórico continua nas exportações. */
   arquivadoEm: DataLocalSchema.optional(),
+  /** Oculto do registro do dia pela pessoa. Só vale para "Usar drogas" (chave `usar-drogas`). */
+  ocultoEm: InstanteSchema.optional(),
 });
 export type Comportamento = z.infer<typeof ComportamentoSchema>;
 
 export const HabilidadeIdSchema = z.string().regex(/^[a-z0-9-]+\.[a-z0-9-]+$/, 'Habilidade inválida');
 
+/** H: uso de habilidades, 0 a 7. */
+export const UsoHabilidadeSchema = z.int().min(0).max(USO_HABILIDADE_MAX);
+
 /**
- * Resposta de um comportamento num dia (I · A · H + habilidades).
+ * Resposta de um comportamento num dia (I · A).
  * A chave natural é `[data, comportamentoId]`: no máximo um por dia.
  * Item sem registro no dia conta como 0.
  */
 export const RegistroSchema = VersionadoSchema.extend({
   data: DataLocalSchema,
   comportamentoId: IdSchema,
-  /** I: intensidade do impulso, 0 a 5. */
-  intensidade: z.int().min(0).max(INTENSIDADE_MAX),
-  /** A: seguiu o impulso? */
-  seguiu: z.boolean(),
-  /** H: uso de habilidades, 0 a 7. */
-  usoHabilidade: z.int().min(0).max(USO_HABILIDADE_MAX),
-  habilidades: z.array(HabilidadeIdSchema),
+  /** I: intensidade do impulso, 0 a 5; `null` = marcado sem nota (sai em branco na exportação). */
+  intensidade: z.int().min(0).max(INTENSIDADE_MAX).nullable(),
+  /** A: agiu pelo impulso? `null` = "agiu?" sem resposta (sai em branco na exportação). */
+  seguiu: z.boolean().nullable(),
+  /**
+   * **Legado** (só leitura): H por comportamento, do formato antigo.
+   * Hoje H é do dia (`Dia.usoHabilidade`); o valor antigo nunca é apagado.
+   */
+  usoHabilidade: UsoHabilidadeSchema.optional(),
+  /** **Legado** (só leitura): habilidades por comportamento, do formato antigo. Ver `Dia.habilidades`. */
+  habilidades: z.array(HabilidadeIdSchema).optional(),
 });
 export type Registro = z.infer<typeof RegistroSchema>;
 
-/** Respostas do formulário, sem os campos de controle. */
-export type RespostaRegistro = Pick<Registro, 'intensidade' | 'seguiu' | 'usoHabilidade' | 'habilidades'>;
+/**
+ * Respostas de um comportamento, sem os campos de controle. H e habilidades
+ * são do dia (`Dia`); os legados do registro nunca vêm da resposta.
+ * `null` = sem resposta ainda (linha incompleta), nunca o mesmo que 0 ou "Não".
+ */
+export interface RespostaRegistro {
+  intensidade: number | null;
+  seguiu: boolean | null;
+}
 
-/** Marca que o dia foi revisado ("Concluir"), mesmo sem nada marcado. */
+export const ANOTACAO_MAX = 4000;
+
+/**
+ * O dia: "Concluir", H e habilidades do dia e anotação.
+ * O dia está no modelo novo quando `habilidades` está definido (mesmo vazio);
+ * sem isso, H e habilidades vêm dos registros antigos (ver `consolidarDia`).
+ */
 export const DiaSchema = VersionadoSchema.extend({
   data: DataLocalSchema,
+  /** Marca que o dia foi revisado ("Concluir"), mesmo sem nada marcado. */
   concluidoEm: InstanteSchema.optional(),
+  /** H do dia, 0 a 7; `null` = sem resposta. */
+  usoHabilidade: UsoHabilidadeSchema.nullable().optional(),
+  /** Habilidades usadas no dia. Definido = dia no modelo novo. */
+  habilidades: z.array(HabilidadeIdSchema).optional(),
+  anotacao: z.string().max(ANOTACAO_MAX).optional(),
 });
 export type Dia = z.infer<typeof DiaSchema>;
 
@@ -93,6 +121,8 @@ export const PerfilSchema = z.object({
   contatoTerapeuta: z.string().max(40).optional(),
   onboardingConcluidoEm: InstanteSchema.optional(),
   ultimoBackupEm: InstanteSchema.optional(),
+  /** Aviso único de que os nomes das habilidades mudaram: `pendente` até a pessoa dispensar. */
+  avisoNomesHabilidades: z.enum(['pendente', 'dispensado']).optional(),
   atualizadoEm: InstanteSchema,
 });
 export type Perfil = z.infer<typeof PerfilSchema>;

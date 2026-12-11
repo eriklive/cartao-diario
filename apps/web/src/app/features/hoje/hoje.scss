@@ -79,3 +79,40 @@
 .apoio {
   margin-top: auto;
 }
+
+.saudacao h1:focus {
+  outline-offset: 4px;
+}
+
+.aviso-nomes__topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+
+  h2 {
+    padding-top: 10px;
+  }
+
+  .cd-botao-icone {
+    margin: -4px -8px 0 0;
+  }
+}
+
+.aviso-nomes .cd-botao {
+  align-self: flex-start;
+}
+
+.mudancas__titulo {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.mudancas__lista,
+.mudancas__novas {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

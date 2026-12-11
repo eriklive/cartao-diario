@@ -4,7 +4,7 @@ import { formatarDataNumerica } from '@cartao/shared/domain';
 import { rotuloHabilidadeComModulo, type ModeloExportacao } from './modelo';
 
 /*
- * Planilha (write-excel-file): abas Diário, Habilidades, Semanal e Legenda.
+ * Planilha (write-excel-file): abas Diário, Dias, Habilidades, Semanal e Legenda.
  * Só monta os dados; quem grava o arquivo é o app ou o servidor.
  */
 
@@ -32,18 +32,9 @@ function abaDiario(modelo: ModeloExportacao): Aba {
   return {
     sheet: 'Diário',
     stickyRowsCount: 1,
-    columns: [
-      { width: 12 },
-      { width: 6 },
-      { width: 8 },
-      { width: 28 },
-      { width: 20 },
-      { width: 14 },
-      { width: 13 },
-      { width: 17 },
-    ],
+    columns: [{ width: 12 }, { width: 6 }, { width: 8 }, { width: 28 }, { width: 20 }, { width: 14 }, { width: 13 }],
     data: [
-      cabecalho(['Data', 'Dia', 'Semana', 'Item', 'Tipo', 'Impulso (0–5)', 'Seguiu (S/N)', 'Habilidades (0–7)']),
+      cabecalho(['Data', 'Dia', 'Semana', 'Item', 'Tipo', 'Impulso (0–5)', 'Agiu (S/N)']),
       ...modelo.linhas.map(
         (l): Row => [
           data(l.data),
@@ -51,11 +42,40 @@ function abaDiario(modelo: ModeloExportacao): Aba {
           l.semanaIso,
           l.item,
           l.tipo === 'impulso' ? 'Impulso' : 'Comportamento-alvo',
-          l.destaque ? { value: l.intensidade, ...DESTAQUE } : l.intensidade,
+          // Sem nota ou "agiu?" sem resposta: célula vazia, nunca 0 nem "N".
+          l.destaque && l.intensidade !== null ? { value: l.intensidade, ...DESTAQUE } : l.intensidade,
           l.seguiu,
-          l.usoHabilidade,
         ],
       ),
+    ],
+  };
+}
+
+/** Uma linha por dia: H do dia (vazio = sem resposta, nunca 0) e as habilidades marcadas. */
+function abaDias(modelo: ModeloExportacao): Aba {
+  const { registros, anotacoes } = modelo.incluir;
+  const titulos = ['Data', 'Dia', 'Semana'];
+  const larguras = [{ width: 12 }, { width: 6 }, { width: 8 }];
+  if (registros) {
+    titulos.push('Uso de habilidades no dia (0–7)', 'Habilidades marcadas');
+    larguras.push({ width: 18 }, { width: 60 });
+  }
+  if (anotacoes) {
+    titulos.push('Anotação do dia');
+    larguras.push({ width: 80 });
+  }
+  return {
+    sheet: 'Dias',
+    stickyRowsCount: 1,
+    columns: larguras,
+    data: [
+      cabecalho(titulos),
+      ...modelo.dias.map((d): Row => {
+        const linha: Row = [data(d.data), d.dia, d.semanaIso];
+        if (registros) linha.push(d.usoHabilidade, { value: d.habilidades.join(' · '), wrap: true });
+        if (anotacoes) linha.push({ value: d.anotacao ?? '', wrap: true });
+        return linha;
+      }),
     ],
   };
 }
@@ -64,13 +84,13 @@ function abaHabilidades(modelo: ModeloExportacao): Aba {
   return {
     sheet: 'Habilidades',
     stickyRowsCount: 1,
-    columns: [{ width: 12 }, { width: 6 }, { width: 28 }, { width: 26 }, { width: 32 }, { width: 17 }],
+    columns: [{ width: 12 }, { width: 6 }, { width: 26 }, { width: 18 }, { width: 32 }],
     data: [
-      cabecalho(['Data', 'Dia', 'Item', 'Módulo', 'Habilidade', 'Habilidades (0–7)']),
-      ...modelo.linhas.flatMap((l) =>
-        l.habilidades.map((id): Row => {
+      cabecalho(['Data', 'Dia', 'Módulo', 'Subseção', 'Habilidade']),
+      ...modelo.dias.flatMap((d) =>
+        d.habilidadeIds.map((id): Row => {
           const h = rotuloHabilidadeComModulo(id);
-          return [data(l.data), l.dia, l.item, h.modulo, h.nome, l.usoHabilidade];
+          return [data(d.data), d.dia, h.modulo, h.subsecao, h.nome];
         }),
       ),
     ],
@@ -127,19 +147,21 @@ function abaLegenda(modelo: ModeloExportacao): Aba {
     [],
     cabecalho(['Campo', 'Significado']),
     ['Impulso (I)', 'Intensidade do impulso, de 0 (nenhum) a 5 (muito intenso). Item não marcado no dia conta como 0.'],
-    ['Seguiu (A)', 'S = seguiu o impulso, N = não seguiu.'],
-    ['Habilidades (H)', 'Nível de uso de habilidades, de 0 a 7 (abaixo).'],
+    ['Agiu (A)', 'S = agiu no impulso, N = não agiu.'],
+    ['Uso de habilidades no dia (H)', 'H = uso de habilidades no dia (0–7). Célula vazia = sem resposta.'],
     ['Destaque', `Impulso ${LIMIAR_DESTAQUE} ou mais.`],
     [],
     cabecalho(['H', 'Nível de uso de habilidades']),
     ...ESCALA_USO_HABILIDADE.map((e): Row => [e.valor, e.rotulo]),
   ];
-  return { sheet: 'Legenda', columns: [{ width: 18 }, { width: 90 }], data: linhas };
+  return { sheet: 'Legenda', columns: [{ width: 28 }, { width: 90 }], data: linhas };
 }
 
 export function criarPlanilha(modelo: ModeloExportacao): Aba[] {
   const abas: Aba[] = [];
-  if (modelo.incluir.registros) abas.push(abaDiario(modelo), abaHabilidades(modelo));
+  if (modelo.incluir.registros) abas.push(abaDiario(modelo));
+  if (modelo.incluir.registros || modelo.incluir.anotacoes) abas.push(abaDias(modelo));
+  if (modelo.incluir.registros) abas.push(abaHabilidades(modelo));
   if (modelo.incluir.fechamento || modelo.incluir.notas) abas.push(abaSemanal(modelo));
   abas.push(abaLegenda(modelo));
   return abas;

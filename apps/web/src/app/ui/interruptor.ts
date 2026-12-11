@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, model, viewChild } from '@angular/core';
 
 @Component({
   selector: 'cd-interruptor',
@@ -13,7 +13,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      background: var(--cd-borda-forte);
+      background: var(--cd-borda-controle);
       flex-shrink: 0;
     }
     button[aria-checked='true'] {
@@ -30,8 +30,11 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
   `,
   template: `
     <button
+      #botao
       type="button"
       role="switch"
+      [attr.id]="idBotao() ?? null"
+      [attr.aria-describedby]="descritoPor() ?? null"
       [attr.aria-checked]="ligado()"
       [attr.aria-label]="rotulo()"
       [disabled]="desativado()"
@@ -45,4 +48,14 @@ export class Interruptor {
   readonly ligado = model(false);
   readonly rotulo = input.required<string>();
   readonly desativado = input(false);
+  /** Id do botão, para um `<label for>` estender a área de toque pela linha. */
+  readonly idBotao = input<string>();
+  /** Id do texto que detalha o estado (vira `aria-describedby`). */
+  readonly descritoPor = input<string>();
+
+  private readonly botao = viewChild.required<ElementRef<HTMLButtonElement>>('botao');
+
+  focar(): void {
+    this.botao().nativeElement.focus();
+  }
 }

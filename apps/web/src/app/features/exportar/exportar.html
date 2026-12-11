@@ -45,15 +45,29 @@
       <div class="inclusoes">
         @for (i of inclusoes; track i.chave) {
           <label class="inclusao">
-            <input type="checkbox" [checked]="incluir()[i.chave]" (change)="alternarInclusao(i.chave)" />
+            <input
+              type="checkbox"
+              [checked]="incluir()[i.chave]"
+              [attr.aria-describedby]="i.chave === 'anotacoes' && incluir().anotacoes ? 'ajuda-anotacoes' : null"
+              (change)="alternarInclusao(i.chave)"
+            />
             <span>{{ i.rotulo }}</span>
           </label>
+          @if (i.chave === 'anotacoes' && incluir().anotacoes) {
+            <p class="cd-ajuda ajuda-inclusao" id="ajuda-anotacoes">{{ ajudaAnotacoes }}</p>
+          }
         }
       </div>
       @if (!algoIncluido()) {
         <p class="cd-erro-campo">Escolha pelo menos um item.</p>
       }
     </fieldset>
+
+    @if (store.impulsoOculto(); as oculto) {
+      <p class="cd-aviso">
+        “{{ oculto.nome }}” está oculto. Ele só aparece no arquivo nas semanas em que tiver registro.
+      </p>
+    }
 
     <button
       type="button"

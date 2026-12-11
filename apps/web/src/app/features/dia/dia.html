@@ -27,7 +27,7 @@
       </div>
     </div>
     <h1>{{ titulo() }}</h1>
-    <p class="cd-subtitulo">Marque o que aconteceu e responda os detalhes. O que ficar desmarcado conta como 0.</p>
+    <p class="cd-subtitulo">Marque o que aconteceu. O que ficar desmarcado conta como 0.</p>
     @if (ehPassado()) {
       <p class="cd-aviso cd-aviso--alerta passado">Você está editando um dia anterior. Dá para voltar até 6 dias.</p>
     }
@@ -48,8 +48,10 @@
               <button
                 type="button"
                 class="marca"
+                [id]="idMarca(l.comportamento.id)"
                 [attr.aria-pressed]="l.marcado"
                 [attr.aria-label]="(l.marcado ? 'Desmarcar ' : 'Marcar ') + l.comportamento.nome"
+                [attr.aria-describedby]="l.resumo ? 'resumo-' + l.comportamento.id : null"
                 (click)="alternar(l)"
               >
                 <span class="marca__circulo">
@@ -57,21 +59,75 @@
                     <cd-icone nome="check" [tamanho]="16" [espessura]="3" />
                   }
                 </span>
-              </button>
-              <button type="button" class="textos" (click)="abrir(l.comportamento)">
                 <span class="nome">{{ l.comportamento.nome }}</span>
-                <span class="resumo">{{ l.resumo }}</span>
               </button>
+              @if (l.resumo) {
+                <p class="cd-ajuda resumo" [id]="'resumo-' + l.comportamento.id">{{ l.resumo }}</p>
+              }
+              @if (l.oculto) {
+                <p class="cd-ajuda resumo">Oculto no registro. Aparece aqui porque este dia já tem resposta.</p>
+              }
               @if (l.marcado) {
-                <button
-                  type="button"
-                  class="editar"
-                  [attr.aria-label]="'Editar resposta de ' + l.comportamento.nome"
-                  (click)="abrir(l.comportamento)"
-                >
-                  <cd-icone nome="editar" [tamanho]="16" />
-                  Editar
-                </button>
+                <fieldset class="respostas" [attr.aria-label]="l.comportamento.nome">
+                  <fieldset class="pergunta" [attr.aria-label]="'Impulso de ' + l.comportamento.nome + ', de 0 a 5'">
+                    <legend class="pergunta__legenda">Impulso</legend>
+                    <div class="intensidades">
+                      @for (o of intensidades; track o.v) {
+                        <button
+                          type="button"
+                          class="cd-opcao intensidade"
+                          [attr.aria-pressed]="l.registro?.intensidade === o.v"
+                          [style.--fundo]="o.cor.fundo"
+                          [style.--texto]="o.cor.texto"
+                          (click)="escolherImpulso(l, o.v)"
+                        >
+                          {{ o.v }}
+                        </button>
+                      }
+                    </div>
+                    <div class="extremos" aria-hidden="true"><span>nenhum</span><span>muito intenso</span></div>
+                  </fieldset>
+                  @if (l.perguntaAcao) {
+                    <fieldset
+                      class="pergunta"
+                      [attr.aria-label]="'Você agiu no impulso de ' + l.comportamento.nome + '?'"
+                    >
+                      <legend class="pergunta__legenda">Você agiu?</legend>
+                      <div class="acoes-linha">
+                        <button
+                          type="button"
+                          class="cd-opcao"
+                          [attr.aria-pressed]="l.registro?.seguiu === true"
+                          (click)="escolherAcao(l, true)"
+                        >
+                          Sim
+                        </button>
+                        <button
+                          type="button"
+                          class="cd-opcao"
+                          [attr.aria-pressed]="l.registro?.seguiu === false"
+                          (click)="escolherAcao(l, false)"
+                        >
+                          Não
+                        </button>
+                      </div>
+                    </fieldset>
+                  }
+                  @if (l.estado === 'sem-nota') {
+                    <p class="cd-ajuda falta">
+                      <cd-icone nome="info" [tamanho]="18" />
+                      Falta a nota do impulso. Pode completar depois.
+                    </p>
+                  } @else if (l.estado === 'sem-acao') {
+                    <p class="cd-ajuda falta">
+                      <cd-icone nome="info" [tamanho]="18" />
+                      Falta dizer se agiu.
+                    </p>
+                  }
+                </fieldset>
+              }
+              @if (l.apoio) {
+                <cd-apoio-destaque class="apoio" [telefoneTerapeuta]="telefoneTerapeuta()" />
               }
             </li>
           } @empty {
@@ -88,19 +144,77 @@
         }
       </section>
     }
+
+    <section class="bloco" aria-labelledby="titulo-habilidades">
+      <h2 class="cd-rotulo-secao" id="titulo-habilidades">Habilidades usadas {{ rotuloHoje() }}</h2>
+      <p class="cd-ajuda">Marque as que você usou. Não precisa responder a escala abaixo antes.</p>
+      <cd-lista-habilidades
+        [marcadas]="habilidades()"
+        [rotuloDia]="rotuloHoje()"
+        [data]="data()"
+        (alternar)="alternarHabilidade($event)"
+      />
+    </section>
+
+    <section class="bloco" aria-labelledby="titulo-uso">
+      <h2 class="cd-rotulo-secao" id="titulo-uso">Uso de habilidades {{ rotuloHoje() }} · opcional</h2>
+      <p class="cd-ajuda" id="ajuda-uso">Se a escala não fizer sentido para você, pode pular.</p>
+      <cd-escala-uso
+        [valor]="uso()"
+        rotuladoPor="titulo-uso"
+        descritoPor="ajuda-uso"
+        (responder)="responderUso($event)"
+      />
+      @if (formatoAntigo()) {
+        <p class="cd-ajuda">Registrado no formato antigo, uma nota por comportamento: mostramos a maior nota do dia.</p>
+      }
+    </section>
+
+    <section class="bloco anotacao" aria-labelledby="titulo-anotacao">
+      <h2 class="cd-rotulo-secao" id="titulo-anotacao">
+        <label for="campo-anotacao">Anotação do dia</label>
+        <span class="opcional"> · opcional</span>
+      </h2>
+      <textarea
+        #campoAnotacao
+        id="campo-anotacao"
+        class="cd-campo anotacao__campo"
+        rows="4"
+        placeholder="Como foi o seu dia? Escreva só se quiser."
+        [attr.maxlength]="anotacaoMax"
+        [attr.aria-describedby]="descricaoAnotacao()"
+        [value]="anotacao()"
+        (focus)="focarAnotacao()"
+        (input)="digitarAnotacao($event)"
+        (blur)="sairDaAnotacao()"
+      ></textarea>
+      @if (mostrarContador()) {
+        <p class="cd-ajuda contador" id="contador-anotacao">{{ textoContador() }}</p>
+      }
+      <p class="cd-ajuda" id="ajuda-anotacao">
+        Fica só neste celular. Não vai no PDF, a não ser que você escolha incluir em Exportar.
+      </p>
+    </section>
   </div>
 
-  <div class="cd-rodape">
+  <div class="cd-rodape" [class.rodape--solto]="focoNaAnotacao()">
     <div class="cd-rodape__interno">
       <div class="contagem">
-        <span class="contagem__total">{{ marcados() }} {{ marcados() === 1 ? 'marcado' : 'marcados' }}</span>
-        <span class="cd-ajuda">Salvo automaticamente</span>
+        <span class="contagem__total">{{ contagem() }}</span>
+        <span class="estado" [class.estado--erro]="estadoGravacao() === 'erro'">
+          @if (estadoGravacao() === 'erro') {
+            <cd-icone nome="alerta" [tamanho]="16" />
+          }
+          {{ textoEstado() }}
+        </span>
       </div>
       <button type="button" class="cd-botao cd-botao--primario" [disabled]="concluindo()" (click)="concluir()">
         Concluir
       </button>
     </div>
   </div>
+
+  <p class="cd-visualmente-oculto" aria-live="polite">{{ anuncio() }}</p>
 
   <cd-dialogo
     [aberto]="!!desmarcando()"
@@ -111,5 +225,16 @@
     [perigoso]="true"
     (cancelar)="desmarcando.set(null)"
     (confirmar)="confirmarDesmarcar()"
+  />
+
+  <cd-dialogo
+    [aberto]="confirmandoSaida()"
+    titulo="Sair sem salvar?"
+    mensagem="O que não foi salvo vai se perder. Se quiser, copie a anotação antes."
+    rotuloCancelar="Ficar"
+    rotuloConfirmar="Sair"
+    [perigoso]="true"
+    (cancelar)="responderSaida(false)"
+    (confirmar)="responderSaida(true)"
   />
 </main>

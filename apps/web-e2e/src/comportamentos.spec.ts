@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { configurar, verificarAcessibilidade } from './apoio';
+import { configurar, responder, verificarAcessibilidade } from './apoio';
 
 test('adicionar, renomear, arquivar e restaurar comportamentos-alvo', async ({ page }) => {
   await configurar(page, ['Gastar demais']);
@@ -39,4 +39,105 @@ test('limite de 7 comportamentos-alvo ativos', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Adicionar comportamento-alvo' })).toBeHidden();
   await page.goto('./dia/2026-10-18');
   await expect(page.getByRole('link', { name: 'Novo comportamento-alvo' })).toBeHidden();
+});
+
+test('ocultar e mostrar “Usar drogas” sem perder registros', async ({ page }) => {
+  await configurar(page, ['Gastar demais']);
+  await page.goto('./dia/2026-10-16');
+  await responder(page, 'Usar drogas', { intensidade: 2, seguiu: false });
+
+  await page.goto('./ajustes/comportamentos');
+  await expect(page.getByRole('heading', { name: 'Impulsos do cartão', exact: true })).toBeVisible();
+  await expect(page.getByText('Sempre no cartão')).toHaveCount(2);
+  await expect(page.getByRole('switch')).toHaveCount(1);
+  const interruptor = page.getByRole('switch', { name: 'Mostrar “Usar drogas” no registro' });
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Aparece no registro')).toBeVisible();
+  await verificarAcessibilidade(page);
+
+  // Manter não muda nada e devolve o foco ao interruptor.
+  await interruptor.click();
+  const dialogo = page.getByRole('dialog', { name: 'Ocultar “Usar drogas”?' });
+  await expect(dialogo).toBeVisible();
+  await expect(dialogo.getByRole('button', { name: 'Manter' })).toBeFocused();
+  await verificarAcessibilidade(page);
+  await dialogo.getByRole('button', { name: 'Manter' }).click();
+  await expect(dialogo).toBeHidden();
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+  await expect(interruptor).toBeFocused();
+
+  // Só pelo teclado: Espaço no interruptor e Enter em Ocultar.
+  await page.keyboard.press('Space');
+  await expect(dialogo).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(dialogo.getByRole('button', { name: 'Ocultar' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('“Usar drogas” não aparece mais no registro.')).toBeVisible();
+  await expect(interruptor).toHaveAttribute('aria-checked', 'false');
+  await expect(interruptor).toBeFocused();
+  await expect(page.getByText('Oculto no registro. Seus registros continuam guardados.')).toBeVisible();
+  await verificarAcessibilidade(page);
+
+  // Desfazer volta ao registro.
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(page.getByText('“Usar drogas” voltou ao registro.')).toBeVisible();
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+
+  await interruptor.click();
+  await dialogo.getByRole('button', { name: 'Ocultar' }).click();
+  await expect(interruptor).toHaveAttribute('aria-checked', 'false');
+  // Espera a gravação (o aviso só aparece depois dela; o anterior saiu com o Desfazer) antes de sair da tela.
+  await expect(page.getByText('“Usar drogas” não aparece mais no registro.')).toBeVisible();
+
+  // Some da página do dia, menos no dia que já tem resposta.
+  await page.goto('./dia/2026-10-18');
+  await expect(page.getByRole('button', { name: 'Marcar Me ferir' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Usar drogas/ })).toHaveCount(0);
+  await page.goto('./dia/2026-10-16');
+  await expect(page.getByRole('button', { name: 'Desmarcar Usar drogas' })).toBeVisible();
+  await expect(page.getByText('Oculto no registro. Aparece aqui porque este dia já tem resposta.')).toBeVisible();
+
+  await page.goto('./ajustes');
+  await expect(page.getByText('2 impulsos · 1 comportamento-alvo · 1 oculto')).toBeVisible();
+
+  await page.goto('./exportar');
+  await expect(
+    page.getByText('“Usar drogas” está oculto. Ele só aparece no arquivo nas semanas em que tiver registro.'),
+  ).toBeVisible();
+
+  // Religar não pede confirmação.
+  await page.goto('./ajustes/comportamentos');
+  await page.getByRole('switch', { name: 'Mostrar “Usar drogas” no registro' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByText('“Usar drogas” voltou ao registro.')).toBeVisible();
+  await page.goto('./exportar');
+  await expect(page.getByText('“Usar drogas” está oculto.', { exact: false })).toBeHidden();
+  await page.goto('./dia/2026-10-18');
+  await expect(page.getByRole('button', { name: 'Marcar Usar drogas' })).toBeVisible();
+});
+
+test('se a gravação do interruptor falha, ele volta ao estado anterior e aparece o aviso', async ({ page }) => {
+  await configurar(page, ['Gastar demais']);
+  await page.goto('./ajustes/comportamentos');
+  const interruptor = page.getByRole('switch', { name: 'Mostrar “Usar drogas” no registro' });
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...args: Parameters<typeof original>) {
+      if (this.name === 'comportamentos') throw new DOMException('Cheio', 'QuotaExceededError');
+      return original.apply(this, args);
+    };
+  });
+
+  await interruptor.click();
+  await page.getByRole('dialog', { name: 'Ocultar “Usar drogas”?' }).getByRole('button', { name: 'Ocultar' }).click();
+  await expect(page.getByText('Não deu para salvar o ajuste. Tente de novo.')).toBeVisible();
+  await expect(interruptor).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Aparece no registro')).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Mostrar “Usar drogas” no registro' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
 });
