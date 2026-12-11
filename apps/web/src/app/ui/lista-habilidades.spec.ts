@@ -90,6 +90,15 @@ describe('cd-lista-habilidades', () => {
     expect(eventos).toEqual([{ id: 'caminho-do-meio.outra', marcada: false }]);
   });
 
+  it('o título de "Marcadas" tem id próprio por instância, ligado à lista', async () => {
+    const a = (await montar(['tolerancia.tip'])).el;
+    const b = (await montar(['tolerancia.tip'])).el;
+    const id = (el: HTMLElement) => el.querySelector('.marcadas__titulo')?.id;
+    expect(id(a)).toBeTruthy();
+    expect(id(a)).not.toBe(id(b));
+    expect(a.querySelector('.marcadas ul')?.getAttribute('aria-labelledby')).toBe(id(a));
+  });
+
   it('sem nenhuma marcada, não mostra "Marcadas"; em outro dia diz "neste dia"', async () => {
     expect((await montar([])).el.querySelector('.marcadas')).toBeNull();
     const { el } = await montar(['tolerancia.tip'], { rotuloDia: 'neste dia' });

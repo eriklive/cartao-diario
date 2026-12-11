@@ -203,6 +203,22 @@ describe('montarExportacao', () => {
     expect(modelo.dias.find((d) => d.data === '2026-10-13')?.usoHabilidade).toBeNull();
   });
 
+  it('dia no modelo novo sai com as habilidades na ordem do catálogo, não na do toque', () => {
+    const dia = {
+      data: '2026-10-13',
+      habilidades: ['tolerancia.tip', 'atencao-plena.mente-sabia'],
+      usoHabilidade: null,
+      criadoEm: T,
+      atualizadoEm: T,
+    };
+    const m = montarExportacao({ ...dados, dias: [dia] }, opcoes);
+    expect(m.dias.find((d) => d.data === '2026-10-13')?.habilidades).toEqual(['Mente Sábia', 'TIP']);
+    expect(m.semanas[1].linhas.find((l) => l.data === '2026-10-13')?.habilidades).toEqual([
+      'atencao-plena.mente-sabia',
+      'tolerancia.tip',
+    ]);
+  });
+
   it('nomeia o arquivo e conta os dias registrados', () => {
     expect(nomeArquivoExportacao(opcoes.periodo, 'pdf')).toBe('cartao-diario_2026-10-06_a_2026-10-15.pdf');
     expect(contarDiasRegistrados(dados, opcoes.periodo)).toBe(4);

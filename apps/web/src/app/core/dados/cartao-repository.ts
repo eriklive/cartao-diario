@@ -17,12 +17,12 @@ export interface Mudancas {
   fechamentos?: Fechamento[];
 }
 
+export type MotivoDesatualizado = 'desatualizado' | 'bloqueado';
+
 /**
  * Onde os dados moram. Hoje: IndexedDB no aparelho. Na fase com servidor,
  * outra implementação (local + sincronização) entra no lugar e as telas não mudam.
  */
-export type MotivoDesatualizado = 'desatualizado' | 'bloqueado';
-
 export abstract class CartaoRepository {
   /**
    * Emite tudo ao assinar e de novo quando outra aba ou janela do app muda

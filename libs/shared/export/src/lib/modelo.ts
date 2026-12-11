@@ -16,6 +16,7 @@ import {
   NOMES_DIAS,
   NOMES_DIAS_CURTOS,
   comportamentosDoPeriodo,
+  naOrdemDoCatalogo,
   estaOculto,
   diaConsolidado,
   diaDaSemana,
@@ -198,7 +199,7 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
           preenchido && ativoNoDia(c, data, doDia.has(c.id)) ? celula(doDia.get(c.id)) : null,
         ),
         usoHabilidade: consolidado?.usoHabilidade ?? null,
-        habilidades: consolidado?.habilidades ?? [],
+        habilidades: naOrdemDoCatalogo(consolidado?.habilidades ?? []),
       };
     });
 

@@ -327,31 +327,29 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
         <p class="cd-ajuda busca__contagem" aria-live="polite">{{ anuncio() }}</p>
       </div>
 
-      <div class="inicio">
-        @if (marcadasLista().length) {
-          <div class="marcadas">
-            <p class="marcadas__titulo" id="marcadas-titulo">
-              Marcadas {{ rotuloDia() }} ({{ marcadasLista().length }})
-            </p>
-            <ul aria-labelledby="marcadas-titulo">
-              @for (m of marcadasLista(); track m.id) {
-                <li class="marcada">
-                  <span [attr.lang]="m.idioma">{{ m.nome }}</span>
-                  <button
-                    type="button"
-                    class="cd-botao-icone"
-                    [attr.data-desmarcar]="m.id"
-                    [attr.aria-label]="'Desmarcar ' + m.nome"
-                    (click)="desmarcarPorMarcadas(m.id)"
-                  >
-                    <cd-icone nome="fechar" [tamanho]="16" />
-                  </button>
-                </li>
-              }
-            </ul>
-          </div>
-        }
-      </div>
+      @if (marcadasLista().length) {
+        <div class="marcadas">
+          <p class="marcadas__titulo" [id]="uid + '-marcadas'">
+            Marcadas {{ rotuloDia() }} ({{ marcadasLista().length }})
+          </p>
+          <ul [attr.aria-labelledby]="uid + '-marcadas'">
+            @for (m of marcadasLista(); track m.id) {
+              <li class="marcada">
+                <span [attr.lang]="m.idioma">{{ m.nome }}</span>
+                <button
+                  type="button"
+                  class="cd-botao-icone"
+                  [attr.data-desmarcar]="m.id"
+                  [attr.aria-label]="'Desmarcar ' + m.nome"
+                  (click)="desmarcarPorMarcadas(m.id)"
+                >
+                  <cd-icone nome="fechar" [tamanho]="16" />
+                </button>
+              </li>
+            }
+          </ul>
+        </div>
+      }
 
       @if (buscando()) {
         @if (resultados().length) {

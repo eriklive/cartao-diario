@@ -1,4 +1,4 @@
-import { ESCALA_USO_HABILIDADE, LIMIAR_APOIO, type Comportamento, type RespostaRegistro } from '@cartao/shared/models';
+import { LIMIAR_APOIO, type Comportamento, type RespostaRegistro } from '@cartao/shared/models';
 
 export const RESPOSTA_EM_BRANCO: Readonly<RespostaRegistro> = Object.freeze({
   intensidade: 0,
@@ -22,10 +22,6 @@ export function normalizarResposta<T extends RespostaRegistro>(r: T): T {
 /** Apoio em destaque: "Me matar" com intensidade alta. */
 export function exigeApoio(r: Pick<RespostaRegistro, 'intensidade'>, c: Pick<Comportamento, 'chave'>): boolean {
   return c.chave === 'me-matar' && r.intensidade >= LIMIAR_APOIO;
-}
-
-export function rotuloUsoHabilidade(valor: number): string {
-  return ESCALA_USO_HABILIDADE[valor]?.rotulo ?? String(valor);
 }
 
 /** Linha de resumo da lista do dia. H e habilidades são do dia e não entram aqui. */
