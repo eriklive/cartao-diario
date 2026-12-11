@@ -2,7 +2,10 @@ import type { Comportamento, Dia, Registro } from '@cartao/shared/models';
 import {
   alvosAtivos,
   comportamentosDoPeriodo,
+  impulsosVisiveis,
   podeAdicionarAlvo,
+  podeOcultar,
+  resumoComportamentos,
   proximaOrdem,
   validarNomeComportamento,
   visiveisNoDia,
@@ -128,6 +131,53 @@ describe('comportamentos', () => {
     );
     expect(comResposta.map((c) => c.nome)).toContain('Brigar');
     expect(comportamentosDoPeriodo(todos, [], '2026-10-05', '2026-10-11').map((c) => c.nome)).toContain('Brigar');
+  });
+
+  describe('"Usar drogas" oculto', () => {
+    const drogas = comportamento({ nome: 'Usar drogas', tipo: 'impulso', chave: 'usar-drogas', ordem: 2 });
+    const oculto = { ...drogas, ocultoEm: T };
+    const lista = [matar, ferir, oculto, alvo1];
+
+    it('só "Usar drogas" pode ser ocultado', () => {
+      expect(podeOcultar(drogas)).toBe(true);
+      expect(podeOcultar(matar)).toBe(false);
+      expect(podeOcultar(ferir)).toBe(false);
+      expect(podeOcultar(alvo1)).toBe(false);
+    });
+
+    it('some do dia sem registro dele e aparece no dia que já tem', () => {
+      expect(visiveisNoDia(lista, '2026-10-15').map((c) => c.nome)).toEqual(['Me matar', 'Me ferir', 'Gastar demais']);
+      expect(visiveisNoDia(lista, '2026-10-15', new Set([oculto.id])).map((c) => c.nome)).toContain('Usar drogas');
+      expect(visiveisNoDia([matar, ferir, drogas], '2026-10-15').map((c) => c.nome)).toContain('Usar drogas');
+    });
+
+    it('ocultoEm em Me matar ou Me ferir não esconde nada (segurança clínica)', () => {
+      const forcado = [
+        { ...matar, ocultoEm: T },
+        { ...ferir, ocultoEm: T },
+      ];
+      expect(visiveisNoDia(forcado, '2026-10-15').map((c) => c.nome)).toEqual(['Me matar', 'Me ferir']);
+      expect(comportamentosDoPeriodo(forcado, [], '2026-10-12', '2026-10-18')).toHaveLength(2);
+    });
+
+    it('na exportação, a coluna só aparece na semana com registro dele', () => {
+      const registros = [registro({ data: '2026-10-07', comportamentoId: oculto.id })];
+      const comRegistro = comportamentosDoPeriodo(lista, registros, '2026-10-05', '2026-10-11').map((c) => c.nome);
+      const semRegistro = comportamentosDoPeriodo(lista, registros, '2026-10-12', '2026-10-18').map((c) => c.nome);
+      expect(comRegistro).toContain('Usar drogas');
+      expect(semRegistro).not.toContain('Usar drogas');
+      // Registro removido não conta.
+      const removidoReg = [{ ...registros[0], removidoEm: T }];
+      expect(comportamentosDoPeriodo(lista, removidoReg, '2026-10-05', '2026-10-11').map((c) => c.nome)).not.toContain(
+        'Usar drogas',
+      );
+    });
+
+    it('impulsos visíveis e resumo de Ajustes', () => {
+      expect(impulsosVisiveis(lista).map((c) => c.nome)).toEqual(['Me matar', 'Me ferir']);
+      expect(resumoComportamentos(lista)).toBe('2 impulsos · 1 comportamento-alvo · 1 oculto');
+      expect(resumoComportamentos([matar, ferir, drogas, alvo1, alvoNovo])).toBe('3 impulsos · 2 comportamentos-alvo');
+    });
   });
 
   it('valida nomes vazios e repetidos', () => {

@@ -28,13 +28,37 @@ export function impulsos(lista: readonly Comportamento[]): Comportamento[] {
   return ordenarComportamentos(lista.filter((c) => c.tipo === 'impulso' && !c.removidoEm));
 }
 
+/** Só "Usar drogas" pode ser ocultado do registro; Me matar e Me ferir nunca (RN15–RN16 da #15). */
+export function podeOcultar(c: Pick<Comportamento, 'chave'>): boolean {
+  return c.chave === 'usar-drogas';
+}
+
+/** Oculto do registro do dia (e só vale para quem pode ser ocultado). */
+export function estaOculto(c: Pick<Comportamento, 'chave' | 'ocultoEm'>): boolean {
+  return !!c.ocultoEm && podeOcultar(c);
+}
+
+/** Impulsos que aparecem no registro do dia (sem o oculto). */
+export function impulsosVisiveis(lista: readonly Comportamento[]): Comportamento[] {
+  return impulsos(lista).filter((c) => !estaOculto(c));
+}
+
+/** Resumo de Ajustes › Meus comportamentos: "{n} impulsos · {m} comportamentos-alvo", com " · 1 oculto". */
+export function resumoComportamentos(lista: readonly Comportamento[]): string {
+  const n = impulsosVisiveis(lista).length;
+  const m = alvosAtivos(lista).length;
+  const ocultos = impulsos(lista).length - n;
+  const base = `${n} ${n === 1 ? 'impulso' : 'impulsos'} · ${m} ${m === 1 ? 'comportamento-alvo' : 'comportamentos-alvo'}`;
+  return ocultos ? `${base} · ${ocultos} ${ocultos === 1 ? 'oculto' : 'ocultos'}` : base;
+}
+
 export function podeAdicionarAlvo(lista: readonly Comportamento[]): boolean {
   return alvosAtivos(lista).length < LIMITE_ALVOS;
 }
 
 /**
- * O que aparece na lista de um dia: ativos desde aquela data. Arquivados
- * somem, a não ser que já tenham resposta naquele dia.
+ * O que aparece na lista de um dia: ativos desde aquela data. Arquivados e
+ * "Usar drogas" oculto somem, a não ser que já tenham resposta naquele dia.
  */
 export function visiveisNoDia(
   lista: readonly Comportamento[],
@@ -42,11 +66,16 @@ export function visiveisNoDia(
   idsComRegistro: ReadonlySet<string> = new Set(),
 ): Comportamento[] {
   return ordenarComportamentos(
-    lista.filter((c) => !c.removidoEm && (idsComRegistro.has(c.id) || (c.ativoDesde <= data && !c.arquivadoEm))),
+    lista.filter(
+      (c) => !c.removidoEm && (idsComRegistro.has(c.id) || (c.ativoDesde <= data && !c.arquivadoEm && !estaOculto(c))),
+    ),
   );
 }
 
-/** Colunas de uma exportação: o que estava ativo no período ou tem resposta nele. */
+/**
+ * Colunas de uma exportação: o que estava ativo no período ou tem resposta nele.
+ * "Usar drogas" oculto só entra se tiver resposta no período (RN18).
+ */
 export function comportamentosDoPeriodo(
   lista: readonly Comportamento[],
   registros: readonly Registro[],
@@ -60,7 +89,8 @@ export function comportamentosDoPeriodo(
     lista.filter(
       (c) =>
         !c.removidoEm &&
-        (comResposta.has(c.id) || (c.ativoDesde <= fim && (!c.arquivadoEm || c.arquivadoEm >= inicio))),
+        (comResposta.has(c.id) ||
+          (c.ativoDesde <= fim && (!c.arquivadoEm || c.arquivadoEm >= inicio) && !estaOculto(c))),
     ),
   );
 }
