@@ -105,8 +105,9 @@ function gradeDaSemana(semana: CartaoSemanal): Content {
       if (!c) return [0, 1].map(() => ({ text: '', fillColor: fundo }));
       const destaque = c.destaque ? { fillColor: COR.destaqueFundo, color: COR.destaqueTexto, bold: true } : {};
       return [
-        { text: String(c.i), alignment: 'center', ...destaque },
-        { text: c.a, alignment: 'center' },
+        // Sem nota ou "agiu?" sem resposta: célula vazia, nunca 0 nem "N".
+        { text: c.i === null ? '' : String(c.i), alignment: 'center', ...destaque },
+        { text: c.a ?? '', alignment: 'center' },
       ];
     });
     // H do dia: "–" sem resposta, nunca 0; vazio em dia não preenchido.

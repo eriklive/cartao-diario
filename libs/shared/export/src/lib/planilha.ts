@@ -42,7 +42,8 @@ function abaDiario(modelo: ModeloExportacao): Aba {
           l.semanaIso,
           l.item,
           l.tipo === 'impulso' ? 'Impulso' : 'Comportamento-alvo',
-          l.destaque ? { value: l.intensidade, ...DESTAQUE } : l.intensidade,
+          // Sem nota ou "agiu?" sem resposta: célula vazia, nunca 0 nem "N".
+          l.destaque && l.intensidade !== null ? { value: l.intensidade, ...DESTAQUE } : l.intensidade,
           l.seguiu,
         ],
       ),

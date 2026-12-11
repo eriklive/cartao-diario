@@ -62,10 +62,14 @@ export interface Coluna {
   tipo: TipoComportamento;
 }
 
-/** I · A de um item num dia. `null` = sem dado (dia não preenchido ou item inativo). H é do dia (`LinhaDia`). */
+/**
+ * I · A de um item num dia. A célula `null` = sem dado (dia não preenchido ou
+ * item inativo). Dentro da célula, `i`/`a` `null` = marcado sem nota ou
+ * "agiu?" sem resposta: sai em branco, nunca 0 nem "N". H é do dia (`LinhaDia`).
+ */
 export interface CelulaIah {
-  i: number;
-  a: 'S' | 'N';
+  i: number | null;
+  a: 'S' | 'N' | null;
   destaque: boolean;
 }
 
@@ -121,8 +125,10 @@ export interface LinhaRegistro {
   semanaIso: number;
   item: string;
   tipo: TipoComportamento;
-  intensidade: number;
-  seguiu: 'S' | 'N';
+  /** `null` = marcado sem nota (em branco). */
+  intensidade: number | null;
+  /** `null` = "agiu?" sem resposta (em branco). */
+  seguiu: 'S' | 'N' | null;
   destaque: boolean;
 }
 
@@ -154,7 +160,11 @@ export interface ModeloExportacao {
 
 function celula(r: Registro | undefined): CelulaIah {
   if (!r) return { i: 0, a: 'N', destaque: false };
-  return { i: r.intensidade, a: r.seguiu ? 'S' : 'N', destaque: r.intensidade >= LIMIAR_DESTAQUE };
+  return {
+    i: r.intensidade,
+    a: r.seguiu === null ? null : r.seguiu ? 'S' : 'N',
+    destaque: r.intensidade !== null && r.intensidade >= LIMIAR_DESTAQUE,
+  };
 }
 
 /** Separa as habilidades do módulo pela subseção, na ordem do catálogo (a parte sem subseção primeiro). */
