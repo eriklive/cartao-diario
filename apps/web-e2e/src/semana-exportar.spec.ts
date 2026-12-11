@@ -113,3 +113,62 @@ test('sem nada em "Incluir" não dá para gerar', async ({ page }) => {
   await expect(page.getByText('Escolha pelo menos um item.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Gerar PDF' })).toBeDisabled();
 });
+
+test('a folha do Exportar fecha com o voltar, Esc e toque fora, sem entrada fantasma no histórico', async ({
+  page,
+}) => {
+  await configurar(page, ['Gastar demais']);
+  await page.getByRole('link', { name: 'Exportar' }).click();
+  await expect(page).toHaveURL(/\/exportar$/);
+  const gerar = page.getByRole('button', { name: 'Gerar PDF' });
+  const folha = page.getByRole('dialog', { name: 'Arquivo pronto' });
+
+  // Voltar do navegador fecha a folha e não sai do Exportar.
+  await gerar.click();
+  await expect(folha).toBeVisible();
+  await expect(page.locator('html')).toHaveClass(/cd-rolagem-travada/);
+  await verificarAcessibilidade(page);
+  await page.goBack();
+  await expect(folha).toBeHidden();
+  await expect(page).toHaveURL(/\/exportar$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Exportar' })).toBeVisible();
+  await expect(page.locator('html')).not.toHaveClass(/cd-rolagem-travada/);
+
+  // Esc fecha e devolve o foco ao botão que abriu.
+  await gerar.click();
+  await expect(folha).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(folha).toBeHidden();
+  await expect(gerar).toBeFocused();
+
+  // Toque fora (no fundo escurecido) fecha.
+  await gerar.click();
+  await expect(folha).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(folha).toBeHidden();
+  await expect(gerar).toBeFocused();
+
+  // Fechar pelo botão consome a entrada: o voltar seguinte sai do Exportar.
+  await gerar.click();
+  await folha.getByRole('button', { name: 'Fechar' }).click();
+  await expect(folha).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/hoje$/);
+});
+
+test('a folha cabe em 85% da tela e aparece sem deslizar com movimento reduzido', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await configurar(page);
+  await page.setViewportSize({ width: 360, height: 420 });
+  await page.goto('./exportar');
+  await page.getByRole('button', { name: 'Gerar PDF' }).click();
+  const folha = page.getByRole('dialog', { name: 'Arquivo pronto' });
+  await expect(folha).toBeVisible();
+  await expect(folha).toHaveCSS('animation-name', 'none');
+  const caixa = await folha.boundingBox();
+  expect(caixa?.height).toBeLessThanOrEqual(420 * 0.85 + 1);
+  // O fundo não rola: a rolagem do documento fica presa.
+  await expect(page.locator('html')).toHaveCSS('overflow', 'hidden');
+  await folha.getByRole('button', { name: 'Fechar' }).scrollIntoViewIfNeeded();
+  await expect(folha.getByRole('button', { name: 'Fechar' })).toBeInViewport();
+});

@@ -1,0 +1,158 @@
+import { ChangeDetectionStrategy, Component, ElementRef, signal, viewChild } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { CLASSE_ROLAGEM_TRAVADA, Folha } from './folha';
+
+// jsdom não implementa showModal/close do <dialog>.
+const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
+proto.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+proto.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute('open');
+};
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Folha],
+  template: `
+    <button #abridor type="button">Abrir</button>
+    <button #substituto type="button">Substituto</button>
+    <cd-folha
+      [aberta]="aberta()"
+      [devolverFocoA]="substituir"
+      rotuladoPor="titulo"
+      (fechar)="fechamentos = fechamentos + 1; aberta.set(false)"
+    >
+      <h2 id="titulo">Título</h2>
+      <button type="button" cdFolhaRodape>Fechar</button>
+    </cd-folha>
+  `,
+})
+class Anfitriao {
+  readonly aberta = signal(false);
+  fechamentos = 0;
+  readonly abridor = viewChild.required<ElementRef<HTMLButtonElement>>('abridor');
+  readonly substituto = viewChild.required<ElementRef<HTMLButtonElement>>('substituto');
+  readonly substituir = () => this.substituto().nativeElement;
+}
+
+async function montar() {
+  TestBed.resetTestingModule();
+  history.replaceState({ pagina: 1 }, '');
+  const fixture = TestBed.createComponent(Anfitriao);
+  document.body.appendChild(fixture.nativeElement);
+  await fixture.whenStable();
+  const host = fixture.componentInstance;
+  const dialogo = (fixture.nativeElement as HTMLElement).querySelector('dialog') as HTMLDialogElement;
+  const push = vi.spyOn(history, 'pushState');
+  const back = vi.spyOn(history, 'back').mockImplementation(() => {
+    // Simula o navegador: sai da entrada da folha e dispara popstate.
+    history.replaceState({ pagina: 1 }, '');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+  });
+  const abrir = async () => {
+    host.abridor().nativeElement.focus();
+    host.aberta.set(true);
+    await fixture.whenStable();
+  };
+  const fechar = async () => {
+    host.aberta.set(false);
+    await fixture.whenStable();
+  };
+  return { fixture, host, dialogo, push, back, abrir, fechar };
+}
+
+describe('cd-folha', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.classList.remove(CLASSE_ROLAGEM_TRAVADA);
+  });
+
+  it('ao abrir, empilha uma entrada com a mesma URL e marca o estado, mantendo o estado do Router', async () => {
+    const { dialogo, push, abrir } = await montar();
+    const url = location.href;
+    await abrir();
+    expect(dialogo.open).toBe(true);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push.mock.calls[0][0]).toEqual({ pagina: 1, cdFolha: true });
+    expect(push.mock.calls[0][2]).toBeUndefined();
+    expect(location.href).toBe(url);
+  });
+
+  it('o voltar do sistema (popstate sem a entrada da folha) emite fechar, sem chamar history.back()', async () => {
+    const { host, dialogo, back, abrir, fixture } = await montar();
+    await abrir();
+    history.replaceState({ pagina: 1 }, '');
+    window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+    await fixture.whenStable();
+    expect(host.fechamentos).toBe(1);
+    expect(dialogo.open).toBe(false);
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('fechar pelo input consome a entrada com um único history.back() e ignora o popstate dele', async () => {
+    const { host, back, abrir, fechar } = await montar();
+    await abrir();
+    await fechar();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(host.fechamentos).toBe(0);
+  });
+
+  it('Esc (cancel) emite fechar, e o fechamento consome a entrada', async () => {
+    const { host, dialogo, back, abrir, fixture } = await montar();
+    await abrir();
+    const cancel = new Event('cancel', { cancelable: true });
+    dialogo.dispatchEvent(cancel);
+    await fixture.whenStable();
+    expect(cancel.defaultPrevented).toBe(true);
+    expect(host.fechamentos).toBe(1);
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('destruída aberta, não chama history.back() e solta a trava de rolagem', async () => {
+    const { fixture, back, abrir } = await montar();
+    await abrir();
+    fixture.destroy();
+    expect(back).not.toHaveBeenCalled();
+    expect(document.documentElement.classList.contains(CLASSE_ROLAGEM_TRAVADA)).toBe(false);
+  });
+
+  it('a classe de trava de rolagem entra ao abrir e sai ao fechar', async () => {
+    const { abrir, fechar } = await montar();
+    expect(document.documentElement.classList.contains(CLASSE_ROLAGEM_TRAVADA)).toBe(false);
+    await abrir();
+    expect(document.documentElement.classList.contains(CLASSE_ROLAGEM_TRAVADA)).toBe(true);
+    await fechar();
+    expect(document.documentElement.classList.contains(CLASSE_ROLAGEM_TRAVADA)).toBe(false);
+  });
+
+  it('devolve o foco a quem abriu; se ele saiu do documento, ao substituto', async () => {
+    const { host, abrir, fechar } = await montar();
+    await abrir();
+    await fechar();
+    expect(document.activeElement).toBe(host.abridor().nativeElement);
+
+    await abrir();
+    host.abridor().nativeElement.remove();
+    await fechar();
+    expect(document.activeElement).toBe(host.substituto().nativeElement);
+  });
+
+  it('toque no fundo (fora do retângulo) fecha; toque dentro não', async () => {
+    const { host, dialogo, abrir } = await montar();
+    await abrir();
+    vi.spyOn(dialogo, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 300, 400, 500));
+    dialogo.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100, clientY: 400 }));
+    expect(host.fechamentos).toBe(0);
+    dialogo.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 100, clientY: 100 }));
+    expect(host.fechamentos).toBe(1);
+  });
+
+  it('o rodapé [cdFolhaRodape] fica fora da área que rola', async () => {
+    const { dialogo } = await montar();
+    const fechar = [...dialogo.querySelectorAll('button')].find((b) => b.textContent === 'Fechar');
+    expect(fechar?.closest('.rodape')).not.toBeNull();
+    expect(fechar?.closest('.corpo')).toBeNull();
+    expect(dialogo.querySelector('.corpo h2')?.textContent).toBe('Título');
+  });
+});
