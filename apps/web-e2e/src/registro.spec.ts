@@ -1,6 +1,20 @@
 import { expect, test } from '@playwright/test';
 import { configurar, marcarNoDia, responder, verificarAcessibilidade } from './apoio';
 
+/** Contraste WCAG entre duas cores (`#rrggbb` ou `rgb(...)`). */
+const rgb = (c: string) =>
+  c.startsWith('#') ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)) : (c.match(/\d+/g) ?? []).map(Number);
+const lum = (c: string) => {
+  const [r, g, b] = rgb(c)
+    .map((v) => v / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contraste = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+};
+
 test.beforeEach(async ({ page }) => {
   await configurar(page, ['Gastar demais']);
 });
@@ -249,7 +263,7 @@ test.describe('habilidades e H do dia', () => {
     await expect(page.getByRole('button', { name: 'Desmarcar Observe' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByText(/^Marcadas hoje/)).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Atenção Plena', exact: true })).toBeFocused();
+    await expect(page.getByRole('searchbox', { name: 'Buscar habilidade' })).toBeFocused();
 
     // Do início do bloco até a escala H.
     await page.getByRole('radio', { name: /^7 · / }).focus();
@@ -260,6 +274,93 @@ test.describe('habilidades e H do dia', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('Sem resposta')).toBeVisible();
     await expect(page.getByRole('radio', { name: /^0 · / })).toBeFocused();
+  });
+
+  test('busca pelo nome que a pessoa usa, marca um resultado e limpa com ✕ e com Esc', async ({ page }) => {
+    await page.goto('./dia/2026-10-18');
+    await marcarNoDia(page, { habilidades: [['Tolerância ao Mal-estar', 'TIP']] });
+    await page.getByRole('button', { name: /^Regulação Emocional/ }).click();
+    const campo = page.getByRole('searchbox', { name: 'Buscar habilidade' });
+    await expect(campo).toHaveAttribute('placeholder', 'Pelo nome que você usa');
+
+    await campo.fill('atenção aos pensamentos');
+    await expect(page.getByText('1 habilidade encontrada')).toBeVisible();
+    await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'encontrada' })).toHaveText(
+      '1 habilidade encontrada',
+    );
+    const resultado = page.getByRole('button', { name: 'Mindfulness dos pensamentos', exact: true });
+    await expect(resultado).toHaveAccessibleDescription(
+      'Também chamada de: Atenção aos pensamentos Tolerância ao Mal-estar',
+    );
+    await expect(page.getByRole('group', { name: 'Módulos de habilidades' })).toBeHidden();
+    // Marcadas que não batem continuam visíveis.
+    await expect(page.getByRole('button', { name: 'Desmarcar TIP' })).toBeVisible();
+    await verificarAcessibilidade(page);
+
+    await resultado.click();
+    await expect(resultado).toHaveAttribute('aria-pressed', 'true');
+    await expect(campo).toHaveValue('atenção aos pensamentos');
+    await expect(page.getByText('Marcadas hoje (2)')).toBeVisible();
+
+    await campo.fill('cope ahead');
+    await expect(page.getByRole('button', { name: 'Antecipação', exact: true })).toHaveAccessibleDescription(
+      'Em inglês: Cope ahead Regulação Emocional',
+    );
+    await page.getByRole('button', { name: 'Limpar busca' }).click();
+    await expect(campo).toHaveValue('');
+    await expect(campo).toBeFocused();
+    // Volta na aba em que estava.
+    await expect(page.getByRole('button', { name: /^Regulação Emocional/ })).toHaveAttribute('aria-pressed', 'true');
+
+    await campo.fill('dear');
+    await expect(page.getByRole('button', { name: 'DEAR MAN', exact: true })).toHaveCount(1);
+    await campo.press('Escape');
+    await expect(campo).toHaveValue('');
+    await expect(page.getByRole('group', { name: 'Módulos de habilidades' })).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByRole('searchbox', { name: 'Buscar habilidade' })).toHaveValue('');
+    await expect(page.getByText('Marcadas hoje (2)')).toBeVisible();
+  });
+
+  test('busca sem resultado mostra o cartão e "Limpar busca" devolve as abas e o foco', async ({ page }) => {
+    await page.goto('./dia/2026-10-18');
+    const campo = page.getByRole('searchbox', { name: 'Buscar habilidade' });
+    await campo.fill('respiração quadrada');
+    await expect(page.getByText('Nenhuma habilidade encontrada')).toBeVisible();
+    await expect(page.getByText('Não achamos “respiração quadrada” no catálogo.', { exact: false })).toBeVisible();
+    await verificarAcessibilidade(page);
+    await page.getByRole('button', { name: 'Limpar busca' }).last().click();
+    await expect(campo).toBeFocused();
+    await expect(page.getByRole('group', { name: 'Módulos de habilidades' })).toBeVisible();
+    await expect(page.getByText('Nenhuma habilidade encontrada')).toBeHidden();
+  });
+
+  test('borda do campo e trilho do interruptor desligado têm contraste de pelo menos 3:1', async ({ page }) => {
+    await page.goto('./dia/2026-10-18');
+    await expect(page.getByRole('searchbox', { name: 'Buscar habilidade' })).toBeVisible();
+    const cores = await page.evaluate(() => {
+      const estilo = getComputedStyle(document.documentElement);
+      const campo = document.querySelector('input[type="search"]');
+      return {
+        borda: campo ? getComputedStyle(campo).borderTopColor : '',
+        controle: estilo.getPropertyValue('--cd-borda-controle').trim(),
+        superficie: estilo.getPropertyValue('--cd-superficie').trim(),
+        fundo: estilo.getPropertyValue('--cd-fundo').trim(),
+      };
+    });
+    expect(rgb(cores.borda)).toEqual(rgb(cores.controle));
+    expect(contraste(cores.controle, cores.superficie)).toBeGreaterThanOrEqual(3);
+    expect(contraste(cores.controle, cores.fundo)).toBeGreaterThanOrEqual(3);
+
+    await page.goto('./ajustes');
+    const trilho = page.getByRole('switch', { name: 'Lembrete diário' });
+    // O primeiro acesso deixa o lembrete ligado.
+    await expect(trilho).toHaveAttribute('aria-checked', 'true');
+    await trilho.click();
+    await expect(trilho).toHaveAttribute('aria-checked', 'false');
+    const fundoTrilho = await trilho.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(rgb(fundoTrilho)).toEqual(rgb(cores.controle));
   });
 
   test('se a gravação falha, o chip volta ao estado anterior e aparece o aviso', async ({ page }) => {
