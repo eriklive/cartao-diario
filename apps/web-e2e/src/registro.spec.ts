@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { configurar, marcarNoDia, responder, verificarAcessibilidade } from './apoio';
 
 /** Contraste WCAG entre duas cores (`#rrggbb` ou `rgb(...)`). */
@@ -19,57 +19,199 @@ test.beforeEach(async ({ page }) => {
   await configurar(page, ['Gastar demais']);
 });
 
-test('o formulário segue as regras do cartão e o resumo aparece na lista', async ({ page }) => {
+/** Grupo "Impulso" de uma linha aberta. */
+const impulso = (page: Page, nome: string) => page.getByRole('group', { name: `Impulso de ${nome}, de 0 a 5` });
+const agiu = (page: Page, nome: string) => page.getByRole('group', { name: `Você agiu no impulso de ${nome}?` });
+const nota = (page: Page, nome: string, v: number) =>
+  impulso(page, nome).getByRole('button', { name: String(v), exact: true });
+
+test('responde impulso e "agiu?" na própria linha, sem sair da página, e continua ao recarregar', async ({ page }) => {
   await page.getByRole('link', { name: 'Abrir registro do dia' }).click();
   await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
   await expect(page.getByRole('heading', { name: 'Como foi hoje?' })).toBeVisible();
+  await expect(page.getByText('Marque o que aconteceu. O que ficar desmarcado conta como 0.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Editar/ })).toHaveCount(0);
   await verificarAcessibilidade(page);
 
-  await page.getByRole('button', { name: 'Marcar Me ferir' }).click();
-  await expect(page.getByRole('heading', { name: 'Me ferir' })).toBeVisible();
-  // Intensidade 0: sem "Seguiu?". H e habilidades não ficam mais no formulário (são do dia).
-  await expect(page.getByText('Você seguiu o impulso?')).toBeHidden();
-  await expect(page.getByText('Uso de habilidades')).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Mente Sábia' })).toBeHidden();
+  const marcar = page.getByRole('button', { name: 'Marcar Me ferir' });
+  await marcar.click();
+  const desmarcar = page.getByRole('button', { name: 'Desmarcar Me ferir' });
+  await expect(desmarcar).toHaveAttribute('aria-pressed', 'true');
+  await expect(desmarcar).toBeFocused();
+  await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'Me ferir marcado.' })).toHaveText(
+    'Me ferir marcado. Escolha a nota do impulso.',
+  );
+  await expect(impulso(page, 'Me ferir')).toBeVisible();
+  await expect(agiu(page, 'Me ferir')).toBeHidden();
+  await expect(page.getByText('Falta a nota do impulso. Pode completar depois.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Concluir' })).toBeEnabled();
 
-  await page.getByRole('button', { name: '3', exact: true }).click();
-  await expect(page.getByText('Você seguiu o impulso?')).toBeVisible();
-  await expect(page.getByRole('radio')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Mente Sábia' })).toBeHidden();
+  await nota(page, 'Me ferir', 3).click();
+  await expect(nota(page, 'Me ferir', 3)).toHaveAttribute('aria-pressed', 'true');
+  await expect(agiu(page, 'Me ferir')).toBeVisible();
+  for (const b of await agiu(page, 'Me ferir').getByRole('button').all()) {
+    await expect(b).toHaveAttribute('aria-pressed', 'false');
+  }
+  await expect(page.getByText('Falta dizer se agiu.')).toBeVisible();
   await verificarAcessibilidade(page);
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 
-  await expect(page.getByText('Impulso 3 · agiu: Não', { exact: true })).toBeVisible();
+  await agiu(page, 'Me ferir').getByRole('button', { name: 'Sim' }).click();
+  await expect(page.getByText('Impulso 3 · agiu: Sim', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Falta/)).toBeHidden();
   await expect(page.getByText('1 marcado')).toBeVisible();
 
-  // Editar mantém as respostas.
-  await page.getByRole('button', { name: 'Editar resposta de Me ferir' }).click();
-  await expect(page.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Voltar à lista sem salvar' }).click();
+  // Impulso 0 esconde "agiu?" e grava Não.
+  await nota(page, 'Me ferir', 0).click();
+  await expect(agiu(page, 'Me ferir')).toBeHidden();
+  await expect(page.getByText('Impulso 0', { exact: true })).toBeVisible();
+  // Outra nota volta a perguntar, sem resposta marcada.
+  await nota(page, 'Me ferir', 2).click();
+  await expect(agiu(page, 'Me ferir').getByRole('button', { name: 'Não' })).toHaveAttribute('aria-pressed', 'false');
+  await agiu(page, 'Me ferir').getByRole('button', { name: 'Não' }).click();
+  await expect(page.getByText('Impulso 2 · agiu: Não', { exact: true })).toBeVisible();
 
-  // Desmarcar pede confirmação e zera o item.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Desmarcar Me ferir' })).toBeVisible();
+  await expect(nota(page, 'Me ferir', 2)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Impulso 2 · agiu: Não', { exact: true })).toBeVisible();
+
+  // Tocar na nota escolhida tira a nota.
+  await nota(page, 'Me ferir', 2).click();
+  await expect(nota(page, 'Me ferir', 2)).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Falta a nota do impulso. Pode completar depois.')).toBeVisible();
+});
+
+test('linha marcada sem nota continua marcada e sem nota ao recarregar, e desmarca sem perguntar', async ({ page }) => {
+  await page.goto('./dia/2026-10-18');
+  await page.getByRole('button', { name: 'Marcar Gastar demais' }).click();
+  await expect(page.getByText('Falta a nota do impulso. Pode completar depois.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Desmarcar Gastar demais' })).toBeVisible();
+  await expect(page.getByText('Falta a nota do impulso. Pode completar depois.')).toBeVisible();
+  for (const b of await impulso(page, 'Gastar demais').getByRole('button').all()) {
+    await expect(b).toHaveAttribute('aria-pressed', 'false');
+  }
+  await verificarAcessibilidade(page);
+
+  await page.getByRole('button', { name: 'Desmarcar Gastar demais' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Marcar Gastar demais' })).toBeVisible();
+  await expect(page.getByText('0 marcados')).toBeVisible();
+});
+
+test('desmarcar linha com respostas pergunta; Manter não muda nada e Desmarcar apaga só essa linha', async ({
+  page,
+}) => {
+  await page.goto('./dia/2026-10-18');
+  await responder(page, 'Me ferir', { intensidade: 3, seguiu: true });
+  await responder(page, 'Gastar demais', { intensidade: 1 });
+
   await page.getByRole('button', { name: 'Desmarcar Me ferir' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Desmarcar Me ferir?' });
   await expect(dialogo).toBeVisible();
   await dialogo.getByRole('button', { name: 'Manter' }).click();
-  await expect(page.getByText('1 marcado')).toBeVisible();
+  await expect(page.getByText('Impulso 3 · agiu: Sim', { exact: true })).toBeVisible();
+  await expect(page.getByText('2 marcados')).toBeVisible();
+
   await page.getByRole('button', { name: 'Desmarcar Me ferir' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Desmarcar' }).click();
-  await expect(page.getByText('0 marcados')).toBeVisible();
-  await expect(page.getByText('Não registrado · conta como 0')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Marcar Me ferir' })).toBeVisible();
+  await expect(impulso(page, 'Me ferir')).toBeHidden();
+  await expect(page.getByText('Impulso 1 · agiu: Não', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 marcado')).toBeVisible();
 });
 
-test('"Me matar" com intensidade alta mostra o apoio no formulário e em Hoje', async ({ page }) => {
+test('"Me matar" com impulso 4 ou 5 mostra o CVV logo abaixo da linha, também ao recarregar e em Hoje', async ({
+  page,
+}) => {
   await page.goto('./dia/2026-10-18');
   await page.getByRole('button', { name: 'Marcar Me matar' }).click();
-  await page.getByRole('button', { name: '3', exact: true }).click();
+  await nota(page, 'Me matar', 3).click();
   await expect(page.getByRole('link', { name: 'Ligar para o 188' })).toBeHidden();
-  await page.getByRole('button', { name: '4', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Ligar para o 188' })).toHaveAttribute('href', 'tel:188');
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await nota(page, 'Me matar', 4).click();
+  const ligar = page.getByRole('link', { name: 'Ligar para o 188' });
+  await expect(ligar).toHaveAttribute('href', 'tel:188');
+  await expect(page.locator('[aria-live="polite"]').filter({ hasText: 'Apoio' })).toHaveText(
+    'Apoio disponível logo abaixo de Me matar.',
+  );
+  // Logo abaixo da linha "Me matar", antes de "Me ferir".
+  const linhaMatar = page.locator('li.linha').filter({ has: page.getByRole('button', { name: 'Desmarcar Me matar' }) });
+  await expect(linhaMatar.getByRole('link', { name: 'Ligar para o 188' })).toBeVisible();
+  const caixaLigar = await ligar.boundingBox();
+  const caixaFerir = await page.getByRole('button', { name: 'Marcar Me ferir' }).boundingBox();
+  expect(caixaLigar?.y ?? Infinity).toBeLessThan(caixaFerir?.y ?? 0);
+  await verificarAcessibilidade(page);
+
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Ligar para o 188' })).toBeVisible();
+  await nota(page, 'Me matar', 3).click();
+  await expect(page.getByRole('link', { name: 'Ligar para o 188' })).toBeHidden();
+  await nota(page, 'Me matar', 5).click();
+  await agiu(page, 'Me matar').getByRole('button', { name: 'Não' }).click();
   await page.getByRole('button', { name: 'Concluir' }).click();
   await expect(page).toHaveURL(/\/hoje$/);
   await expect(page.getByText('Você não precisa passar por isso sozinho(a).')).toBeVisible();
+});
+
+test('o link antigo /item/:id abre a página rolada até a linha, com foco no botão dela', async ({ page }) => {
+  await page.goto('./dia/2026-10-18');
+  const id = await page
+    .getByRole('button', { name: 'Marcar Gastar demais' })
+    .evaluate((b) => b.id.replace(/^marca-/, ''));
+  await page.goto('./hoje');
+  await page.goto(`./dia/2026-10-18/item/${id}`);
+  await expect(page).toHaveURL(new RegExp(`/dia/2026-10-18\\?c=${id}$`));
+  const botao = page.getByRole('button', { name: 'Marcar Gastar demais' });
+  await expect(botao).toBeFocused();
+  await expect(botao).toBeInViewport();
+});
+
+test('preenche uma linha só com o teclado', async ({ page }) => {
+  await page.goto('./dia/2026-10-18');
+  await page.getByRole('button', { name: 'Marcar Usar drogas' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Desmarcar Usar drogas' })).toBeFocused();
+  // Marcar → notas 0 a 5.
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+  await expect(nota(page, 'Usar drogas', 4)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(nota(page, 'Usar drogas', 4)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(agiu(page, 'Usar drogas').getByRole('button', { name: 'Sim' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Impulso 4 · agiu: Sim', { exact: true })).toBeVisible();
+});
+
+test('em 320 px as notas cabem numa linha, abaixo disso quebram 3 × 2, sem rolagem horizontal', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('./dia/2026-10-18');
+  await page.getByRole('button', { name: 'Marcar Me ferir' }).click();
+  await nota(page, 'Me ferir', 3).click();
+  const linhas = async () => {
+    const ys = new Set<number>();
+    for (const b of await impulso(page, 'Me ferir').getByRole('button').all()) {
+      const caixa = await b.boundingBox();
+      expect(caixa?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
+      ys.add(Math.round(caixa?.y ?? -1));
+    }
+    return ys.size;
+  };
+  const semRolagem = () =>
+    page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+  expect(await linhas()).toBe(1);
+  expect(await semRolagem()).toBe(true);
+
+  // Mais estreito que 320 px (zoom, tela pequena): as notas quebram em 3 × 2.
+  await page.setViewportSize({ width: 280, height: 640 });
+  expect(await linhas()).toBe(2);
+  expect(await semRolagem()).toBe(true);
+  for (const b of await agiu(page, 'Me ferir').getByRole('button').all()) {
+    const caixa = await b.boundingBox();
+    expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test('dá para voltar até 6 dias, não para o futuro, e Concluir conta o dia', async ({ page }) => {

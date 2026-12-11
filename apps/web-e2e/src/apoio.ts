@@ -25,17 +25,30 @@ export async function configurar(pagina: Page, alvos: string[] = [], nome = 'Ana
   await expect(pagina.getByRole('heading', { name: `Olá, ${nome}` })).toBeVisible();
 }
 
-/** Abre o formulário de um item na lista do dia aberta e responde. */
+/**
+ * Na página do dia aberta, marca o comportamento e responde na própria linha.
+ * Sem `seguiu`, impulso acima de 0 responde "Não" (a linha fica completa).
+ */
 export async function responder(
   pagina: Page,
   item: string,
   r: { intensidade: number; seguiu?: boolean },
 ): Promise<void> {
-  await pagina.getByRole('button', { name: `Marcar ${item}` }).click();
-  await pagina.getByRole('button', { name: String(r.intensidade), exact: true }).click();
-  if (r.seguiu !== undefined) await pagina.getByRole('button', { name: r.seguiu ? 'Sim' : 'Não', exact: true }).click();
-  await pagina.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(pagina.getByRole('heading', { level: 1, name: /^Como foi/ })).toBeVisible();
+  await pagina.getByRole('button', { name: `Marcar ${item}`, exact: true }).click();
+  await pagina
+    .getByRole('group', { name: `Impulso de ${item}, de 0 a 5` })
+    .getByRole('button', { name: String(r.intensidade), exact: true })
+    .click();
+  if (r.intensidade > 0) {
+    await pagina
+      .getByRole('group', { name: `Você agiu no impulso de ${item}?` })
+      .getByRole('button', { name: r.seguiu ? 'Sim' : 'Não', exact: true })
+      .click();
+  }
+  const resumo = r.intensidade === 0 ? 'Impulso 0' : `Impulso ${r.intensidade} · agiu: ${r.seguiu ? 'Sim' : 'Não'}`;
+  await expect(pagina.getByRole('button', { name: `Desmarcar ${item}`, exact: true })).toHaveAccessibleDescription(
+    resumo,
+  );
 }
 
 /** Na página do dia aberta, marca habilidades do dia (`[módulo, habilidade]`) e, se vier, a escala H (0–7). */
