@@ -11,34 +11,25 @@
       </button>
       <span class="cd-subtitulo">{{ rotuloDia() }}</span>
     </div>
-    @if (ehNovo()) {
-      <div class="novo-nome">
-        <label for="novo-nome" class="cd-rotulo-secao">Novo comportamento-alvo</label>
-        <input
-          id="novo-nome"
-          class="cd-campo campo-nome"
-          type="text"
-          maxlength="60"
-          placeholder="Como você chama esse comportamento?"
-          [value]="nomeNovo()"
-          [attr.aria-invalid]="!!erroNome()"
-          [attr.aria-describedby]="erroNome() ? 'erro-nome' : 'ajuda-nome'"
-          (input)="nomeNovo.set($any($event.target).value); erroNome.set('')"
-        />
-        @if (erroNome()) {
-          <span id="erro-nome" class="cd-erro-campo">{{ erroNome() }}</span>
-        } @else {
-          <span id="ajuda-nome" class="cd-ajuda">Ele fica salvo e aparece na lista a partir deste dia.</span>
-        }
-      </div>
-    } @else {
-      <div class="titulo">
-        <span class="cd-rotulo-secao">{{
-          comportamento()?.tipo === 'impulso' ? 'Impulsos' : 'Comportamentos-alvo'
-        }}</span>
-        <h1>{{ comportamento()?.nome }}</h1>
-      </div>
-    }
+    <div class="novo-nome">
+      <label for="novo-nome" class="cd-rotulo-secao">Novo comportamento-alvo</label>
+      <input
+        id="novo-nome"
+        class="cd-campo campo-nome"
+        type="text"
+        maxlength="60"
+        placeholder="Como você chama esse comportamento?"
+        [value]="nomeNovo()"
+        [attr.aria-invalid]="!!erroNome()"
+        [attr.aria-describedby]="erroNome() ? 'erro-nome' : 'ajuda-nome'"
+        (input)="nomeNovo.set($any($event.target).value); erroNome.set('')"
+      />
+      @if (erroNome()) {
+        <span id="erro-nome" class="cd-erro-campo">{{ erroNome() }}</span>
+      } @else {
+        <span id="ajuda-nome" class="cd-ajuda">Ele fica salvo e aparece na lista a partir deste dia.</span>
+      }
+    </div>
   </header>
 
   <div class="cd-conteudo cd-conteudo--com-rodape corpo">
@@ -61,9 +52,6 @@
       <div class="extremos" aria-hidden="true"><span>nenhum</span><span>muito intenso</span></div>
     </fieldset>
 
-    @if (mostrarApoio()) {
-      <cd-apoio-destaque [telefoneTerapeuta]="telefoneTerapeuta()" />
-    }
     @if (temImpulso()) {
       <fieldset>
         <legend class="cd-legenda">Você seguiu o impulso?</legend>
@@ -91,9 +79,7 @@
 
   <div class="cd-rodape">
     <div class="cd-rodape__interno acoes">
-      <button type="button" class="cd-botao" (click)="acaoEsquerda()">
-        {{ temResposta() ? 'Limpar' : 'Cancelar' }}
-      </button>
+      <button type="button" class="cd-botao" (click)="voltarParaLista()">Cancelar</button>
       <button
         type="button"
         class="cd-botao cd-botao--primario"
@@ -104,15 +90,4 @@
       </button>
     </div>
   </div>
-
-  <cd-dialogo
-    [aberto]="confirmandoLimpeza()"
-    [titulo]="'Limpar ' + (comportamento()?.nome ?? '') + '?'"
-    mensagem="As respostas deste comportamento serão apagadas e ele volta a contar como 0 neste dia."
-    rotuloCancelar="Manter"
-    rotuloConfirmar="Limpar"
-    [perigoso]="true"
-    (cancelar)="confirmandoLimpeza.set(false)"
-    (confirmar)="limpar()"
-  />
 </main>
