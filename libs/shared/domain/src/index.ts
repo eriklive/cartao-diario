@@ -2,6 +2,7 @@ export * from './lib/datas';
 export * from './lib/registro';
 export * from './lib/dia';
 export * from './lib/busca-habilidades';
+export * from './lib/mudancas-habilidades';
 export * from './lib/comportamentos';
 export * from './lib/resumos';
 export * from './lib/periodos';
