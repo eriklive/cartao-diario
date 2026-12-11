@@ -24,6 +24,8 @@ import {
   diaConsolidado,
   ehDiaNoModeloNovo,
   impulsos,
+  estaOculto,
+  podeOcultar,
   indexar,
   naOrdemDoCatalogo,
   menorData,
@@ -97,6 +99,8 @@ export class CartaoStore {
   readonly telefoneTerapeuta = computed(() => this.perfil()?.contatoTerapeuta?.replace(/[^\d+]/g, '') || undefined);
   readonly comportamentos = computed(() => vigentes(this._dados()?.comportamentos ?? []));
   readonly impulsos = computed(() => impulsos(this.comportamentos()));
+  /** "Usar drogas" oculto do registro do dia (para Ajustes e Exportar), ou `undefined`. */
+  readonly impulsoOculto = computed(() => this.impulsos().find(estaOculto));
   readonly alvosAtivos = computed(() => alvosAtivos(this.comportamentos()));
   readonly alvosArquivados = computed(() => alvosArquivados(this.comportamentos()));
   readonly podeAdicionarAlvo = computed(() => podeAdicionarAlvo(this.comportamentos()));
@@ -268,6 +272,32 @@ export class CartaoStore {
     }
     const { arquivadoEm: _, ...restaurado } = atual;
     await this.salvar({ comportamentos: [{ ...restaurado, atualizadoEm: this.relogio.instante() }] });
+  }
+
+  /**
+   * Oculta "Usar drogas" do registro do dia. Os registros ficam guardados e
+   * continuam na exportação da semana em que existem (RN15–RN18). Qualquer
+   * outro comportamento é recusado: Me matar e Me ferir nunca saem do cartão.
+   */
+  async ocultarImpulso(id: string): Promise<void> {
+    const atual = this.exigirOcultavel(id);
+    if (atual.ocultoEm) return;
+    const agora = this.relogio.instante();
+    await this.salvar({ comportamentos: [{ ...atual, ocultoEm: agora, atualizadoEm: agora }] });
+  }
+
+  /** Mostra de novo "Usar drogas" no registro do dia. */
+  async mostrarImpulso(id: string): Promise<void> {
+    const atual = this.exigirOcultavel(id);
+    if (!atual.ocultoEm) return;
+    const { ocultoEm: _, ...visivel } = atual;
+    await this.salvar({ comportamentos: [{ ...visivel, atualizadoEm: this.relogio.instante() }] });
+  }
+
+  private exigirOcultavel(id: string): Comportamento {
+    const atual = this.exigirComportamento(id);
+    if (!podeOcultar(atual)) throw new ErroDeValidacao('Só “Usar drogas” pode ser ocultado do registro.');
+    return atual;
   }
 
   /** "Concluir": o dia passa a contar como preenchido, mesmo sem nada marcado. */

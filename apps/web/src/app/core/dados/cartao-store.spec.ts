@@ -148,6 +148,60 @@ describe('CartaoStore', () => {
     expect((await destino.repo.lerTudo()).registros).toHaveLength(1);
   });
 
+  describe('ocultar "Usar drogas"', () => {
+    async function configurado() {
+      const r = await criarStore();
+      await r.store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+      const id = (chave: string) => r.store.impulsos().find((c) => c.chave === chave)?.id ?? '';
+      return { ...r, id };
+    }
+
+    it('oculta e mostra de novo sem perder registros, e ele volta ao registro do dia', async () => {
+      const { store, repo, id } = await configurado();
+      const drogas = id('usar-drogas');
+      await store.salvarResposta('2026-10-14', drogas, resposta);
+      expect(store.impulsoOculto()).toBeUndefined();
+
+      await store.ocultarImpulso(drogas);
+      expect(store.impulsoOculto()?.id).toBe(drogas);
+      expect((await repo.lerTudo()).comportamentos.find((c) => c.id === drogas)?.ocultoEm).toBe(
+        '2026-10-19T00:00:00.000Z',
+      );
+      expect((await repo.lerTudo()).registros.filter((r) => r.comportamentoId === drogas)).toHaveLength(1);
+
+      await store.mostrarImpulso(drogas);
+      expect(store.impulsoOculto()).toBeUndefined();
+      const gravado = (await repo.lerTudo()).comportamentos.find((c) => c.id === drogas);
+      expect(gravado && 'ocultoEm' in gravado).toBe(false);
+      expect((await repo.lerTudo()).registros.filter((r) => r.comportamentoId === drogas)).toHaveLength(1);
+    });
+
+    it('recusa ocultar Me matar, Me ferir ou um alvo, e nada é gravado', async () => {
+      const { store, repo, id } = await configurado();
+      const alvo = await store.criarAlvo('Brigar', '2026-10-18');
+      const salvar = vi.spyOn(repo, 'salvar');
+      for (const c of [id('me-matar'), id('me-ferir'), alvo.id]) {
+        await expect(store.ocultarImpulso(c)).rejects.toThrow(ErroDeValidacao);
+        await expect(store.mostrarImpulso(c)).rejects.toThrow(ErroDeValidacao);
+      }
+      expect(salvar).not.toHaveBeenCalled();
+      expect((await repo.lerTudo()).comportamentos.some((c) => c.ocultoEm)).toBe(false);
+    });
+
+    it('backup com "Usar drogas" oculto continua oculto ao restaurar', async () => {
+      const origem = await configurado();
+      await origem.store.ocultarImpulso(origem.id('usar-drogas'));
+      const lido = lerBackup(JSON.stringify(origem.store.montarBackup()));
+      if (!lido.ok) throw new Error(lido.erro);
+      const destino = await criarStore();
+      await destino.store.restaurarBackup(lido.backup);
+      expect(destino.store.impulsoOculto()?.chave).toBe('usar-drogas');
+      expect((await destino.repo.lerTudo()).comportamentos.find((c) => c.chave === 'usar-drogas')?.ocultoEm).toBe(
+        '2026-10-19T00:00:00.000Z',
+      );
+    });
+  });
+
   describe('H e habilidades do dia', () => {
     const tip = 'tolerancia.tip';
     const dearMan = 'interpessoal.dear-man';
