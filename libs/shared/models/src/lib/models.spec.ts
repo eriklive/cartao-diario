@@ -251,6 +251,9 @@ describe('schemas', () => {
     expect(RegistroSchema.safeParse({ ...base, intensidade: 6 }).success).toBe(false);
     expect(RegistroSchema.safeParse({ ...base, usoHabilidade: 8 }).success).toBe(false);
     expect(RegistroSchema.safeParse({ ...base, intensidade: 2.5 }).success).toBe(false);
+    // Linha marcada sem nota e "agiu?" sem resposta.
+    expect(RegistroSchema.safeParse({ ...base, intensidade: null, seguiu: null }).success).toBe(true);
+    expect(RegistroSchema.safeParse({ ...base, intensidade: undefined }).success).toBe(false);
   });
 
   it('aceita registro sem H nem habilidades (campos legados)', () => {

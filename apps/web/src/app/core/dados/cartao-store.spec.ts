@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { habilidadesMaisUsadas, lerBackup } from '@cartao/shared/domain';
+import { diaPreenchido, habilidadesMaisUsadas, incompletasDoDia, lerBackup } from '@cartao/shared/domain';
 import { Relogio } from '../relogio';
 import { CartaoRepository } from './cartao-repository';
 import { CartaoStore, ErroDeValidacao } from './cartao-store';
@@ -373,6 +373,52 @@ describe('CartaoStore', () => {
       expect(store.diaConsolidado('2026-10-18').habilidades).toEqual([tip]);
     });
 
+    it('desmarcar o único comportamento com H e habilidades num dia antigo materializa o dia sem mudar de valor', async () => {
+      const { store, repo, ferir } = await comDiaAntigo();
+      await store.limparResposta('2026-10-15', ferir.id);
+
+      expect(store.registro('2026-10-15', ferir.id)).toBeUndefined();
+      expect(store.diaConsolidado('2026-10-15')).toEqual({
+        usoHabilidade: 5,
+        habilidades: [tip],
+        formatoAntigo: false,
+      });
+      const gravado = await repo.lerTudo();
+      expect(gravado.dias.find((d) => d.data === '2026-10-15')).toMatchObject({ usoHabilidade: 5, habilidades: [tip] });
+      const lapide = gravado.registros.find((r) => r.comportamentoId === ferir.id);
+      expect(lapide).toMatchObject({
+        removidoEm: expect.any(String),
+        usoHabilidade: 5,
+        habilidades: [tip],
+        criadoEm: T,
+      });
+    });
+
+    it('desmarcar num dia antigo com falha do banco não grava a lápide nem o dia', async () => {
+      const { store, repo, ferir } = await comDiaAntigo();
+      const antes = store.dados();
+      vi.spyOn(repo, 'salvar').mockRejectedValueOnce(new Error('disco cheio'));
+      await expect(store.limparResposta('2026-10-15', ferir.id)).rejects.toThrow('disco cheio');
+      expect(store.dados()).toBe(antes);
+      expect(store.registro('2026-10-15', ferir.id)).toBeDefined();
+      expect((await repo.lerTudo()).dias.find((d) => d.data === '2026-10-15')).toBeUndefined();
+    });
+
+    it('marcar um comportamento sem nota num dia antigo materializa o dia e mantém os legados dos outros', async () => {
+      const { store, repo } = await comDiaAntigo();
+      await store.concluirOnboarding({
+        nome: 'Ana',
+        alvos: ['Isolar-me'],
+        lembrete: { ativo: false, horario: '21:00' },
+      });
+      const alvo = store.alvosAtivos()[0];
+      await store.marcarComportamento('2026-10-15', alvo.id);
+      expect((await repo.lerTudo()).dias.find((d) => d.data === '2026-10-15')).toMatchObject({
+        usoHabilidade: 5,
+        habilidades: [tip],
+      });
+    });
+
     it('se o banco falha, a memória não muda', async () => {
       const { store, repo } = await comDiaAntigo();
       const antes = store.dados();
@@ -380,6 +426,87 @@ describe('CartaoStore', () => {
       await expect(store.marcarHabilidadeDoDia('2026-10-15', dearMan, true)).rejects.toThrow('disco cheio');
       expect(store.dados()).toBe(antes);
       expect(store.diaConsolidado('2026-10-15').habilidades).toEqual([tip]);
+    });
+  });
+
+  describe('linha marcada sem nota e "agiu?" sem resposta', () => {
+    async function comImpulsos() {
+      const ctx = await criarStore();
+      await ctx.store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+      const [matar, ferir] = ctx.store.impulsos();
+      return { ...ctx, matar, ferir };
+    }
+
+    it('marca sem nota, grava null/null e sobrevive à recarga contando como dia preenchido', async () => {
+      const { store, repo, ferir } = await comImpulsos();
+      await store.marcarComportamento('2026-10-17', ferir.id);
+      expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: null, seguiu: null });
+
+      const { store: recarregado } = await criarStore(repo);
+      expect(recarregado.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: null, seguiu: null });
+      expect(diaPreenchido(recarregado.indice(), '2026-10-17')).toBe(true);
+      expect(incompletasDoDia(recarregado.indice(), '2026-10-17')).toBe(1);
+    });
+
+    it('marcar de novo um comportamento já registrado não muda nada', async () => {
+      const { store, repo, ferir } = await comImpulsos();
+      await store.salvarResposta('2026-10-17', ferir.id, { intensidade: 4, seguiu: true });
+      const salvar = vi.spyOn(repo, 'salvar');
+      await store.marcarComportamento('2026-10-17', ferir.id);
+      expect(salvar).not.toHaveBeenCalled();
+      expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: 4, seguiu: true });
+    });
+
+    it('responde impulso e "agiu?" separadamente, com as regras do 0 e do sem nota', async () => {
+      const { store, ferir } = await comImpulsos();
+      await store.marcarComportamento('2026-10-17', ferir.id);
+      await store.responderImpulso('2026-10-17', ferir.id, 3);
+      expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: 3, seguiu: null });
+      expect(incompletasDoDia(store.indice(), '2026-10-17')).toBe(1);
+
+      await store.responderAcao('2026-10-17', ferir.id, true);
+      expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: 3, seguiu: true });
+      expect(incompletasDoDia(store.indice(), '2026-10-17')).toBe(0);
+
+      await store.responderImpulso('2026-10-17', ferir.id, 0);
+      expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: 0, seguiu: false });
+
+      await store.responderImpulso('2026-10-17', ferir.id, 2);
+      await store.responderAcao('2026-10-17', ferir.id, true);
+      await store.responderImpulso('2026-10-17', ferir.id, null);
+      expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: null, seguiu: null });
+
+      await store.responderImpulso('2026-10-17', ferir.id, 2);
+      await store.responderAcao('2026-10-17', ferir.id, null);
+      expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: 2, seguiu: null });
+    });
+
+    it('recusa impulso fora de 0 a 5', async () => {
+      const { store, repo, ferir } = await comImpulsos();
+      const salvar = vi.spyOn(repo, 'salvar');
+      await expect(store.responderImpulso('2026-10-17', ferir.id, 6)).rejects.toBeInstanceOf(ErroDeValidacao);
+      await expect(store.responderImpulso('2026-10-17', ferir.id, 1.5)).rejects.toBeInstanceOf(ErroDeValidacao);
+      expect(salvar).not.toHaveBeenCalled();
+    });
+
+    it('se o banco falha, a memória não muda', async () => {
+      const { store, repo, ferir } = await comImpulsos();
+      const antes = store.dados();
+      vi.spyOn(repo, 'salvar').mockRejectedValue(new Error('disco cheio'));
+      await expect(store.marcarComportamento('2026-10-17', ferir.id)).rejects.toThrow('disco cheio');
+      await expect(store.responderImpulso('2026-10-17', ferir.id, 3)).rejects.toThrow('disco cheio');
+      await expect(store.responderAcao('2026-10-17', ferir.id, true)).rejects.toThrow('disco cheio');
+      expect(store.dados()).toBe(antes);
+      expect(store.registro('2026-10-17', ferir.id)).toBeUndefined();
+    });
+
+    it('backup com linha incompleta sai v3 e restaura com os null', async () => {
+      const { store, ferir } = await comImpulsos();
+      await store.marcarComportamento('2026-10-17', ferir.id);
+      const lido = lerBackup(JSON.stringify(store.montarBackup()));
+      if (!lido.ok) throw new Error(lido.erro);
+      expect(lido.backup.schemaVersion).toBe(3);
+      expect(lido.backup.dados.registros[0]).toMatchObject({ intensidade: null, seguiu: null });
     });
   });
 

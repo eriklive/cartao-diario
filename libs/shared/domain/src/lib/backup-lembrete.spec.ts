@@ -52,11 +52,11 @@ describe('backup', () => {
     });
   });
 
-  it('lê um backup v2 duas vezes com o mesmo resultado', () => {
+  it('lê um backup v3 duas vezes com o mesmo resultado', () => {
     const primeiro = lerBackup(JSON.stringify(criarBackup(dados, new Date(T))));
     expect(primeiro.ok).toBe(true);
     if (!primeiro.ok) return;
-    expect(primeiro.backup.schemaVersion).toBe(2);
+    expect(primeiro.backup.schemaVersion).toBe(3);
     expect(lerBackup(JSON.stringify(primeiro.backup))).toEqual(primeiro);
   });
 
@@ -79,6 +79,40 @@ describe('backup', () => {
   });
 });
 
+describe('backup v2 → v3', () => {
+  /** Backup como o app v2 grava: números e booleanos, sem `null` em impulso e "agiu?". */
+  const v2 = () => ({ ...criarBackup(dados, new Date(T)), schemaVersion: 2 });
+
+  it('sobe a versão sem mudar os dados', () => {
+    const lido = lerBackup(JSON.stringify(v2()));
+    expect(lido.ok).toBe(true);
+    if (!lido.ok) return;
+    expect(lido.backup.schemaVersion).toBe(3);
+    const esperado = lerBackup(criarBackup(dados, new Date(T)));
+    expect(esperado.ok && lido.backup.dados).toEqual(esperado.ok && esperado.backup.dados);
+  });
+
+  it('lê linha marcada sem nota e "agiu?" sem resposta, sem inventar 0 nem "Não"', () => {
+    const backup = criarBackup(
+      {
+        ...dados,
+        registros: [
+          { ...dados.registros[0], intensidade: null, seguiu: true },
+          { ...dados.registros[0], data: '2026-10-17', intensidade: 3, seguiu: null },
+        ],
+      },
+      new Date(T),
+    );
+    const lido = lerBackup(JSON.stringify(backup));
+    expect(lido.ok).toBe(true);
+    if (!lido.ok) return;
+    expect(lido.backup.dados.registros.map((r) => [r.intensidade, r.seguiu])).toEqual([
+      [null, null],
+      [3, null],
+    ]);
+  });
+});
+
 describe('backup v1 → v2', () => {
   /** Backup gerado pelo app na versão 1 (antes de H e habilidades serem do dia). */
   const v1 = JSON.parse(readFileSync(new URL('./fixtures/backup-v1.json', import.meta.url), 'utf8'));
@@ -88,7 +122,7 @@ describe('backup v1 → v2', () => {
     expect(lido.ok).toBe(true);
     if (!lido.ok) return;
     const { dados: d } = lido.backup;
-    expect(lido.backup.schemaVersion).toBe(2);
+    expect(lido.backup.schemaVersion).toBe(3);
     expect(d.perfil?.avisoNomesHabilidades).toBe('pendente');
     expect(d.registros.map((r) => [r.usoHabilidade, r.habilidades])).toEqual([
       [5, ['interpessoal.dear-man', 'tolerancia.tip']],
@@ -106,7 +140,7 @@ describe('backup v1 → v2', () => {
     const lido = lerBackup(backup);
     expect(lido.ok).toBe(true);
     if (!lido.ok) return;
-    expect(lido.backup.schemaVersion).toBe(2);
+    expect(lido.backup.schemaVersion).toBe(3);
     expect(lido.backup.dados.registros[0]).toMatchObject({ usoHabilidade: 2, habilidades: ['interpessoal.dear-man'] });
     expect(lido.backup.dados.perfil?.avisoNomesHabilidades).toBe('pendente');
   });
@@ -142,8 +176,8 @@ describe('backup v1 → v2', () => {
     expect(lerBackup(JSON.stringify(primeiro.backup))).toEqual(primeiro);
   });
 
-  it('recusa backup v3 com a mensagem de versão mais nova', () => {
-    expect(lerBackup({ ...v1, schemaVersion: 3 })).toEqual({
+  it('recusa backup v4 com a mensagem de versão mais nova', () => {
+    expect(lerBackup({ ...v1, schemaVersion: 4 })).toEqual({
       ok: false,
       erro: 'Este backup foi feito por uma versão mais nova do app. Atualize o app e tente de novo.',
     });

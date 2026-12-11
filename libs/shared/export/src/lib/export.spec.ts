@@ -498,3 +498,51 @@ describe('H e habilidades do dia na exportação', () => {
     expect((await writeXlsxFile(abas).toBuffer()).subarray(0, 2).toString()).toBe('PK');
   });
 });
+
+describe('linha marcada sem nota ou sem "agiu?" na exportação', () => {
+  const opcoesSemana: OpcoesExportacao = {
+    periodo: { inicio: '2026-10-12', fim: '2026-10-18' },
+    incluir: { registros: true, fechamento: false, notas: false },
+    hoje: '2026-10-18',
+    primeiroDia: '2026-10-12',
+  };
+  const incompletos = {
+    perfil: dados.perfil,
+    comportamentos: [matar, ferir],
+    fechamentos: [],
+    dias: [],
+    registros: [
+      // Impulso 3 e "agiu?" sem resposta.
+      registro({ data: '2026-10-12', comportamentoId: ferir.id, intensidade: 3, seguiu: null }),
+      // Marcado sem nota.
+      registro({ data: '2026-10-12', comportamentoId: matar.id, intensidade: null, seguiu: null }),
+    ],
+  } satisfies Dados;
+  const modelo = montarExportacao(incompletos, opcoesSemana);
+  const [colMatar, colFerir] = [0, 1];
+  const segunda = modelo.semanas[0].linhas[0];
+
+  it('o modelo guarda null (nunca 0 nem "N") e só destaca número ≥ limiar', () => {
+    expect(segunda.preenchido).toBe(true);
+    expect(segunda.celulas[colFerir]).toEqual({ i: 3, a: null, destaque: true });
+    expect(segunda.celulas[colMatar]).toEqual({ i: null, a: null, destaque: false });
+  });
+
+  it('PDF: I = 3 e A vazio; sem nota, I e A vazios', () => {
+    const doc = criarDocumentoPdf(modelo);
+    const grade = nos((doc.content as unknown[])[0]).find((n) => n['table'] && 'headerRows' in (n['table'] as object));
+    const linhas = (grade?.['table'] as { body: Record<string, unknown>[][] }).body.slice(3);
+    const textos = linhas[0].map((c) => c['text']);
+    // [rótulo, I matar, A matar, I ferir, A ferir, H]
+    expect(textos.slice(1, 5)).toEqual(['', '', '3', '']);
+  });
+
+  it('planilha: célula vazia em Impulso e Seguiu quando não há resposta', () => {
+    const diario = criarPlanilha(modelo).find((a) => a.sheet === 'Diário')?.data ?? [];
+    const linhas = diario.slice(1).map((r) => [r[3], valor(r[5]), r[6]]);
+    expect(linhas).toEqual([
+      ['Me matar', null, null],
+      ['Me ferir', 3, null],
+    ]);
+  });
+});

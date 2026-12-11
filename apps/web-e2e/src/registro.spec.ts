@@ -39,7 +39,7 @@ test('o formulário segue as regras do cartão e o resumo aparece na lista', asy
   await verificarAcessibilidade(page);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
 
-  await expect(page.getByText('Impulso 3 · não seguiu', { exact: true })).toBeVisible();
+  await expect(page.getByText('Impulso 3 · agiu: Não', { exact: true })).toBeVisible();
   await expect(page.getByText('1 marcado')).toBeVisible();
 
   // Editar mantém as respostas.
