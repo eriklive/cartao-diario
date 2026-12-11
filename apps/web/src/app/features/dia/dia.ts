@@ -156,11 +156,11 @@ export class DiaPagina implements AfterViewInit {
     const { comportamento: c } = linha;
     if (linha.marcado) {
       if (linha.temResposta) this.desmarcando.set(c);
-      else await this.gravar(() => this.store.limparResposta(this.data(), c.id));
+      else await this.gravar(() => this.store.limparResposta(this.data(), c.id), c.id);
       return;
     }
     this.anunciar(`${c.nome} marcado. Escolha a nota do impulso.`);
-    await this.gravar(() => this.store.marcarComportamento(this.data(), c.id));
+    await this.gravar(() => this.store.marcarComportamento(this.data(), c.id), c.id);
   }
 
   /** Tocar na nota já escolhida tira a nota. */
@@ -169,10 +169,12 @@ export class DiaPagina implements AfterViewInit {
     const nova = registro?.intensidade === valor ? null : valor;
     const data = this.data();
     // Saindo do 0 (que grava "agiu: Não"), a pergunta volta sem resposta marcada.
-    const ok = await this.gravar(() =>
-      registro?.intensidade === 0 && nova !== null && nova > 0
-        ? this.store.salvarResposta(data, c.id, { intensidade: nova, seguiu: null })
-        : this.store.responderImpulso(data, c.id, nova),
+    const ok = await this.gravar(
+      () =>
+        registro?.intensidade === 0 && nova !== null && nova > 0
+          ? this.store.salvarResposta(data, c.id, { intensidade: nova, seguiu: null })
+          : this.store.responderImpulso(data, c.id, nova),
+      c.id,
     );
     if (ok && !linha.apoio && nova !== null && exigeApoio({ intensidade: nova }, c)) {
       this.anunciar(`Apoio disponível logo abaixo de ${c.nome}.`);
@@ -180,19 +182,25 @@ export class DiaPagina implements AfterViewInit {
   }
 
   async escolherAcao(linha: LinhaDoDia, valor: boolean): Promise<void> {
-    await this.gravar(() => this.store.responderAcao(this.data(), linha.comportamento.id, valor));
+    await this.gravar(
+      () => this.store.responderAcao(this.data(), linha.comportamento.id, valor),
+      linha.comportamento.id,
+    );
   }
 
   async confirmarDesmarcar(): Promise<void> {
     const c = this.desmarcando();
     this.desmarcando.set(null);
     if (!c) return;
-    await this.gravar(() => this.store.limparResposta(this.data(), c.id));
+    await this.gravar(() => this.store.limparResposta(this.data(), c.id), c.id);
   }
 
-  /** Toques da linha passam pela gravação da página (estado e "tentar de novo"). */
-  private async gravar(acao: () => Promise<void>): Promise<boolean> {
-    const ok = await this.gravacao.executar(acao);
+  /**
+   * Toques da linha passam pela gravação da página (estado e "tentar de novo").
+   * A chave é a linha do dia: um toque novo nela descarta a falha antiga.
+   */
+  private async gravar(acao: () => Promise<void>, comportamentoId: string): Promise<boolean> {
+    const ok = await this.gravacao.executar(acao, `${this.data()}|${comportamentoId}`);
     if (!ok) this.avisos.erro('Não foi possível salvar. Tente de novo.');
     return ok;
   }

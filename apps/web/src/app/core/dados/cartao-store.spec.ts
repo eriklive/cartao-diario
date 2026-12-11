@@ -482,6 +482,14 @@ describe('CartaoStore', () => {
       expect(store.registro('2026-10-17', ferir.id)).toMatchObject({ intensidade: 2, seguiu: null });
     });
 
+    it('"agiu?" sem registro vigente não marca o comportamento sozinho', async () => {
+      const { store, repo, ferir } = await comImpulsos();
+      const salvar = vi.spyOn(repo, 'salvar');
+      await store.responderAcao('2026-10-17', ferir.id, true);
+      expect(salvar).not.toHaveBeenCalled();
+      expect(store.registro('2026-10-17', ferir.id)).toBeUndefined();
+    });
+
     it('recusa impulso fora de 0 a 5', async () => {
       const { store, repo, ferir } = await comImpulsos();
       const salvar = vi.spyOn(repo, 'salvar');
@@ -496,7 +504,6 @@ describe('CartaoStore', () => {
       vi.spyOn(repo, 'salvar').mockRejectedValue(new Error('disco cheio'));
       await expect(store.marcarComportamento('2026-10-17', ferir.id)).rejects.toThrow('disco cheio');
       await expect(store.responderImpulso('2026-10-17', ferir.id, 3)).rejects.toThrow('disco cheio');
-      await expect(store.responderAcao('2026-10-17', ferir.id, true)).rejects.toThrow('disco cheio');
       expect(store.dados()).toBe(antes);
       expect(store.registro('2026-10-17', ferir.id)).toBeUndefined();
     });
@@ -552,6 +559,22 @@ describe('CartaoStore', () => {
       await expect(store.salvarAnotacao('2026-10-17', 'Texto')).rejects.toThrow('disco cheio');
       expect(store.dados()).toBe(antes);
       expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBe('Texto');
+    });
+
+    it('espelharAnotacao escreve só o espelho; salvarAnotacao sem espelhar não sobrescreve um mais novo', async () => {
+      const { store, repo } = await criarStore();
+      const salvar = vi.spyOn(repo, 'salvar');
+      store.espelharAnotacao('2026-10-17', 'novo');
+      expect(salvar).not.toHaveBeenCalled();
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBe('novo');
+      store.espelharAnotacao('2026-10-17', 'a'.repeat(4001));
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBe('novo');
+
+      // O texto antigo da fila grava sem tocar no espelho do mais novo.
+      await store.salvarAnotacao('2026-10-17', 'velho', { espelhar: false });
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBe('novo');
+      await store.salvarAnotacao('2026-10-17', 'novo', { espelhar: false });
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBeNull();
     });
 
     it('não apaga o espelho de um texto mais novo escrito enquanto o anterior gravava', async () => {

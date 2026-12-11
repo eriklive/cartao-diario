@@ -12,6 +12,10 @@ class StoreFalso {
   falhar = false;
   /** Atraso em ms de cada gravação (com timers falsos). */
   atraso = 0;
+  readonly espelhos: { data: string; texto: string }[] = [];
+  espelharAnotacao = vi.fn((data: string, texto: string) => {
+    this.espelhos.push({ data, texto });
+  });
   salvarAnotacao = vi.fn(async (data: string, texto: string) => {
     if (this.atraso) await new Promise((r) => setTimeout(r, this.atraso));
     if (this.falhar) throw new Error('disco cheio');
@@ -163,6 +167,47 @@ describe('GravacaoDoDia', () => {
     expect(gravacao.estado()).toBe('salvo');
   });
 
+  it('toque mais novo da mesma chave descarta a falha antiga: tentar de novo não refaz o velho', async () => {
+    const { gravacao } = montar();
+    const feitos: string[] = [];
+    let falhar = true;
+    const toque = (nome: string) => async () => {
+      if (falhar) throw new Error('falhou');
+      feitos.push(nome);
+    };
+    expect(await gravacao.executar(toque('impulso 3'), 'linha')).toBe(false);
+    expect(await gravacao.executar(toque('outra linha'), 'outra')).toBe(false);
+    falhar = false;
+    expect(await gravacao.executar(toque('impulso 4'), 'linha')).toBe(true);
+    expect(await gravacao.tentarDeNovo()).toBe(true);
+    expect(feitos).toEqual(['impulso 4', 'outra linha']);
+  });
+
+  it('um toque antigo que falha depois do mais novo da mesma chave não volta para a lista', async () => {
+    const { gravacao } = montar();
+    let soltar: (erro: Error) => void = () => undefined;
+    const lento = gravacao.executar(() => new Promise<void>((_, rejeitar) => (soltar = rejeitar)), 'linha');
+    expect(await gravacao.executar(async () => undefined, 'linha')).toBe(true);
+    soltar(new Error('falhou'));
+    expect(await lento).toBe(false);
+    expect(gravacao.temFalha()).toBe(false);
+    expect(gravacao.estado()).toBe('salvo');
+  });
+
+  it('cada tecla vai para o espelho na hora, antes do intervalo', async () => {
+    const { gravacao, store } = montar();
+    gravacao.anotar('2026-12-09', 'O');
+    gravacao.anotar('2026-12-09', 'Oi');
+    expect(store.espelhos).toEqual([
+      { data: '2026-12-09', texto: 'O' },
+      { data: '2026-12-09', texto: 'Oi' },
+    ]);
+    expect(store.salvarAnotacao).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(INTERVALO_ANOTACAO_MS);
+    // A gravação não reescreve o espelho quando chega a vez dela.
+    expect(store.salvarAnotacao).toHaveBeenCalledWith('2026-12-09', 'Oi', { espelhar: false });
+  });
+
   it('texto novo da mesma data substitui a falha antiga (o antigo não é regravado por cima)', async () => {
     const { gravacao, store } = montar();
     store.falhar = true;
@@ -212,5 +257,44 @@ describe('GravacaoDoDia com o store de verdade', () => {
     ocultarPagina('hidden');
     await gravacao.descarregar();
     expect(store.dados()?.dias.find((d) => d.data === '2026-12-10')?.anotacao).toBe('Dia pesado, mas fui à aula.');
+  });
+
+  it('com uma gravação presa no banco, o espelho já tem o texto mais novo ao esconder a página', async () => {
+    const repo = new IndexedDbCartaoRepository(new BancoCartao(`gravacao-presa-${Date.now()}`));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        GravacaoDoDia,
+        { provide: CartaoRepository, useValue: repo },
+        { provide: Relogio, useClass: RelogioFalso },
+      ],
+    });
+    const store = TestBed.inject(CartaoStore);
+    await store.aguardarCarga();
+    const gravacao = TestBed.inject(GravacaoDoDia);
+    const chave = 'cd.espelho-anotacao.2026-12-10';
+
+    // A gravação de "A" fica presa no IndexedDB (Safari iOS lento).
+    const original = repo.salvar.bind(repo);
+    let soltar: () => void = () => undefined;
+    const presa = new Promise<void>((r) => (soltar = r));
+    vi.spyOn(repo, 'salvar').mockImplementation(async (m) => {
+      await presa;
+      await original(m);
+    });
+    gravacao.anotar('2026-12-10', 'A');
+    void gravacao.descarregar();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(repo.salvar).toHaveBeenCalledTimes(1);
+
+    gravacao.anotar('2026-12-10', 'AB');
+    ocultarPagina('hidden');
+    // Se o app morrer agora, a próxima carga recupera "AB".
+    expect(localStorage.getItem(chave)).toBe('AB');
+
+    soltar();
+    await gravacao.descarregar();
+    expect(store.dados()?.dias.find((d) => d.data === '2026-12-10')?.anotacao).toBe('AB');
+    expect(localStorage.getItem(chave)).toBeNull();
   });
 });

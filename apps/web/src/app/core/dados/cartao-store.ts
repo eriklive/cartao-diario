@@ -251,9 +251,15 @@ export class CartaoStore {
     await this.gravarRegistro(this.montarRegistro(data, comportamentoId, { intensidade: valor, seguiu }));
   }
 
-  /** "Agiu?" de um comportamento no dia; `null` = sem resposta. Com impulso 0 ou sem nota, as regras prevalecem. */
+  /**
+   * "Agiu?" de um comportamento no dia; `null` = sem resposta. Com impulso 0 ou
+   * sem nota, as regras prevalecem. Sem registro vigente (linha desmarcada),
+   * nada muda: responder "agiu?" não marca o comportamento sozinho.
+   */
   async responderAcao(data: DataLocal, comportamentoId: string, valor: boolean | null): Promise<void> {
-    const intensidade = this.registro(data, comportamentoId)?.intensidade ?? null;
+    const existente = this.registro(data, comportamentoId);
+    if (!existente) return;
+    const { intensidade } = existente;
     await this.gravarRegistro(this.montarRegistro(data, comportamentoId, { intensidade, seguiu: valor }));
   }
 
@@ -283,13 +289,24 @@ export class CartaoStore {
    * `localStorage`, apagado depois do commit (RN10). Um dia antigo é
    * materializado com H e habilidades derivados (`gravarDia`).
    */
-  async salvarAnotacao(data: DataLocal, texto: string): Promise<void> {
+  async salvarAnotacao(data: DataLocal, texto: string, opcoes: { espelhar?: boolean } = {}): Promise<void> {
     if (texto.length > ANOTACAO_MAX) {
       throw new ErroDeValidacao(`A anotação vai até ${ANOTACAO_MAX.toLocaleString('pt-BR')} caracteres.`);
     }
-    this.espelho.escrever(data, texto);
+    if (opcoes.espelhar ?? true) this.espelho.escrever(data, texto);
     await this.gravarDia(data, { anotacao: texto });
     this.espelho.apagar(data, texto);
+  }
+
+  /**
+   * Escreve na hora o espelho de emergência da anotação, sem gravar no banco.
+   * `GravacaoDoDia` chama a cada tecla e ao pôr o texto na fila, para o texto
+   * mais novo estar no espelho mesmo com uma gravação anterior em andamento;
+   * depois grava com `salvarAnotacao(..., { espelhar: false })`, para um texto
+   * antigo da fila não sobrescrever o espelho do mais novo.
+   */
+  espelharAnotacao(data: DataLocal, texto: string): void {
+    if (texto.length <= ANOTACAO_MAX) this.espelho.escrever(data, texto);
   }
 
   /** Cria um comportamento-alvo que aparece a partir de `ativoDesde`, opcionalmente já com a resposta do dia. */
