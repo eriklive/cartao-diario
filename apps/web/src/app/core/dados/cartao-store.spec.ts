@@ -65,8 +65,16 @@ describe('CartaoStore', () => {
     await store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
     const ferir = store.impulsos()[1];
 
+    // H não corta mais as habilidades (são do dia); só "seguiu" depende do impulso.
     await store.salvarResposta('2026-10-16', ferir.id, { ...resposta, usoHabilidade: 2 });
-    expect(store.registro('2026-10-16', ferir.id)).toMatchObject({ intensidade: 3, habilidades: [] });
+    expect(store.registro('2026-10-16', ferir.id)).toMatchObject({
+      intensidade: 3,
+      usoHabilidade: 2,
+      habilidades: resposta.habilidades,
+    });
+    await store.salvarResposta('2026-10-16', ferir.id, { intensidade: 0, seguiu: true });
+    expect(store.registro('2026-10-16', ferir.id)).toEqual(expect.objectContaining({ intensidade: 0, seguiu: false }));
+    expect(store.registro('2026-10-16', ferir.id)?.habilidades).toBeUndefined();
     expect(store.primeiroDia()).toBe('2026-10-16');
 
     await store.limparResposta('2026-10-16', ferir.id);

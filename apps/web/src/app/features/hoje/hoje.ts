@@ -71,7 +71,7 @@ export class HojePagina {
       .flatMap((r) => {
         const c = porId.get(r.comportamentoId);
         if (!c) return [];
-        const n = r.habilidades.length;
+        const n = r.habilidades?.length ?? 0;
         return [
           {
             id: c.id,

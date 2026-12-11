@@ -1,7 +1,6 @@
 import {
   MODULOS_HABILIDADES,
   buscarHabilidade,
-  canonizarHabilidades,
   type Comportamento,
   type Dados,
   type DataLocal,
@@ -14,6 +13,7 @@ import {
   NOMES_DIAS,
   NOMES_DIAS_CURTOS,
   comportamentosDoPeriodo,
+  diaConsolidado,
   diaDaSemana,
   diaPreenchido,
   diasDaSemana,
@@ -21,6 +21,8 @@ import {
   frequencia,
   habilidadesMaisUsadas,
   indexar,
+  maiorData,
+  menorData,
   registrosDoPeriodo,
   semanaIso,
   semanasDoPeriodo,
@@ -118,7 +120,12 @@ export interface ModeloExportacao {
 
 function celula(r: Registro | undefined): CelulaIah {
   if (!r) return { i: 0, a: 'N', h: 0, destaque: false };
-  return { i: r.intensidade, a: r.seguiu ? 'S' : 'N', h: r.usoHabilidade, destaque: r.intensidade >= LIMIAR_DESTAQUE };
+  return {
+    i: r.intensidade,
+    a: r.seguiu ? 'S' : 'N',
+    h: r.usoHabilidade ?? 0,
+    destaque: r.intensidade >= LIMIAR_DESTAQUE,
+  };
 }
 
 function ativoNoDia(c: Comportamento, data: DataLocal, temResposta: boolean): boolean {
@@ -153,9 +160,9 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
       };
     });
 
-    const usadasPorDia = dias.map(
-      (d) => new Set(registrosSemana.filter((r) => r.data === d).flatMap((r) => canonizarHabilidades(r.habilidades))),
-    );
+    const usadasPorDia = dias.map((d) => new Set(dentro(d) ? diaConsolidado(indice, d).habilidades : []));
+    const inicioContado = maiorData(maiorData(semanaInicio, periodo.inicio), primeiroDia);
+    const fimContado = menorData(menorData(semanaFim, periodo.fim), hoje);
     return {
       semanaInicio,
       semanaFim,
@@ -169,7 +176,7 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
         hoje,
         primeiroDia,
       ),
-      habilidadesMaisUsadas: habilidadesMaisUsadas(registrosSemana),
+      habilidadesMaisUsadas: habilidadesMaisUsadas(indice, inicioContado, fimContado),
       habilidades: MODULOS_HABILIDADES.map((m) => ({
         modulo: m.nome,
         habilidades: m.habilidades.map((h) => ({

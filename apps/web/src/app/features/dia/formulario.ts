@@ -15,7 +15,6 @@ import {
   diferencaEmDias,
   exigeApoio,
   formatarDiaMes,
-  podeEscolherHabilidades,
   podeResponderSeguiu,
   validarNomeComportamento,
 } from '@cartao/shared/domain';
@@ -25,6 +24,14 @@ import { Avisos } from '../../ui/avisos';
 import { Dialogo } from '../../ui/dialogo';
 import { Icone } from '../../ui/icone';
 import { corIntensidade } from '../../ui/intensidade';
+
+/** H e habilidades ainda no formulário por comportamento, até os blocos do dia. */
+type RespostaDoFormulario = Required<RespostaRegistro>;
+
+const EM_BRANCO: RespostaDoFormulario = { ...RESPOSTA_EM_BRANCO, usoHabilidade: 0, habilidades: [] };
+
+/** Nível de uso a partir do qual o formulário libera escolher habilidades. */
+const USO_MINIMO_PARA_HABILIDADES = 4;
 
 @Component({
   selector: 'cd-formulario',
@@ -59,7 +66,7 @@ export class FormularioPagina implements OnInit {
     return `${NOMES_DIAS[diaDaSemana(d)]}, ${formatarDiaMes(d)}${distancia === 0 ? ' · hoje' : distancia === 1 ? ' · ontem' : ''}`;
   });
 
-  protected readonly resposta = signal<RespostaRegistro>({ ...RESPOSTA_EM_BRANCO, habilidades: [] });
+  protected readonly resposta = signal<RespostaDoFormulario>({ ...EM_BRANCO, habilidades: [] });
   protected readonly nomeNovo = signal('');
   protected readonly erroNome = signal('');
   protected readonly modulo = signal(0);
@@ -74,7 +81,9 @@ export class FormularioPagina implements OnInit {
   protected readonly modulos = MODULOS_HABILIDADES;
 
   protected readonly temImpulso = computed(() => podeResponderSeguiu(this.resposta()));
-  protected readonly liberaHabilidades = computed(() => podeEscolherHabilidades(this.resposta()));
+  protected readonly liberaHabilidades = computed(
+    () => this.temImpulso() && this.resposta().usoHabilidade >= USO_MINIMO_PARA_HABILIDADES,
+  );
   protected readonly mostrarApoio = computed(() => {
     const c = this.comportamento();
     return !!c && exigeApoio(this.resposta(), c);
@@ -108,7 +117,7 @@ export class FormularioPagina implements OnInit {
     }
     const existente = id ? this.store.registro(this.data(), id) : undefined;
     if (existente) {
-      const { intensidade, seguiu, usoHabilidade, habilidades } = existente;
+      const { intensidade, seguiu, usoHabilidade = 0, habilidades = [] } = existente;
       this.resposta.set({ intensidade, seguiu, usoHabilidade, habilidades: [...habilidades] });
       const primeiro = this.modulos.findIndex((m) => m.habilidades.some((h) => habilidades.includes(h.id)));
       if (primeiro >= 0) this.modulo.set(primeiro);
@@ -116,7 +125,7 @@ export class FormularioPagina implements OnInit {
   }
 
   escolherIntensidade(v: number): void {
-    this.resposta.update((r) => (v === 0 ? { ...RESPOSTA_EM_BRANCO, habilidades: [] } : { ...r, intensidade: v }));
+    this.resposta.update((r) => (v === 0 ? { ...EM_BRANCO, habilidades: [] } : { ...r, intensidade: v }));
   }
 
   escolherSeguiu(seguiu: boolean): void {
@@ -124,7 +133,11 @@ export class FormularioPagina implements OnInit {
   }
 
   escolherUso(v: number): void {
-    this.resposta.update((r) => ({ ...r, usoHabilidade: v, habilidades: v < 4 ? [] : r.habilidades }));
+    this.resposta.update((r) => ({
+      ...r,
+      usoHabilidade: v,
+      habilidades: v < USO_MINIMO_PARA_HABILIDADES ? [] : r.habilidades,
+    }));
   }
 
   alternarHabilidade(id: string): void {
