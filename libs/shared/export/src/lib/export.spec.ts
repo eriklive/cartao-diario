@@ -141,6 +141,29 @@ describe('montarExportacao', () => {
     expect(semana.habilidadesMaisUsadas.filter((h) => h.nome === 'DEAR MAN')).toHaveLength(1);
   });
 
+  it('canoniza DEAR e MAN numa linha só de DEAR MAN na planilha', () => {
+    const comLegado = montarExportacao(
+      {
+        ...dados,
+        registros: [
+          ...dados.registros,
+          registro({
+            data: '2026-10-13',
+            comportamentoId: alvo.id,
+            habilidades: ['interpessoal.dear', 'interpessoal.man'],
+          }),
+        ],
+      },
+      opcoes,
+    );
+    const linha = comLegado.linhas.find((l) => l.data === '2026-10-13' && l.item === alvo.nome);
+    expect(linha?.habilidades).toEqual(['interpessoal.dear-man']);
+    const aba = criarPlanilha(comLegado).find((a) => a.sheet === 'Habilidades');
+    const dearMan = aba?.data.filter((row) => row.includes('DEAR MAN')) ?? [];
+    expect(dearMan).toHaveLength(1);
+    expect(dearMan[0]).toContain('Efetividade Interpessoal');
+  });
+
   it('gera uma linha por dia preenchido × item', () => {
     expect(modelo.linhas).toHaveLength(5 + 4 * 3);
     expect(modelo.linhas.find((l) => l.item === 'Me ferir' && l.data === '2026-10-12')).toMatchObject({

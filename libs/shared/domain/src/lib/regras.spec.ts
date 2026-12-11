@@ -212,6 +212,23 @@ describe('resumos', () => {
     ]);
   });
 
+  it('canoniza ids legados: DEAR e MAN no mesmo dia contam um dia de DEAR MAN', () => {
+    const a = comportamento({ nome: 'A' });
+    const b = comportamento({ nome: 'B' });
+    const i = indexar(
+      [],
+      [
+        registro({ data: '2026-10-20', comportamentoId: a.id, habilidades: ['interpessoal.dear'] }),
+        registro({ data: '2026-10-20', comportamentoId: b.id, habilidades: ['interpessoal.man', 'tolerancia.tip'] }),
+        registro({ data: '2026-10-21', comportamentoId: a.id, habilidades: ['interpessoal.man'] }),
+      ],
+    );
+    expect(habilidadesMaisUsadas(i, '2026-10-19', '2026-10-25')).toEqual([
+      { id: 'interpessoal.dear-man', nome: 'DEAR MAN', dias: 2 },
+      { id: 'tolerancia.tip', nome: 'TIP', dias: 1 },
+    ]);
+  });
+
   it('considera preenchido o dia só com anotação, só com habilidade ou só com H', () => {
     const base = { criadoEm: T, atualizadoEm: T };
     const i = indexar(

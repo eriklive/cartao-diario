@@ -1,6 +1,7 @@
 import {
   MODULOS_HABILIDADES,
   buscarHabilidade,
+  canonizarHabilidades,
   type Comportamento,
   type Dados,
   type DataLocal,
@@ -207,7 +208,7 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
           intensidade: c.i,
           seguiu: c.a,
           usoHabilidade: c.h,
-          habilidades: r?.habilidades ?? [],
+          habilidades: canonizarHabilidades(r?.habilidades ?? []),
           destaque: c.destaque,
         });
       });
