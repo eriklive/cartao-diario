@@ -1,38 +1,22 @@
-import {
-  ESCALA_USO_HABILIDADE,
-  LIMIAR_APOIO,
-  USO_MINIMO_PARA_HABILIDADES,
-  type Comportamento,
-  type RespostaRegistro,
-} from '@cartao/shared/models';
+import { ESCALA_USO_HABILIDADE, LIMIAR_APOIO, type Comportamento, type RespostaRegistro } from '@cartao/shared/models';
 
 export const RESPOSTA_EM_BRANCO: Readonly<RespostaRegistro> = Object.freeze({
   intensidade: 0,
   seguiu: false,
-  usoHabilidade: 0,
-  habilidades: [],
 });
 
 export function podeResponderSeguiu(r: Pick<RespostaRegistro, 'intensidade'>): boolean {
   return r.intensidade > 0;
 }
 
-export function podeEscolherHabilidades(r: Pick<RespostaRegistro, 'intensidade' | 'usoHabilidade'>): boolean {
-  return r.intensidade > 0 && r.usoHabilidade >= USO_MINIMO_PARA_HABILIDADES;
-}
-
 /**
- * Aplica as regras do formulário antes de gravar:
- * intensidade 0 zera o resto; H abaixo de 4 limpa as habilidades.
+ * Aplica as regras do formulário antes de gravar: intensidade 0 zera "seguiu".
+ * H e habilidades não dependem mais do impulso (são do dia), e os campos
+ * legados de um registro antigo passam sem mudança: nunca são apagados aqui.
  */
-export function normalizarResposta(r: RespostaRegistro): RespostaRegistro {
-  if (r.intensidade <= 0) return { ...RESPOSTA_EM_BRANCO, habilidades: [] };
-  return {
-    intensidade: r.intensidade,
-    seguiu: r.seguiu,
-    usoHabilidade: r.usoHabilidade,
-    habilidades: podeEscolherHabilidades(r) ? [...new Set(r.habilidades)] : [],
-  };
+export function normalizarResposta<T extends RespostaRegistro>(r: T): T {
+  if (r.intensidade > 0) return r;
+  return { ...r, intensidade: 0, seguiu: false };
 }
 
 /** Apoio em destaque: "Me matar" com intensidade alta. */
@@ -48,7 +32,9 @@ export function rotuloUsoHabilidade(valor: number): string {
 export function resumirResposta(r: RespostaRegistro | undefined): string {
   if (!r) return 'Não registrado · conta como 0';
   if (r.intensidade === 0) return 'Impulso 0 · sem impulso';
-  const n = r.habilidades.length;
-  const habilidades = n ? `${n} ${n === 1 ? 'habilidade' : 'habilidades'}` : rotuloUsoHabilidade(r.usoHabilidade);
-  return `Impulso ${r.intensidade} · ${r.seguiu ? 'seguiu' : 'não seguiu'} · ${habilidades}`;
+  const n = r.habilidades?.length ?? 0;
+  const partes = [`Impulso ${r.intensidade}`, r.seguiu ? 'seguiu' : 'não seguiu'];
+  if (n) partes.push(`${n} ${n === 1 ? 'habilidade' : 'habilidades'}`);
+  else if (r.usoHabilidade !== undefined) partes.push(rotuloUsoHabilidade(r.usoHabilidade));
+  return partes.join(' · ');
 }

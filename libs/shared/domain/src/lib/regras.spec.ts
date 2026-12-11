@@ -7,13 +7,7 @@ import {
   validarNomeComportamento,
   visiveisNoDia,
 } from './comportamentos';
-import {
-  exigeApoio,
-  normalizarResposta,
-  podeEscolherHabilidades,
-  podeResponderSeguiu,
-  resumirResposta,
-} from './registro';
+import { exigeApoio, normalizarResposta, podeResponderSeguiu, resumirResposta } from './registro';
 import {
   diaPreenchido,
   diasPendentes,
@@ -48,24 +42,22 @@ function registro(p: Partial<Registro> & Pick<Registro, 'data' | 'comportamentoI
 }
 
 describe('regras do formulário', () => {
-  it('intensidade 0 zera o resto', () => {
+  it('intensidade 0 zera "seguiu" e não apaga H nem habilidades legados', () => {
     expect(
       normalizarResposta({ intensidade: 0, seguiu: true, usoHabilidade: 7, habilidades: ['tolerancia.tip'] }),
-    ).toEqual({ intensidade: 0, seguiu: false, usoHabilidade: 0, habilidades: [] });
+    ).toEqual({ intensidade: 0, seguiu: false, usoHabilidade: 7, habilidades: ['tolerancia.tip'] });
+    expect(normalizarResposta({ intensidade: 0, seguiu: true })).toEqual({ intensidade: 0, seguiu: false });
   });
 
-  it('H abaixo de 4 limpa as habilidades; a partir de 4 mantém sem repetir', () => {
-    const r = { intensidade: 3, seguiu: true, habilidades: ['tolerancia.tip', 'tolerancia.tip'] };
-    expect(normalizarResposta({ ...r, usoHabilidade: 3 }).habilidades).toEqual([]);
-    expect(normalizarResposta({ ...r, usoHabilidade: 4 }).habilidades).toEqual(['tolerancia.tip']);
+  it('não corta habilidades por H (H não bloqueia mais a lista)', () => {
+    const r = { intensidade: 3, seguiu: true, habilidades: ['interpessoal.dear', 'interpessoal.man'] };
+    expect(normalizarResposta({ ...r, usoHabilidade: 2 })).toEqual({ ...r, usoHabilidade: 2 });
+    expect(normalizarResposta({ ...r, usoHabilidade: 0 }).habilidades).toEqual(r.habilidades);
   });
 
-  it('libera as perguntas conforme as respostas', () => {
+  it('libera "seguiu" só com impulso', () => {
     expect(podeResponderSeguiu({ intensidade: 0 })).toBe(false);
     expect(podeResponderSeguiu({ intensidade: 1 })).toBe(true);
-    expect(podeEscolherHabilidades({ intensidade: 1, usoHabilidade: 3 })).toBe(false);
-    expect(podeEscolherHabilidades({ intensidade: 1, usoHabilidade: 4 })).toBe(true);
-    expect(podeEscolherHabilidades({ intensidade: 0, usoHabilidade: 7 })).toBe(false);
   });
 
   it('mostra apoio só para "Me matar" com intensidade 4 ou mais', () => {
@@ -86,6 +78,7 @@ describe('regras do formulário', () => {
     expect(resumirResposta({ intensidade: 1, seguiu: true, usoHabilidade: 2, habilidades: [] })).toBe(
       'Impulso 1 · seguiu · Pensei, não usei, mas gostaria',
     );
+    expect(resumirResposta({ intensidade: 2, seguiu: false })).toBe('Impulso 2 · não seguiu');
   });
 });
 
@@ -194,10 +187,49 @@ describe('resumos', () => {
 
   it('acha o maior impulso (o primeiro em caso de empate) e as habilidades mais usadas', () => {
     expect(maiorImpulso(registros, [ferir, drogas])).toMatchObject({ intensidade: 4, data: '2026-10-14' });
-    expect(habilidadesMaisUsadas(registros)).toEqual([
+    expect(habilidadesMaisUsadas(indice, '2026-10-12', '2026-10-18')).toEqual([
       { id: 'atencao-plena.mente-sabia', nome: 'Mente Sábia', dias: 2 },
       { id: 'tolerancia.tip', nome: 'TIP', dias: 1 },
     ]);
+    expect(habilidadesMaisUsadas(indice, '2026-10-13', '2026-10-18')).toHaveLength(2);
+    expect(habilidadesMaisUsadas(indice, '2026-10-15', '2026-10-18')).toEqual([]);
+  });
+
+  it('conta habilidades do dia (modelo novo) e dos dias antigos, uma vez por dia', () => {
+    const doDia = indexar(
+      [
+        ...dias,
+        // Modelo novo: vale o dia, mesmo com legado nos registros.
+        { data: '2026-10-14', habilidades: ['tolerancia.tip'], usoHabilidade: 5, criadoEm: T, atualizadoEm: T },
+        { data: '2026-10-15', habilidades: ['interpessoal.dear', 'tolerancia.tip'], criadoEm: T, atualizadoEm: T },
+      ],
+      registros,
+    );
+    expect(habilidadesMaisUsadas(doDia, '2026-10-12', '2026-10-18')).toEqual([
+      { id: 'tolerancia.tip', nome: 'TIP', dias: 2 },
+      { id: 'interpessoal.dear-man', nome: 'DEAR MAN', dias: 1 },
+      { id: 'atencao-plena.mente-sabia', nome: 'Mente Sábia', dias: 1 },
+    ]);
+  });
+
+  it('considera preenchido o dia só com anotação, só com habilidade ou só com H', () => {
+    const base = { criadoEm: T, atualizadoEm: T };
+    const i = indexar(
+      [
+        { ...base, data: '2026-10-20', anotacao: 'Dia difícil' },
+        { ...base, data: '2026-10-21', habilidades: ['tolerancia.tip'] },
+        { ...base, data: '2026-10-22', usoHabilidade: 0, habilidades: [] },
+        { ...base, data: '2026-10-23', anotacao: '   ', usoHabilidade: null, habilidades: [] },
+        { ...base, data: '2026-10-24', anotacao: 'apagado', removidoEm: T },
+      ],
+      [],
+    );
+    expect(diaPreenchido(i, '2026-10-20')).toBe(true);
+    expect(diaPreenchido(i, '2026-10-21')).toBe(true);
+    expect(diaPreenchido(i, '2026-10-22')).toBe(true);
+    expect(diaPreenchido(i, '2026-10-23')).toBe(false);
+    expect(diaPreenchido(i, '2026-10-24')).toBe(false);
+    expect(ultimoDiaPreenchido(i)).toBe('2026-10-22');
   });
 
   it('limita a edição a 6 dias para trás e nada no futuro', () => {
