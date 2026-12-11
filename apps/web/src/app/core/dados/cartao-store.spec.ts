@@ -16,6 +16,7 @@ class RelogioFalso {
   }
 }
 
+const T = '2026-10-10T12:00:00.000Z';
 let sequencia = 0;
 
 async function criarStore(repo = new IndexedDbCartaoRepository(new BancoCartao(`teste-${++sequencia}`))) {
@@ -74,7 +75,11 @@ describe('CartaoStore', () => {
     });
     await store.salvarResposta('2026-10-16', ferir.id, { intensidade: 0, seguiu: true });
     expect(store.registro('2026-10-16', ferir.id)).toEqual(expect.objectContaining({ intensidade: 0, seguiu: false }));
-    expect(store.registro('2026-10-16', ferir.id)?.habilidades).toBeUndefined();
+    // Sem H nem habilidades na resposta, os legados do registro ficam como estavam.
+    expect(store.registro('2026-10-16', ferir.id)).toMatchObject({
+      usoHabilidade: 2,
+      habilidades: resposta.habilidades,
+    });
     expect(store.primeiroDia()).toBe('2026-10-16');
 
     await store.limparResposta('2026-10-16', ferir.id);
@@ -148,6 +153,135 @@ describe('CartaoStore', () => {
     expect(destino.store.alvosAtivos().map((c) => c.nome)).toEqual(['Brigar']);
     expect(destino.store.indice().diasConcluidos.has('2026-10-18')).toBe(true);
     expect((await destino.repo.lerTudo()).registros).toHaveLength(1);
+  });
+
+  describe('H e habilidades do dia', () => {
+    const tip = 'tolerancia.tip';
+    const dearMan = 'interpessoal.dear-man';
+
+    /** Um dia antigo: H 5 e [TIP] num comportamento, gravado antes do modelo do dia. */
+    async function comDiaAntigo() {
+      const ctx = await criarStore();
+      await ctx.store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+      const [matar, ferir] = ctx.store.impulsos();
+      await ctx.repo.salvar({
+        registros: [
+          {
+            data: '2026-10-15',
+            comportamentoId: ferir.id,
+            intensidade: 3,
+            seguiu: false,
+            usoHabilidade: 5,
+            habilidades: [tip],
+            criadoEm: T,
+            atualizadoEm: T,
+          },
+          {
+            data: '2026-10-15',
+            comportamentoId: matar.id,
+            intensidade: 0,
+            seguiu: false,
+            usoHabilidade: 0,
+            habilidades: [],
+            criadoEm: T,
+            atualizadoEm: T,
+          },
+        ],
+      });
+      const { store } = await criarStore(ctx.repo);
+      return { store, repo: ctx.repo, matar, ferir };
+    }
+
+    it('marca uma habilidade num dia antigo materializando o dia, sem mexer no registro', async () => {
+      const { store, repo, ferir } = await comDiaAntigo();
+      expect(store.diaConsolidado('2026-10-15')).toEqual({ usoHabilidade: 5, habilidades: [tip], formatoAntigo: true });
+
+      await store.marcarHabilidadeDoDia('2026-10-15', 'interpessoal.dear', true);
+
+      const gravado = await repo.lerTudo();
+      const dia = gravado.dias.find((d) => d.data === '2026-10-15');
+      expect(dia).toMatchObject({ habilidades: [dearMan, tip], usoHabilidade: 5 });
+      expect(gravado.registros.find((r) => r.comportamentoId === ferir.id)).toMatchObject({
+        usoHabilidade: 5,
+        habilidades: [tip],
+      });
+      expect(store.diaConsolidado('2026-10-15')).toEqual({
+        usoHabilidade: 5,
+        habilidades: [dearMan, tip],
+        formatoAntigo: false,
+      });
+
+      await store.marcarHabilidadeDoDia('2026-10-15', tip, false);
+      expect(store.diaConsolidado('2026-10-15').habilidades).toEqual([dearMan]);
+    });
+
+    it('mudar só a intensidade preserva os legados e materializa o dia com os valores derivados', async () => {
+      const { store, repo, ferir } = await comDiaAntigo();
+      await store.salvarResposta('2026-10-15', ferir.id, { intensidade: 4, seguiu: true });
+
+      const gravado = await repo.lerTudo();
+      expect(gravado.registros.find((r) => r.comportamentoId === ferir.id)).toMatchObject({
+        intensidade: 4,
+        seguiu: true,
+        usoHabilidade: 5,
+        habilidades: [tip],
+        criadoEm: T,
+      });
+      expect(gravado.dias.find((d) => d.data === '2026-10-15')).toMatchObject({ usoHabilidade: 5, habilidades: [tip] });
+    });
+
+    it('não grava no registro campos que não são da resposta', async () => {
+      const { store, repo, ferir } = await comDiaAntigo();
+      const intruso = { intensidade: 2, seguiu: false, removidoEm: T, data: '1999-01-01' } as never;
+      await store.salvarResposta('2026-10-15', ferir.id, intruso);
+      const r = (await repo.lerTudo()).registros.find((x) => x.comportamentoId === ferir.id);
+      expect(r?.removidoEm).toBeUndefined();
+      expect(r?.data).toBe('2026-10-15');
+    });
+
+    it('responde H do dia, com null como "sem resposta" (diferente de 0), e valida a faixa', async () => {
+      const { store, repo } = await criarStore();
+      await store.responderUsoDoDia('2026-10-17', 0);
+      expect(store.diaConsolidado('2026-10-17').usoHabilidade).toBe(0);
+      await store.responderUsoDoDia('2026-10-17', null);
+      expect(store.diaConsolidado('2026-10-17')).toEqual({
+        usoHabilidade: null,
+        habilidades: [],
+        formatoAntigo: false,
+      });
+      expect((await repo.lerTudo()).dias[0]).toMatchObject({
+        data: '2026-10-17',
+        usoHabilidade: null,
+        habilidades: [],
+      });
+
+      await expect(store.responderUsoDoDia('2026-10-17', 8)).rejects.toBeInstanceOf(ErroDeValidacao);
+      await expect(store.responderUsoDoDia('2026-10-17', 2.5)).rejects.toBeInstanceOf(ErroDeValidacao);
+      await expect(store.marcarHabilidadeDoDia('2026-10-17', 'nao vale', true)).rejects.toBeInstanceOf(ErroDeValidacao);
+    });
+
+    it('concluir um dia antigo materializa H e habilidades e mantém a data de conclusão', async () => {
+      const { store, repo } = await comDiaAntigo();
+      await store.concluirDia('2026-10-15');
+      const dia = (await repo.lerTudo()).dias.find((d) => d.data === '2026-10-15');
+      expect(dia).toMatchObject({
+        concluidoEm: store.dados()?.dias[0].concluidoEm,
+        usoHabilidade: 5,
+        habilidades: [tip],
+      });
+      const primeiro = dia?.concluidoEm;
+      await store.concluirDia('2026-10-15');
+      expect((await repo.lerTudo()).dias.find((d) => d.data === '2026-10-15')?.concluidoEm).toBe(primeiro);
+    });
+
+    it('se o banco falha, a memória não muda', async () => {
+      const { store, repo } = await comDiaAntigo();
+      const antes = store.dados();
+      vi.spyOn(repo, 'salvar').mockRejectedValueOnce(new Error('disco cheio'));
+      await expect(store.marcarHabilidadeDoDia('2026-10-15', dearMan, true)).rejects.toThrow('disco cheio');
+      expect(store.dados()).toBe(antes);
+      expect(store.diaConsolidado('2026-10-15').habilidades).toEqual([tip]);
+    });
   });
 
   it('recarrega quando outra aba grava no mesmo banco', async () => {

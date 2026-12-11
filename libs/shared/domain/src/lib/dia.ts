@@ -15,7 +15,7 @@ const ORDEM_DO_CATALOGO = new Map(
 );
 
 /** Ordem do catálogo; ids desconhecidos vão para o fim, na ordem em que apareceram. */
-function naOrdemDoCatalogo(ids: readonly string[]): string[] {
+export function naOrdemDoCatalogo(ids: readonly string[]): string[] {
   const fora = ORDEM_DO_CATALOGO.size;
   return ids
     .map((id, i) => ({ id, i, pos: ORDEM_DO_CATALOGO.get(id) ?? fora }))

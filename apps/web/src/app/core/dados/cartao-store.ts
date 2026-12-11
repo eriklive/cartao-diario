@@ -3,9 +3,13 @@ import {
   IMPULSOS_FIXOS,
   JANELA_EDICAO_DIAS,
   type Backup,
+  HabilidadeIdSchema,
+  USO_HABILIDADE_MAX,
+  canonizarHabilidade,
   type Comportamento,
   type DataLocal,
   type Dados,
+  type Dia,
   type Fechamento,
   type Lembrete,
   type Perfil,
@@ -15,9 +19,13 @@ import {
 import {
   alvosArquivados,
   alvosAtivos,
+  consolidarDia,
   criarBackup,
+  diaConsolidado,
+  ehDiaNoModeloNovo,
   impulsos,
   indexar,
+  naOrdemDoCatalogo,
   menorData,
   normalizarResposta,
   paraDataLocal,
@@ -41,6 +49,9 @@ export type CamposFechamento = Pick<
   'tarefaCasa' | 'resultadoTarefa' | 'progresso' | 'entradasSessao' | 'notasTerapeuta'
 >;
 
+/** Campos do `Dia` que as ações gravam. */
+export type AlteracoesDoDia = Partial<Pick<Dia, 'usoHabilidade' | 'habilidades' | 'anotacao' | 'concluidoEm'>>;
+
 const chave = (data: DataLocal, comportamentoId: string) => `${data}|${comportamentoId}`;
 
 function substituirPor<T>(lista: T[], novos: T[] | undefined, id: (x: T) => string): T[] {
@@ -49,6 +60,11 @@ function substituirPor<T>(lista: T[], novos: T[] | undefined, id: (x: T) => stri
   for (const n of novos) porId.set(id(n), n);
   return [...porId.values()];
 }
+
+/** A resposta traz H ou habilidades por comportamento (formato antigo, ainda usado pelo formulário). */
+const trazLegado = (r: RespostaRegistro) => r.usoHabilidade !== undefined || r.habilidades !== undefined;
+
+const VAZIO: Dados = { perfil: null, comportamentos: [], registros: [], dias: [], fechamentos: [] };
 
 function mesclar(d: Dados, m: Mudancas): Dados {
   return {
@@ -148,6 +164,11 @@ export class CartaoStore {
     return this.fechamentos().get(semanaInicio);
   }
 
+  /** H e habilidades do dia, do `Dia` ou derivados dos registros antigos. Reativo (lê o índice). */
+  diaConsolidado(data: DataLocal) {
+    return diaConsolidado(this.indice(), data);
+  }
+
   /* Ações */
 
   async concluirOnboarding(entrada: { nome: string; alvos: string[]; lembrete: Lembrete }): Promise<void> {
@@ -194,7 +215,7 @@ export class CartaoStore {
   }
 
   async salvarResposta(data: DataLocal, comportamentoId: string, resposta: RespostaRegistro): Promise<void> {
-    await this.salvar({ registros: [this.montarRegistro(data, comportamentoId, resposta)] });
+    await this.gravarRegistro(this.montarRegistro(data, comportamentoId, resposta), trazLegado(resposta));
   }
 
   /** Desmarcar ou limpar: o item volta a contar como 0 naquele dia. */
@@ -222,8 +243,11 @@ export class CartaoStore {
       criadoEm: agora,
       atualizadoEm: agora,
     };
-    const registros = resposta ? [this.montarRegistro(ativoDesde, alvo.id, resposta)] : [];
-    await this.salvar({ comportamentos: [alvo], registros });
+    if (resposta) {
+      await this.gravarRegistro(this.montarRegistro(ativoDesde, alvo.id, resposta), trazLegado(resposta), {
+        comportamentos: [alvo],
+      });
+    } else await this.salvar({ comportamentos: [alvo] });
     return alvo;
   }
 
@@ -253,18 +277,30 @@ export class CartaoStore {
 
   /** "Concluir": o dia passa a contar como preenchido, mesmo sem nada marcado. */
   async concluirDia(data: DataLocal): Promise<void> {
-    const agora = this.relogio.instante();
-    const existente = this._dados()?.dias.find((d) => d.data === data);
-    await this.salvar({
-      dias: [
-        {
-          data,
-          concluidoEm: existente?.concluidoEm ?? agora,
-          criadoEm: existente?.criadoEm ?? agora,
-          atualizadoEm: agora,
-        },
-      ],
-    });
+    const existente = this.diaBruto(data);
+    const concluidoEm = existente && !existente.removidoEm ? existente.concluidoEm : undefined;
+    await this.gravarDia(data, { concluidoEm: concluidoEm ?? this.relogio.instante() });
+  }
+
+  /** Marca ou desmarca uma habilidade do dia. Ids legados viram o canônico. */
+  async marcarHabilidadeDoDia(data: DataLocal, id: string, marcada: boolean): Promise<void> {
+    if (!HabilidadeIdSchema.safeParse(id).success) throw new ErroDeValidacao('Habilidade inválida.');
+    const canonico = canonizarHabilidade(id);
+    const atuais = this.diaConsolidado(data).habilidades;
+    const jaMarcada = atuais.includes(canonico);
+    if (marcada === jaMarcada && this.diaNoModeloNovo(data)) return;
+    const habilidades = marcada
+      ? naOrdemDoCatalogo(jaMarcada ? atuais : [...atuais, canonico])
+      : atuais.filter((h) => h !== canonico);
+    await this.gravarDia(data, { habilidades });
+  }
+
+  /** H do dia, 0 a 7. `null` = sem resposta (diferente de 0). */
+  async responderUsoDoDia(data: DataLocal, valor: number | null): Promise<void> {
+    if (valor !== null && !(Number.isInteger(valor) && valor >= 0 && valor <= USO_HABILIDADE_MAX)) {
+      throw new ErroDeValidacao(`O uso de habilidades vai de 0 a ${USO_HABILIDADE_MAX}.`);
+    }
+    await this.gravarDia(data, { usoHabilidade: valor });
   }
 
   async salvarFechamento(semanaInicio: DataLocal, campos: CamposFechamento, fechar: boolean): Promise<void> {
@@ -315,16 +351,79 @@ export class CartaoStore {
     this._dados.update((d) => (d ? mesclar(d, mudancas) : d));
   }
 
+  /**
+   * Resposta de um comportamento. Monta o registro campo a campo: H e habilidades
+   * legados do registro existente são preservados, a não ser que a resposta
+   * traga os seus (o formulário por comportamento, até a #21).
+   */
   private montarRegistro(data: DataLocal, comportamentoId: string, resposta: RespostaRegistro): Registro {
     const agora = this.relogio.instante();
     const existente = this.registrosBrutos().get(chave(data, comportamentoId));
+    const { intensidade, seguiu } = normalizarResposta(resposta);
+    const usoHabilidade = resposta.usoHabilidade !== undefined ? resposta.usoHabilidade : existente?.usoHabilidade;
+    const habilidades = resposta.habilidades !== undefined ? resposta.habilidades : existente?.habilidades;
     return {
       data,
       comportamentoId,
-      ...normalizarResposta(resposta),
+      intensidade,
+      seguiu,
+      ...(usoHabilidade !== undefined ? { usoHabilidade } : {}),
+      ...(habilidades !== undefined ? { habilidades: [...habilidades] } : {}),
       criadoEm: existente?.criadoEm ?? agora,
       atualizadoEm: agora,
     };
+  }
+
+  /**
+   * Grava o registro. Se o dia ainda está no formato antigo, materializa o
+   * `Dia` na mesma transação, para que o que a pessoa vê não mude com a
+   * gravação. Exceção de transição: se a resposta traz H ou habilidades (o
+   * formulário por comportamento, até a #21), o dia continua derivado dos
+   * registros, senão as próximas edições do formulário deixariam de contar.
+   */
+  private async gravarRegistro(registro: Registro, legado: boolean, extras: Mudancas = {}): Promise<void> {
+    const mudancas: Mudancas = { ...extras, registros: [...(extras.registros ?? []), registro] };
+    if (legado || this.diaNoModeloNovo(registro.data)) await this.salvar(mudancas);
+    else await this.gravarDia(registro.data, {}, mudancas);
+  }
+
+  /**
+   * Grava o `Dia` com `alteracoes`, numa só transação com `extras`. Um dia
+   * ainda no formato antigo parte dos valores derivados (`consolidarDia`) dos
+   * registros já com `extras` aplicado: passa ao modelo novo sem mudar de valor.
+   */
+  private async gravarDia(data: DataLocal, alteracoes: AlteracoesDoDia, extras: Mudancas = {}): Promise<void> {
+    const agora = this.relogio.instante();
+    const bruto = this.diaBruto(data);
+    const existente = bruto && !bruto.removidoEm ? bruto : undefined;
+    let base: Dia;
+    if (ehDiaNoModeloNovo(existente)) {
+      base = existente;
+    } else {
+      const registros = mesclar(this._dados() ?? VAZIO, { registros: extras.registros }).registros.filter(
+        (r) => r.data === data && !r.removidoEm,
+      );
+      const derivado = consolidarDia(existente, registros);
+      base = {
+        ...(existente ?? {}),
+        data,
+        usoHabilidade: derivado.usoHabilidade,
+        habilidades: derivado.habilidades,
+        criadoEm: existente?.criadoEm ?? bruto?.criadoEm ?? agora,
+        atualizadoEm: agora,
+      };
+    }
+    const { removidoEm: _, ...vivo } = { ...base, ...alteracoes } as Dia;
+    const dia: Dia = { ...vivo, data, atualizadoEm: agora };
+    await this.salvar({ ...extras, dias: [...(extras.dias ?? []), dia] });
+  }
+
+  private diaBruto(data: DataLocal): Dia | undefined {
+    return this._dados()?.dias.find((d) => d.data === data);
+  }
+
+  private diaNoModeloNovo(data: DataLocal): boolean {
+    return ehDiaNoModeloNovo(this.indice().diasPorData.get(data));
   }
 
   private exigirComportamento(id: string): Comportamento {
