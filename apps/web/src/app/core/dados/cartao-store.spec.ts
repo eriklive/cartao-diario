@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { diaPreenchido, habilidadesMaisUsadas, incompletasDoDia, lerBackup } from '@cartao/shared/domain';
 import { Relogio } from '../relogio';
+import { PREFIXO_ESPELHO_ANOTACAO } from '../plataforma/espelho-anotacao';
 import { CartaoRepository } from './cartao-repository';
 import { CartaoStore, ErroDeValidacao } from './cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from './indexeddb-cartao-repository';
@@ -507,6 +508,119 @@ describe('CartaoStore', () => {
       if (!lido.ok) throw new Error(lido.erro);
       expect(lido.backup.schemaVersion).toBe(3);
       expect(lido.backup.dados.registros[0]).toMatchObject({ intensidade: null, seguiu: null });
+    });
+  });
+
+  describe('anotação do dia', () => {
+    const chaveEspelho = (data: string) => PREFIXO_ESPELHO_ANOTACAO + data;
+    afterEach(() => localStorage.clear());
+
+    it('grava como digitado (sem trim) e "" quando apagada', async () => {
+      const { store, repo } = await criarStore();
+      await store.salvarAnotacao('2026-10-17', '  Dia difícil.\n');
+      expect((await repo.lerTudo()).dias[0]).toMatchObject({ data: '2026-10-17', anotacao: '  Dia difícil.\n' });
+      await store.salvarAnotacao('2026-10-17', '');
+      expect((await repo.lerTudo()).dias[0].anotacao).toBe('');
+    });
+
+    it('recusa mais de 4.000 caracteres sem gravar nada (nem o espelho)', async () => {
+      const { store, repo } = await criarStore();
+      const salvar = vi.spyOn(repo, 'salvar');
+      await expect(store.salvarAnotacao('2026-10-17', 'a'.repeat(4001))).rejects.toBeInstanceOf(ErroDeValidacao);
+      expect(salvar).not.toHaveBeenCalled();
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBeNull();
+      await expect(store.salvarAnotacao('2026-10-17', 'a'.repeat(4000))).resolves.toBeUndefined();
+    });
+
+    it('escreve o espelho antes de gravar no banco e apaga depois do commit', async () => {
+      const { store, repo } = await criarStore();
+      let espelhoDuranteGravacao: string | null = null;
+      const original = repo.salvar.bind(repo);
+      vi.spyOn(repo, 'salvar').mockImplementation(async (m) => {
+        espelhoDuranteGravacao = localStorage.getItem(chaveEspelho('2026-10-17'));
+        await original(m);
+      });
+      await store.salvarAnotacao('2026-10-17', 'Texto');
+      expect(espelhoDuranteGravacao).toBe('Texto');
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBeNull();
+    });
+
+    it('se a gravação falha, o espelho fica e a memória não muda', async () => {
+      const { store, repo } = await criarStore();
+      const antes = store.dados();
+      vi.spyOn(repo, 'salvar').mockRejectedValueOnce(new Error('disco cheio'));
+      await expect(store.salvarAnotacao('2026-10-17', 'Texto')).rejects.toThrow('disco cheio');
+      expect(store.dados()).toBe(antes);
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBe('Texto');
+    });
+
+    it('não apaga o espelho de um texto mais novo escrito enquanto o anterior gravava', async () => {
+      const { store } = await criarStore();
+      const primeira = store.salvarAnotacao('2026-10-17', 'velho');
+      localStorage.setItem(chaveEspelho('2026-10-17'), 'novo');
+      await primeira;
+      expect(localStorage.getItem(chaveEspelho('2026-10-17'))).toBe('novo');
+    });
+
+    it('na carga, grava o espelho pendente (app morto antes do commit) e apaga o espelho', async () => {
+      const { repo } = await criarStore();
+      await repo.salvar({
+        dias: [
+          {
+            data: '2026-10-16',
+            anotacao: 'antigo',
+            usoHabilidade: null,
+            habilidades: [],
+            criadoEm: T,
+            atualizadoEm: T,
+          },
+        ],
+      });
+      localStorage.setItem(chaveEspelho('2026-10-16'), 'antigo e o que faltou');
+      localStorage.setItem(chaveEspelho('nao-e-data'), 'lixo');
+      const { store } = await criarStore(repo);
+      expect(store.dados()?.dias.find((d) => d.data === '2026-10-16')?.anotacao).toBe('antigo e o que faltou');
+      expect((await repo.lerTudo()).dias.find((d) => d.data === '2026-10-16')?.anotacao).toBe('antigo e o que faltou');
+      expect(localStorage.getItem(chaveEspelho('2026-10-16'))).toBeNull();
+      expect(localStorage.getItem(chaveEspelho('nao-e-data'))).toBeNull();
+    });
+
+    it('restaurar backup apaga os espelhos pendentes', async () => {
+      const { store } = await criarStore();
+      await store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+      const backup = store.montarBackup();
+      localStorage.setItem(chaveEspelho('2026-10-16'), 'de antes do backup');
+      localStorage.setItem('outra.chave', 'fica');
+      await store.restaurarBackup(backup);
+      expect(localStorage.getItem(chaveEspelho('2026-10-16'))).toBeNull();
+      expect(localStorage.getItem('outra.chave')).toBe('fica');
+    });
+
+    it('num dia antigo, anotar materializa o Dia com H e habilidades derivados', async () => {
+      const { store, repo } = await criarStore();
+      await store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+      const ferir = store.impulsos()[1];
+      await repo.salvar({
+        registros: [
+          {
+            data: '2026-10-15',
+            comportamentoId: ferir.id,
+            intensidade: 3,
+            seguiu: false,
+            usoHabilidade: 5,
+            habilidades: ['tolerancia.tip'],
+            criadoEm: T,
+            atualizadoEm: T,
+          },
+        ],
+      });
+      const { store: antigo } = await criarStore(repo);
+      await antigo.salvarAnotacao('2026-10-15', 'Usei TIP.');
+      expect((await repo.lerTudo()).dias.find((d) => d.data === '2026-10-15')).toMatchObject({
+        anotacao: 'Usei TIP.',
+        usoHabilidade: 5,
+        habilidades: ['tolerancia.tip'],
+      });
     });
   });
 
