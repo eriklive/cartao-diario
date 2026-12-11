@@ -45,9 +45,17 @@
       <div class="inclusoes">
         @for (i of inclusoes; track i.chave) {
           <label class="inclusao">
-            <input type="checkbox" [checked]="incluir()[i.chave]" (change)="alternarInclusao(i.chave)" />
+            <input
+              type="checkbox"
+              [checked]="incluir()[i.chave]"
+              [attr.aria-describedby]="i.chave === 'anotacoes' && incluir().anotacoes ? 'ajuda-anotacoes' : null"
+              (change)="alternarInclusao(i.chave)"
+            />
             <span>{{ i.rotulo }}</span>
           </label>
+          @if (i.chave === 'anotacoes' && incluir().anotacoes) {
+            <p class="cd-ajuda ajuda-inclusao" id="ajuda-anotacoes">{{ ajudaAnotacoes }}</p>
+          }
         }
       </div>
       @if (!algoIncluido()) {

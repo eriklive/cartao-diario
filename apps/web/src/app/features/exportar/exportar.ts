@@ -18,7 +18,11 @@ const INCLUSOES: { chave: keyof Inclusoes; rotulo: string }[] = [
   { chave: 'registros', rotulo: 'Impulsos, comportamentos-alvo e habilidades usadas' },
   { chave: 'fechamento', rotulo: 'Fechamento semanal' },
   { chave: 'notas', rotulo: 'Anotações para o terapeuta' },
+  { chave: 'anotacoes', rotulo: 'Anotações do dia (seu diário)' },
 ];
+
+/** Ajuda logo abaixo de "Anotações do dia", quando marcado. */
+export const AJUDA_ANOTACOES = 'Quem receber o arquivo vai ler o que você escreveu.';
 
 @Component({
   selector: 'cd-exportar',
@@ -39,7 +43,9 @@ export class ExportarPagina {
 
   protected readonly tipoPeriodo = signal<TipoPeriodo>('semana');
   protected readonly formato = signal<FormatoExportacao>('pdf');
-  protected readonly incluir = signal<Inclusoes>({ registros: true, fechamento: true, notas: true });
+  /** As anotações do dia começam desmarcadas sempre que a tela abre (não é memorizado). */
+  protected readonly incluir = signal<Inclusoes>({ registros: true, fechamento: true, notas: true, anotacoes: false });
+  protected readonly ajudaAnotacoes = AJUDA_ANOTACOES;
   protected readonly gerando = signal(false);
   protected readonly arquivo = signal<File | null>(null);
 
