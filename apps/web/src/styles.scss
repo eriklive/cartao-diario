@@ -50,6 +50,8 @@
   --cd-margem: 20px;
   --cd-largura-max: 480px;
   --cd-altura-nav: 76px;
+  /* Altura do `cd-rodape` (sem a área segura): o foco nunca fica atrás dele. */
+  --cd-altura-rodape: 88px;
   --cd-seguro-baixo: env(safe-area-inset-bottom, 0px);
   --cd-seguro-topo: env(safe-area-inset-top, 0px);
 }
@@ -175,6 +177,10 @@ legend {
 }
 
 /* Barra de ações fixa no rodapé (Concluir, Salvar…) */
+html:has(.cd-rodape) {
+  scroll-padding-bottom: calc(var(--cd-altura-rodape) + var(--cd-seguro-baixo));
+}
+
 .cd-rodape {
   position: fixed;
   left: 0;

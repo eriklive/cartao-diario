@@ -1,25 +1,33 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import type { Comportamento } from '@cartao/shared/models';
+import { INTENSIDADE_MAX, type Comportamento, type Registro } from '@cartao/shared/models';
 import {
   NOMES_DIAS,
   diaDaSemana,
   diferencaEmDias,
   estaOculto,
+  estadoDaLinha,
+  exigeApoio,
   formatarDiaMes,
   podeEditarDia,
+  podeResponderSeguiu,
   registrosDoDia,
   resumirResposta,
   somarDias,
   tituloDoDia,
   visiveisNoDia,
+  type EstadoDaLinha,
 } from '@cartao/shared/domain';
 import { CartaoStore } from '../../core/dados/cartao-store';
+import { ApoioDestaque } from '../../ui/apoio';
 import { Avisos } from '../../ui/avisos';
 import { Dialogo } from '../../ui/dialogo';
 import { EscalaUso } from '../../ui/escala-uso';
 import { Icone } from '../../ui/icone';
+import { corIntensidade } from '../../ui/intensidade';
 import { ListaHabilidades, type AlternarHabilidade } from '../../ui/lista-habilidades';
+import { GravacaoDoDia } from './gravacao-do-dia';
 
 /** Mudança ainda não gravada (estado otimista), para o dia da URL. */
 interface Pendente<T> {
@@ -27,28 +35,47 @@ interface Pendente<T> {
   valor: T;
 }
 
-interface Linha {
+export interface LinhaDoDia {
   comportamento: Comportamento;
+  /** Registro vigente do dia; sem ele, a linha está desmarcada. */
+  registro: Registro | undefined;
   marcado: boolean;
+  /** Só para linha marcada. */
+  estado: EstadoDaLinha | null;
+  /** "Impulso 3 · agiu: Não", só quando a linha está completa. */
   resumo: string;
+  /** "Você agiu?" só aparece com nota acima de 0. */
+  perguntaAcao: boolean;
+  /** Linha com nota ou "agiu?": desmarcar pergunta antes. */
+  temResposta: boolean;
+  /** "Me matar" com impulso alto: o CVV fica logo abaixo da linha. */
+  apoio: boolean;
   /** Oculto do registro, mas na página porque o dia já tem resposta dele. */
   oculto: boolean;
 }
 
+/** Id do botão de marcar da linha (alvo do `?c=` e do foco). */
+export const idMarca = (comportamentoId: string) => `marca-${comportamentoId}`;
+
 @Component({
   selector: 'cd-dia',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Dialogo, EscalaUso, Icone, ListaHabilidades],
+  imports: [RouterLink, ApoioDestaque, Dialogo, EscalaUso, Icone, ListaHabilidades],
+  providers: [GravacaoDoDia],
   templateUrl: './dia.html',
   styleUrl: './dia.scss',
 })
-export class DiaPagina {
+export class DiaPagina implements AfterViewInit {
   private readonly store = inject(CartaoStore);
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
+  private readonly gravacao = inject(GravacaoDoDia);
+  private readonly documento = inject(DOCUMENT);
 
   /** Parâmetro da rota (`AAAA-MM-DD`), já validado pela guarda. */
   readonly data = input.required<string>();
+  /** `?c=<id>`: linha para rolar e focar ao abrir (links antigos `/item/:id`). */
+  readonly c = input<string>();
 
   protected readonly hoje = this.store.hoje;
   protected readonly rotuloDia = computed(() => {
@@ -69,11 +96,8 @@ export class DiaPagina {
 
   protected readonly grupos = computed(() => {
     const registros = this.registros();
-    const linhas: Linha[] = visiveisNoDia(this.store.comportamentos(), this.data(), new Set(registros.keys())).map(
-      (c) => {
-        const r = registros.get(c.id);
-        return { comportamento: c, marcado: !!r, resumo: resumirResposta(r), oculto: estaOculto(c) };
-      },
+    const linhas: LinhaDoDia[] = visiveisNoDia(this.store.comportamentos(), this.data(), new Set(registros.keys())).map(
+      (c) => montarLinha(c, registros.get(c.id)),
     );
     return [
       { titulo: 'Impulsos', alvos: false, linhas: linhas.filter((l) => l.comportamento.tipo === 'impulso') },
@@ -81,6 +105,14 @@ export class DiaPagina {
     ];
   });
   protected readonly marcados = computed(() => this.registros().size);
+  protected readonly telefoneTerapeuta = this.store.telefoneTerapeuta;
+  protected readonly intensidades = Array.from({ length: INTENSIDADE_MAX + 1 }, (_, v) => ({
+    v,
+    cor: corIntensidade(v),
+  }));
+  protected readonly idMarca = idMarca;
+  /** Texto da região `aria-live` da página (marcar, apoio). */
+  protected readonly anuncio = signal('');
 
   /* Habilidades e H do dia */
 
@@ -110,28 +142,74 @@ export class DiaPagina {
   protected readonly desmarcando = signal<Comportamento | null>(null);
   protected readonly concluindo = signal(false);
 
+  ngAfterViewInit(): void {
+    const id = this.c();
+    if (id) this.irParaLinha(id);
+  }
+
   irPara(delta: number): void {
     void this.router.navigate(['/dia', somarDias(this.data(), delta)], { replaceUrl: true });
   }
 
-  abrir(c: Comportamento): void {
-    void this.router.navigate(['/dia', this.data(), 'item', c.id]);
+  /** Marca na hora; linha com nota ou "agiu?" pergunta antes de desmarcar. */
+  async alternar(linha: LinhaDoDia): Promise<void> {
+    const { comportamento: c } = linha;
+    if (linha.marcado) {
+      if (linha.temResposta) this.desmarcando.set(c);
+      else await this.gravar(() => this.store.limparResposta(this.data(), c.id));
+      return;
+    }
+    this.anunciar(`${c.nome} marcado. Escolha a nota do impulso.`);
+    await this.gravar(() => this.store.marcarComportamento(this.data(), c.id));
   }
 
-  alternar(linha: Linha): void {
-    if (linha.marcado) this.desmarcando.set(linha.comportamento);
-    else this.abrir(linha.comportamento);
+  /** Tocar na nota já escolhida tira a nota. */
+  async escolherImpulso(linha: LinhaDoDia, valor: number): Promise<void> {
+    const { comportamento: c, registro } = linha;
+    const nova = registro?.intensidade === valor ? null : valor;
+    const data = this.data();
+    // Saindo do 0 (que grava "agiu: Não"), a pergunta volta sem resposta marcada.
+    const ok = await this.gravar(() =>
+      registro?.intensidade === 0 && nova !== null && nova > 0
+        ? this.store.salvarResposta(data, c.id, { intensidade: nova, seguiu: null })
+        : this.store.responderImpulso(data, c.id, nova),
+    );
+    if (ok && !linha.apoio && nova !== null && exigeApoio({ intensidade: nova }, c)) {
+      this.anunciar(`Apoio disponível logo abaixo de ${c.nome}.`);
+    }
+  }
+
+  async escolherAcao(linha: LinhaDoDia, valor: boolean): Promise<void> {
+    await this.gravar(() => this.store.responderAcao(this.data(), linha.comportamento.id, valor));
   }
 
   async confirmarDesmarcar(): Promise<void> {
     const c = this.desmarcando();
     this.desmarcando.set(null);
     if (!c) return;
-    try {
-      await this.store.limparResposta(this.data(), c.id);
-    } catch (erro) {
-      this.avisos.falha(erro);
-    }
+    await this.gravar(() => this.store.limparResposta(this.data(), c.id));
+  }
+
+  /** Toques da linha passam pela gravação da página (estado e "tentar de novo"). */
+  private async gravar(acao: () => Promise<void>): Promise<boolean> {
+    const ok = await this.gravacao.executar(acao);
+    if (!ok) this.avisos.erro('Não foi possível salvar. Tente de novo.');
+    return ok;
+  }
+
+  private anunciar(texto: string): void {
+    // Limpa antes, para o leitor repetir a mesma frase quando ela se repete.
+    this.anuncio.set('');
+    queueMicrotask(() => this.anuncio.set(texto));
+  }
+
+  /** Rola até a linha (sem `smooth` com movimento reduzido) e foca o botão de marcar. */
+  private irParaLinha(comportamentoId: string): void {
+    const botao = this.documento.getElementById(idMarca(comportamentoId));
+    if (!botao) return;
+    const reduzido = this.documento.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
+    botao.scrollIntoView?.({ block: 'center', behavior: reduzido ? 'auto' : 'smooth' });
+    botao.focus({ preventScroll: true });
   }
 
   alternarHabilidade(mudanca: AlternarHabilidade): Promise<void> {
@@ -206,4 +284,19 @@ export class DiaPagina {
       this.concluindo.set(false);
     }
   }
+}
+
+export function montarLinha(c: Comportamento, r: Registro | undefined): LinhaDoDia {
+  const estado = r ? estadoDaLinha(r) : null;
+  return {
+    comportamento: c,
+    registro: r,
+    marcado: !!r,
+    estado,
+    resumo: estado === 'completa' ? resumirResposta(r) : '',
+    perguntaAcao: !!r && podeResponderSeguiu(r),
+    temResposta: !!r && (r.intensidade !== null || r.seguiu !== null),
+    apoio: !!r && exigeApoio(r, c),
+    oculto: estaOculto(c),
+  };
 }

@@ -76,38 +76,43 @@
 }
 
 .linha {
-  min-height: 72px;
   border-radius: var(--cd-raio-g);
-  padding: 8px 12px 8px 4px;
+  padding: 4px 0;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
   background: var(--cd-superficie-apagada);
   border: 1px solid var(--cd-borda-apagada);
+  // Notas e "agiu?" dentro da linha medem a largura dela.
+  container-type: inline-size;
 }
 
 .linha--marcada {
   background: var(--cd-superficie);
   border-color: var(--cd-borda);
+  padding-bottom: 12px;
 }
 
 .marca {
-  width: 44px;
-  height: 44px;
+  width: 100%;
+  min-height: 64px;
   border: 0;
   background: transparent;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
+  padding: 4px 12px 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  border-radius: var(--cd-raio-g);
 }
 
 .marca__circulo {
   width: 28px;
   height: 28px;
+  margin: 8px;
   border-radius: 14px;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   background: var(--cd-superficie);
   border: 2px solid var(--cd-borda-forte);
   color: #ffffff;
@@ -118,21 +123,9 @@
   }
 }
 
-.textos {
+.nome {
   flex: 1;
   min-width: 0;
-  min-height: 52px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  padding: 0 4px;
-}
-
-.nome {
   font-weight: 700;
   font-size: 17px;
   color: var(--cd-texto-suave);
@@ -144,23 +137,80 @@
 }
 
 .resumo {
+  margin: -8px 12px 6px 62px;
+  font-size: 13px;
+}
+
+.respostas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  // Pouco recuo: em 320 px as 6 notas de 44 px precisam caber numa linha.
+  padding: 0 2px;
+}
+
+.pergunta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pergunta__legenda {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 8px 10px;
+}
+
+.intensidades {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(44px, 1fr));
+  gap: 2px;
+}
+
+@container (min-width: 274px) {
+  .intensidades {
+    grid-template-columns: repeat(6, minmax(44px, 1fr));
+  }
+}
+
+.intensidade {
+  min-height: 48px;
+  min-width: 44px;
+  padding: 0;
+  font-size: 18px;
+
+  &[aria-pressed='true'] {
+    background: var(--fundo);
+    color: var(--texto);
+    border: 3px solid var(--cd-texto);
+  }
+}
+
+.extremos {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 8px;
   font-size: 13px;
   color: var(--cd-texto-suave);
 }
 
-.editar {
-  flex-shrink: 0;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 22px;
-  border: 1px solid var(--cd-borda-forte);
-  background: var(--cd-superficie);
-  color: var(--cd-primaria);
+.acoes-linha {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(44px, 1fr));
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.falta {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 700;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 10px;
+  margin: 0;
+}
+
+.apoio {
+  margin: 12px 8px 0;
 }
 
 .vazio {

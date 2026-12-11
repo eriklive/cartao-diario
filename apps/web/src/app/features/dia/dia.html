@@ -27,7 +27,7 @@
       </div>
     </div>
     <h1>{{ titulo() }}</h1>
-    <p class="cd-subtitulo">Marque o que aconteceu e responda os detalhes. O que ficar desmarcado conta como 0.</p>
+    <p class="cd-subtitulo">Marque o que aconteceu. O que ficar desmarcado conta como 0.</p>
     @if (ehPassado()) {
       <p class="cd-aviso cd-aviso--alerta passado">Você está editando um dia anterior. Dá para voltar até 6 dias.</p>
     }
@@ -48,8 +48,10 @@
               <button
                 type="button"
                 class="marca"
+                [id]="idMarca(l.comportamento.id)"
                 [attr.aria-pressed]="l.marcado"
                 [attr.aria-label]="(l.marcado ? 'Desmarcar ' : 'Marcar ') + l.comportamento.nome"
+                [attr.aria-describedby]="l.resumo ? 'resumo-' + l.comportamento.id : null"
                 (click)="alternar(l)"
               >
                 <span class="marca__circulo">
@@ -57,24 +59,75 @@
                     <cd-icone nome="check" [tamanho]="16" [espessura]="3" />
                   }
                 </span>
-              </button>
-              <button type="button" class="textos" (click)="abrir(l.comportamento)">
                 <span class="nome">{{ l.comportamento.nome }}</span>
-                <span class="resumo">{{ l.resumo }}</span>
-                @if (l.oculto) {
-                  <span class="resumo">Oculto no registro. Aparece aqui porque este dia já tem resposta.</span>
-                }
               </button>
+              @if (l.resumo) {
+                <p class="cd-ajuda resumo" [id]="'resumo-' + l.comportamento.id">{{ l.resumo }}</p>
+              }
+              @if (l.oculto) {
+                <p class="cd-ajuda resumo">Oculto no registro. Aparece aqui porque este dia já tem resposta.</p>
+              }
               @if (l.marcado) {
-                <button
-                  type="button"
-                  class="editar"
-                  [attr.aria-label]="'Editar resposta de ' + l.comportamento.nome"
-                  (click)="abrir(l.comportamento)"
-                >
-                  <cd-icone nome="editar" [tamanho]="16" />
-                  Editar
-                </button>
+                <fieldset class="respostas" [attr.aria-label]="l.comportamento.nome">
+                  <fieldset class="pergunta" [attr.aria-label]="'Impulso de ' + l.comportamento.nome + ', de 0 a 5'">
+                    <legend class="pergunta__legenda">Impulso</legend>
+                    <div class="intensidades">
+                      @for (o of intensidades; track o.v) {
+                        <button
+                          type="button"
+                          class="cd-opcao intensidade"
+                          [attr.aria-pressed]="l.registro?.intensidade === o.v"
+                          [style.--fundo]="o.cor.fundo"
+                          [style.--texto]="o.cor.texto"
+                          (click)="escolherImpulso(l, o.v)"
+                        >
+                          {{ o.v }}
+                        </button>
+                      }
+                    </div>
+                    <div class="extremos" aria-hidden="true"><span>nenhum</span><span>muito intenso</span></div>
+                  </fieldset>
+                  @if (l.perguntaAcao) {
+                    <fieldset
+                      class="pergunta"
+                      [attr.aria-label]="'Você agiu no impulso de ' + l.comportamento.nome + '?'"
+                    >
+                      <legend class="pergunta__legenda">Você agiu?</legend>
+                      <div class="acoes-linha">
+                        <button
+                          type="button"
+                          class="cd-opcao"
+                          [attr.aria-pressed]="l.registro?.seguiu === true"
+                          (click)="escolherAcao(l, true)"
+                        >
+                          Sim
+                        </button>
+                        <button
+                          type="button"
+                          class="cd-opcao"
+                          [attr.aria-pressed]="l.registro?.seguiu === false"
+                          (click)="escolherAcao(l, false)"
+                        >
+                          Não
+                        </button>
+                      </div>
+                    </fieldset>
+                  }
+                  @if (l.estado === 'sem-nota') {
+                    <p class="cd-ajuda falta">
+                      <cd-icone nome="info" [tamanho]="18" />
+                      Falta a nota do impulso. Pode completar depois.
+                    </p>
+                  } @else if (l.estado === 'sem-acao') {
+                    <p class="cd-ajuda falta">
+                      <cd-icone nome="info" [tamanho]="18" />
+                      Falta dizer se agiu.
+                    </p>
+                  }
+                </fieldset>
+              }
+              @if (l.apoio) {
+                <cd-apoio-destaque class="apoio" [telefoneTerapeuta]="telefoneTerapeuta()" />
               }
             </li>
           } @empty {
@@ -129,6 +182,8 @@
       </button>
     </div>
   </div>
+
+  <p class="cd-visualmente-oculto" aria-live="polite">{{ anuncio() }}</p>
 
   <cd-dialogo
     [aberto]="!!desmarcando()"
