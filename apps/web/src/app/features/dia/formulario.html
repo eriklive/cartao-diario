@@ -71,7 +71,7 @@
           <button
             type="button"
             class="cd-opcao grande"
-            [attr.aria-pressed]="resposta().seguiu"
+            [attr.aria-pressed]="resposta().seguiu === true"
             (click)="escolherSeguiu(true)"
           >
             Sim
@@ -79,7 +79,7 @@
           <button
             type="button"
             class="cd-opcao grande"
-            [attr.aria-pressed]="!resposta().seguiu"
+            [attr.aria-pressed]="resposta().seguiu === false"
             (click)="escolherSeguiu(false)"
           >
             Não

@@ -91,7 +91,7 @@ export class HojePagina {
         if (!c) return [];
         return [{ id: c.id, nome: c.nome, intensidade: r.intensidade }];
       })
-      .sort((a, b) => b.intensidade - a.intensidade);
+      .sort((a, b) => (b.intensidade ?? -1) - (a.intensidade ?? -1));
   });
   /** "Me matar" com intensidade alta hoje: o apoio sobe para o topo. */
   protected readonly apoioEmDestaque = computed(() =>
