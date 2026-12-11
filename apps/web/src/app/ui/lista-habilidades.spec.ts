@@ -1,4 +1,13 @@
 import { TestBed } from '@angular/core/testing';
+
+// jsdom não implementa showModal/close do <dialog>.
+const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
+proto.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+proto.close ??= function (this: HTMLDialogElement) {
+  this.removeAttribute('open');
+};
 import { ATRASO_CONTAGEM_MS, ListaHabilidades, textoContagemBusca, type AlternarHabilidade } from './lista-habilidades';
 
 async function montar(marcadas: string[], extras: { editavel?: boolean; rotuloDia?: 'hoje' | 'neste dia' } = {}) {
@@ -269,6 +278,76 @@ describe('cd-lista-habilidades', () => {
       expect(r.botoes('.resultados .habilidade').some((b) => b.textContent?.includes('Outra'))).toBe(false);
       await buscar(r, 'outra');
       expect(r.botoes('.resultados .habilidade')).toHaveLength(5);
+    });
+  });
+
+  describe('(?) da explicação', () => {
+    const explicar = (el: HTMLElement, nome: string) =>
+      el.querySelector<HTMLButtonElement>(`button[aria-label="O que é ${nome}?"]`);
+
+    it('aparece só onde há explicação, com aria-label próprio, fora do botão de marcar e com espaço reservado', async () => {
+      const { fixture, el, aba, chip } = await montar([]);
+      expect(el.textContent).toContain('Não lembra o que é? Toque no (?) ao lado do nome.');
+      aba('Tolerância ao Mal-estar').click();
+      await fixture.whenStable();
+      const tip = explicar(el, 'TIP');
+      expect(tip).not.toBeNull();
+      expect(tip?.classList).toContain('cd-botao-icone');
+      expect(tip?.closest('.habilidade')).toBeNull();
+      expect(tip?.closest('fieldset')).toBeNull();
+      expect(tip?.parentElement).toBe(chip('TIP').parentElement);
+
+      const outra = chip('Outra').parentElement;
+      expect(outra?.querySelector('[data-explicar]')).toBeNull();
+      expect(outra?.querySelector('.explicar--vazio')).not.toBeNull();
+      // Todos os chips do módulo têm o mesmo número de colunas: marcar, divisor, (?) ou espaço.
+      for (const item of el.querySelectorAll('ul.chips .item')) expect(item.children).toHaveLength(3);
+    });
+
+    it('abrir mostra a explicação na folha sem emitir "alternar"; fechar também não', async () => {
+      const { fixture, el, aba, eventos } = await montar(['tolerancia.tip']);
+      aba('Tolerância ao Mal-estar').click();
+      await fixture.whenStable();
+      explicar(el, 'TIP')?.focus();
+      explicar(el, 'TIP')?.click();
+      await fixture.whenStable();
+      const dialogo = el.querySelector('dialog');
+      expect(dialogo?.hasAttribute('open')).toBe(true);
+      expect(dialogo?.getAttribute('aria-labelledby')).toBe('explicacao-titulo-tolerancia-tip');
+      expect(dialogo?.querySelector('h2')?.textContent?.trim()).toBe('TIP');
+      expect(document.activeElement?.id).toBe('explicacao-titulo-tolerancia-tip');
+
+      // Toque duplo: uma folha só.
+      explicar(el, 'TIP')?.click();
+      await fixture.whenStable();
+      expect(el.querySelectorAll('dialog[open]')).toHaveLength(1);
+
+      [...(dialogo?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === 'Fechar')?.click();
+      await fixture.whenStable();
+      expect(dialogo?.hasAttribute('open')).toBe(false);
+      expect(document.activeElement).toBe(explicar(el, 'TIP'));
+      expect(eventos).toEqual([]);
+    });
+
+    it('nos resultados da busca também há (?)', async () => {
+      const { fixture, el } = await montar([]);
+      const campo = el.querySelector<HTMLInputElement>('input[type="search"]');
+      if (!campo) throw new Error('sem campo');
+      campo.value = 'tip';
+      campo.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      expect(explicar(el, 'TIP')?.closest('.resultados')).not.toBeNull();
+    });
+
+    it('com editavel=false o (?) continua ativo e abre a explicação', async () => {
+      const { fixture, el, eventos } = await montar(['tolerancia.tip', 'atencao-plena.outra'], { editavel: false });
+      const tip = explicar(el, 'TIP');
+      expect(tip?.disabled).toBe(false);
+      expect(el.querySelectorAll('[data-explicar]')).toHaveLength(1);
+      tip?.click();
+      await fixture.whenStable();
+      expect(el.querySelector('dialog')?.hasAttribute('open')).toBe(true);
+      expect(eventos).toEqual([]);
     });
   });
 });

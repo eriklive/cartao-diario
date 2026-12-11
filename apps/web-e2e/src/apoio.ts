@@ -68,6 +68,8 @@ export async function marcarNoDia(pagina: Page, r: { habilidades?: [string, stri
 
 /** Falha em violações sérias ou críticas de acessibilidade (axe). */
 export async function verificarAcessibilidade(pagina: Page): Promise<void> {
+  // Folhas e avisos entram com animação de opacidade: o contraste só vale no fim dela.
+  await pagina.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   const resultado = await new AxeBuilder({ page: pagina }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(graves.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);

@@ -395,6 +395,9 @@ test.describe('habilidades e H do dia', () => {
       'aria-pressed',
       'true',
     );
+    // Marcar → (?) da mesma habilidade → próxima.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'O que é Mente Sábia?' })).toBeFocused();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Space');
     await expect(page.getByRole('button', { name: 'Observe', exact: true })).toHaveAttribute('aria-pressed', 'true');

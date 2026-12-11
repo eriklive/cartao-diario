@@ -182,7 +182,9 @@ describe('DiaPagina (linhas do dia)', () => {
     await tocar(notas('Me ferir')[1]);
     await tocar(marca('Me ferir'));
     expect(store.registro(DATA, id('Me ferir'))).toBeDefined();
-    const dialogo = (fixture.nativeElement as HTMLElement).querySelector('dialog');
+    const dialogo = [...(fixture.nativeElement as HTMLElement).querySelectorAll('dialog')].find((d) =>
+      d.textContent?.includes('Desmarcar Me ferir?'),
+    );
     expect(dialogo?.hasAttribute('open')).toBe(true);
     expect(dialogo?.textContent).toContain('Desmarcar Me ferir?');
   });
