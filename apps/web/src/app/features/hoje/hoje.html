@@ -2,7 +2,7 @@
   <div class="cd-conteudo cd-conteudo--com-nav">
     <header class="saudacao">
       <p class="cd-subtitulo">{{ dataLonga() }}</p>
-      <h1>Olá, {{ store.perfil()?.nome }}</h1>
+      <h1 #titulo tabindex="-1">Olá, {{ store.perfil()?.nome }}</h1>
     </header>
 
     @if (apoioEmDestaque()) {
@@ -14,6 +14,22 @@
       <cd-faixa-semana [dias]="faixa()" />
       <p class="cd-ajuda">{{ resumoSemana() }}</p>
     </section>
+
+    @if (store.avisoNomesPendente()) {
+      <section class="cd-cartao aviso-nomes" aria-labelledby="titulo-aviso-nomes">
+        <div class="aviso-nomes__topo">
+          <h2 id="titulo-aviso-nomes" class="cd-lista__titulo">Os nomes das habilidades mudaram</h2>
+          <button type="button" class="cd-botao-icone" aria-label="Dispensar aviso" (click)="dispensarAvisoNomes()">
+            <cd-icone nome="fechar" [tamanho]="20" />
+          </button>
+        </div>
+        <p class="cd-ajuda">
+          Agora seguem o manual de DBT. <span lang="en">DEAR</span> e <span lang="en">MAN</span> viraram
+          <span lang="en">DEAR MAN</span>, e chegaram 6 habilidades. Seus registros continuam os mesmos.
+        </p>
+        <button type="button" class="cd-botao cd-botao--pequeno" (click)="verMudancas()">Ver o que mudou</button>
+      </section>
+    }
 
     <section class="cd-cartao registro" aria-labelledby="titulo-registro">
       <div class="registro__topo">
@@ -70,4 +86,28 @@
 
     <cd-apoio-cvv class="apoio" />
   </div>
+
+  <cd-folha [aberta]="folhaMudancas()" rotuladoPor="titulo-mudancas" (fechar)="fecharMudancas()">
+    <h2 id="titulo-mudancas" class="mudancas__titulo">O que mudou nas habilidades</h2>
+    <h3 class="cd-lista__titulo">Nomes novos</h3>
+    <ul class="mudancas__lista">
+      @for (n of mudancas.nomesNovos; track n.para) {
+        <li>
+          {{ n.de }} <span aria-hidden="true">→</span><span class="cd-visualmente-oculto">virou</span>
+          <span [attr.lang]="n.idioma">{{ n.para }}</span>
+        </li>
+      }
+    </ul>
+    <h3 class="cd-lista__titulo">Novas</h3>
+    <ul class="mudancas__novas">
+      @for (h of mudancas.novas; track h.id) {
+        <li [attr.lang]="h.idioma">{{ h.nome }}</li>
+      }
+    </ul>
+    <p>Caminho do Meio agora fica dentro de Efetividade Interpessoal.</p>
+    <p>A busca acha as habilidades pelos nomes antigos também.</p>
+    <button type="button" class="cd-botao cd-botao--primario cd-botao--largo" (click)="fecharMudancas()">
+      Entendi
+    </button>
+  </cd-folha>
 </main>
