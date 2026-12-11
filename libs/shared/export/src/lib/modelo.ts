@@ -124,6 +124,7 @@ function celula(r: Registro | undefined): CelulaIah {
   return {
     i: r.intensidade,
     a: r.seguiu ? 'S' : 'N',
+    // H legado do registro, até a #23 levar a coluna H para o dia; aqui 0 não é resposta.
     h: r.usoHabilidade ?? 0,
     destaque: r.intensidade >= LIMIAR_DESTAQUE,
   };
