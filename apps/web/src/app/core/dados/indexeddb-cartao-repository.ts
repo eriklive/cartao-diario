@@ -9,7 +9,13 @@ import {
   type Registro,
 } from '@cartao/shared/models';
 import { precisaAvisoNomes } from '@cartao/shared/domain';
-import { CartaoRepository, type Inscricao, type Mudancas, type Observavel } from './cartao-repository';
+import {
+  CartaoRepository,
+  type Inscricao,
+  type MotivoDesatualizado,
+  type Mudancas,
+  type Observavel,
+} from './cartao-repository';
 
 const CHAVE_PERFIL = 'perfil';
 
@@ -56,25 +62,25 @@ export class BancoCartao extends Dexie {
     // Outra aba abriu uma versão mais nova: fecha para não travar o upgrade dela.
     this.on('versionchange', () => {
       this.close();
-      this.avisarDesatualizado();
+      this.avisarDesatualizado('desatualizado');
     });
     // Esta aba quer subir a versão, mas outra (antiga) não fechou o banco.
     this.on('blocked', (evento) => {
       console.warn('Atualização do banco bloqueada por outra aba aberta', evento);
-      this.avisarDesatualizado();
+      this.avisarDesatualizado('bloqueado');
     });
   }
 
-  private readonly aoDesatualizar = new Set<() => void>();
+  private readonly aoDesatualizar = new Set<(motivo: MotivoDesatualizado) => void>();
 
-  /** Avisa quando esta aba não pode mais usar o banco até recarregar. */
-  escutarDesatualizado(fn: () => void): Inscricao {
+  /** Avisa quando outra janela impede esta de usar o banco (ver `CartaoRepository`). */
+  escutarDesatualizado(fn: (motivo: MotivoDesatualizado) => void): Inscricao {
     this.aoDesatualizar.add(fn);
     return { unsubscribe: () => this.aoDesatualizar.delete(fn) };
   }
 
-  private avisarDesatualizado(): void {
-    for (const fn of this.aoDesatualizar) fn();
+  private avisarDesatualizado(motivo: MotivoDesatualizado): void {
+    for (const fn of this.aoDesatualizar) fn(motivo);
   }
 
   get tabelas() {
@@ -114,7 +120,7 @@ export class IndexedDbCartaoRepository extends CartaoRepository {
     };
   }
 
-  override escutarDesatualizado(fn: () => void): Inscricao {
+  override escutarDesatualizado(fn: (motivo: MotivoDesatualizado) => void): Inscricao {
     return this.banco.escutarDesatualizado(fn);
   }
 

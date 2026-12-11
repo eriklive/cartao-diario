@@ -72,6 +72,24 @@ describe('BancoCartao: migração para a versão 2', () => {
     segunda.banco.close();
   });
 
+  it('é idempotente com um banco v1 que já tem DEAR MAN (catálogo novo gravando antes da migração)', async () => {
+    const nome = novoNome();
+    const jaCanonico = [
+      registro({
+        data: '2026-10-13',
+        comportamentoId: 'a',
+        habilidades: ['interpessoal.dear-man', 'interpessoal.dear', 'tolerancia.tip'],
+      }),
+      registro({ data: '2026-10-14', comportamentoId: 'a', habilidades: ['interpessoal.dear-man'] }),
+    ];
+    await criarBancoV1(nome, { perfil, registros: jaCanonico });
+    const { banco, dados } = await abrir(nome);
+    const porData = new Map(dados.registros.map((r) => [r.data, r]));
+    expect(porData.get('2026-10-13')?.habilidades).toEqual(['interpessoal.dear-man', 'tolerancia.tip']);
+    expect(porData.get('2026-10-14')).toEqual(jaCanonico[1]);
+    banco.close();
+  });
+
   it('marca o aviso de nomes mesmo se os registros são só lápides, e não quando não há registros', async () => {
     const soLapides = novoNome();
     await criarBancoV1(soLapides, { perfil, registros: [registros[3]] });
@@ -127,7 +145,7 @@ describe('BancoCartao: outra janela com versão diferente', () => {
     nova.version(3).stores(ESQUEMA_V1);
     await nova.open();
 
-    expect(aviso).toHaveBeenCalled();
+    expect(aviso).toHaveBeenCalledWith('desatualizado');
     expect(banco.isOpen()).toBe(false);
     nova.close();
   });
@@ -155,7 +173,7 @@ describe('BancoCartao: outra janela com versão diferente', () => {
     const aviso = vi.fn();
     banco.escutarDesatualizado(aviso);
     const abrindo = banco.open();
-    await vi.waitFor(() => expect(aviso).toHaveBeenCalled());
+    await vi.waitFor(() => expect(aviso).toHaveBeenCalledWith('bloqueado'));
 
     antiga.close();
     await abrindo;

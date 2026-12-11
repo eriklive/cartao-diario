@@ -37,12 +37,20 @@ export class Atualizacao {
     });
   }
 
-  /** Outra janela abriu o app numa versão nova do banco: esta fecha o banco e pede para recarregar. */
+  /**
+   * Outra janela abriu o app numa versão nova do banco: esta fecha o banco e
+   * pede para recarregar. Se é esta que está subindo a versão e uma janela
+   * antiga não fecha, pede para fechar as outras. Cada aviso aparece uma vez.
+   */
   private escutarBancoDesatualizado(): void {
-    let avisado = false;
-    const inscricao = this.repo.escutarDesatualizado(() => {
-      if (avisado) return;
-      avisado = true;
+    const avisados = new Set<string>();
+    const inscricao = this.repo.escutarDesatualizado((motivo) => {
+      if (avisados.has(motivo)) return;
+      avisados.add(motivo);
+      if (motivo === 'bloqueado') {
+        this.avisos.info('Feche as outras janelas do app para terminar a atualização.', undefined, 0);
+        return;
+      }
       this.avisos.info('O app foi atualizado em outra janela. Recarregue para continuar.', {
         rotulo: 'Recarregar',
         executar: () => this.documento.location.reload(),
