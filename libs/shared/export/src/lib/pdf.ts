@@ -210,6 +210,24 @@ function paginaDaSemana(modelo: ModeloExportacao, semana: CartaoSemanal): Conten
   return conteudo;
 }
 
+/** Divide os módulos, na ordem do catálogo, em duas colunas com o número de linhas mais parecido possível. */
+function dividirEmDuasColunas<T extends { habilidades: readonly unknown[] }>(modulos: readonly T[]): [T[], T[]] {
+  const linhas = (m: T) => m.habilidades.length + 1;
+  const total = modulos.reduce((n, m) => n + linhas(m), 0);
+  let corte = 0;
+  let melhor = Infinity;
+  let acumulado = 0;
+  for (let i = 0; i <= modulos.length; i++) {
+    const diferenca = Math.abs(total - 2 * acumulado);
+    if (diferenca < melhor) {
+      melhor = diferenca;
+      corte = i;
+    }
+    if (i < modulos.length) acumulado += linhas(modulos[i]);
+  }
+  return [modulos.slice(0, corte), modulos.slice(corte)];
+}
+
 function cartaoDeHabilidades(modelo: ModeloExportacao, semana: CartaoSemanal): Content[] {
   const dias = semana.linhas.map((l) => l.diaCurto);
   const tabela = (modulos: CartaoSemanal['habilidades']): Content => ({
@@ -254,7 +272,7 @@ function cartaoDeHabilidades(modelo: ModeloExportacao, semana: CartaoSemanal): C
     fontSize: 8,
   });
 
-  const [ap, cm, tol, reg, inter] = semana.habilidades;
+  const [esquerda, direita] = dividirEmDuasColunas(semana.habilidades);
   return [
     cabecalho(modelo, semana, 'Cartão de habilidades'),
     {
@@ -263,7 +281,7 @@ function cartaoDeHabilidades(modelo: ModeloExportacao, semana: CartaoSemanal): C
       color: COR.suave,
       margin: [0, -4, 0, 8],
     },
-    { columns: [tabela([ap, cm, inter].filter(Boolean)), tabela([tol, reg].filter(Boolean))], columnGap: 16 },
+    { columns: [tabela(esquerda), tabela(direita)], columnGap: 16 },
   ];
 }
 

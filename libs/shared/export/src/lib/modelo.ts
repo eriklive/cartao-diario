@@ -1,6 +1,7 @@
 import {
   MODULOS_HABILIDADES,
   buscarHabilidade,
+  canonizarHabilidades,
   type Comportamento,
   type Dados,
   type DataLocal,
@@ -153,7 +154,7 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
     });
 
     const usadasPorDia = dias.map(
-      (d) => new Set(registrosSemana.filter((r) => r.data === d).flatMap((r) => r.habilidades)),
+      (d) => new Set(registrosSemana.filter((r) => r.data === d).flatMap((r) => canonizarHabilidades(r.habilidades))),
     );
     return {
       semanaInicio,

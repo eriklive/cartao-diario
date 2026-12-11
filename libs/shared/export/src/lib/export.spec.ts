@@ -113,6 +113,34 @@ describe('montarExportacao', () => {
     expect(semana.fechamento?.tarefaCasa).toBe('Praticar TIP');
   });
 
+  it('lista os 4 módulos do manual e marca DEAR MAN para registros antigos com DEAR e MAN', () => {
+    const comLegado = montarExportacao(
+      {
+        ...dados,
+        registros: [
+          ...dados.registros,
+          registro({
+            data: '2026-10-13',
+            comportamentoId: alvo.id,
+            habilidades: ['interpessoal.dear', 'interpessoal.man'],
+          }),
+        ],
+      },
+      opcoes,
+    );
+    const semana = comLegado.semanas[1];
+    expect(semana.habilidades.map((m) => m.modulo)).toEqual([
+      'Atenção Plena',
+      'Efetividade Interpessoal',
+      'Regulação Emocional',
+      'Tolerância ao Mal-estar',
+    ]);
+    const dearMan = semana.habilidades[1].habilidades.find((h) => h.id === 'interpessoal.dear-man');
+    expect(dearMan?.usada).toEqual([false, true, false, false, false, false, false]);
+    expect(semana.habilidadesMaisUsadas).toContainEqual({ id: 'interpessoal.dear-man', nome: 'DEAR MAN', dias: 1 });
+    expect(semana.habilidadesMaisUsadas.filter((h) => h.nome === 'DEAR MAN')).toHaveLength(1);
+  });
+
   it('gera uma linha por dia preenchido × item', () => {
     expect(modelo.linhas).toHaveLength(5 + 4 * 3);
     expect(modelo.linhas.find((l) => l.item === 'Me ferir' && l.data === '2026-10-12')).toMatchObject({
@@ -129,11 +157,38 @@ describe('montarExportacao', () => {
   });
 });
 
+/** Todos os objetos de um nó do pdfmake, em profundidade. */
+function nos(no: unknown): Record<string, unknown>[] {
+  if (Array.isArray(no)) return no.flatMap(nos);
+  if (no && typeof no === 'object') return [no as Record<string, unknown>, ...Object.values(no).flatMap(nos)];
+  return [];
+}
+
 describe('PDF', () => {
   it('tem uma página de cartão e uma de habilidades por semana', () => {
     const doc = criarDocumentoPdf(montarExportacao(dados, opcoes));
     expect(doc.pageOrientation).toBe('landscape');
     expect(doc.content).toHaveLength(4);
+  });
+
+  it('distribui os 4 módulos em duas colunas no cartão de habilidades', () => {
+    const doc = criarDocumentoPdf(montarExportacao(dados, opcoes));
+    const pagina = (doc.content as unknown[])[1];
+    const colunas = nos(pagina).find(
+      (n) => Array.isArray(n['columns']) && n['columns'].every((c) => c && typeof c === 'object' && 'table' in c),
+    )?.['columns'] as unknown[];
+    const modulos = colunas.map((c) =>
+      nos(c)
+        .filter((n) => n['style'] === 'grupo')
+        .map((n) => n['text']),
+    );
+    expect(modulos).toEqual([
+      ['ATENÇÃO PLENA', 'EFETIVIDADE INTERPESSOAL'],
+      ['REGULAÇÃO EMOCIONAL', 'TOLERÂNCIA AO MAL-ESTAR'],
+    ]);
+    const nomes = nos(pagina).map((n) => n['text']);
+    expect(nomes).toContain('Autovalidação');
+    expect(nomes).toContain('DEAR MAN');
   });
 
   it('omite o cartão de habilidades sem registros', () => {

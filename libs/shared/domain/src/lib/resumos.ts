@@ -1,5 +1,6 @@
 import {
   JANELA_EDICAO_DIAS,
+  canonizarHabilidade,
   nomeHabilidade,
   type Comportamento,
   type DataLocal,
@@ -135,7 +136,7 @@ export function habilidadesMaisUsadas(registros: readonly Registro[]): UsoDeHabi
   const dias = new Map<string, Set<DataLocal>>();
   for (const r of registros) {
     if (r.removidoEm) continue;
-    for (const h of r.habilidades) {
+    for (const h of r.habilidades.map(canonizarHabilidade)) {
       const conjunto = dias.get(h) ?? new Set<DataLocal>();
       conjunto.add(r.data);
       dias.set(h, conjunto);
