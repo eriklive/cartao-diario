@@ -13,7 +13,7 @@ import { ChangeDetectionStrategy, Component, input, model } from '@angular/core'
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      background: var(--cd-borda-forte);
+      background: var(--cd-borda-controle);
       flex-shrink: 0;
     }
     button[aria-checked='true'] {

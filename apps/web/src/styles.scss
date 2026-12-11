@@ -11,6 +11,8 @@
   --cd-divisor: #edf0f5;
   --cd-borda-forte: #b9c3d3;
   --cd-icone-inativo: #8a94a6;
+  /* Borda de controles (campos, trilho do interruptor desligado): ≥ 3:1 sobre superfície e fundo (WCAG 1.4.11). */
+  --cd-borda-controle: #7a8496;
 
   --cd-texto: #1a2230;
   --cd-texto-2: #3a4456;
@@ -343,7 +345,7 @@ a.cd-botao--primario:hover,
   width: 100%;
   min-height: 52px;
   padding: 12px 14px;
-  border: 1px solid var(--cd-borda-forte);
+  border: 1px solid var(--cd-borda-controle);
   border-radius: var(--cd-raio-p);
   background: var(--cd-superficie);
   color: var(--cd-texto);
