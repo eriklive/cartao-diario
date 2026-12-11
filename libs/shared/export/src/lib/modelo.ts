@@ -16,6 +16,7 @@ import {
   NOMES_DIAS,
   NOMES_DIAS_CURTOS,
   comportamentosDoPeriodo,
+  estaOculto,
   diaConsolidado,
   diaDaSemana,
   diaPreenchido,
@@ -165,8 +166,9 @@ function porSubsecao(habilidades: readonly Habilidade[]): { nome: string | null;
   return partes;
 }
 
+/** Célula do dia: com resposta, ou ativo naquele dia. "Usar drogas" oculto só tem célula onde tem resposta. */
 function ativoNoDia(c: Comportamento, data: DataLocal, temResposta: boolean): boolean {
-  return temResposta || (c.ativoDesde <= data && (!c.arquivadoEm || c.arquivadoEm > data));
+  return temResposta || (c.ativoDesde <= data && (!c.arquivadoEm || c.arquivadoEm > data) && !estaOculto(c));
 }
 
 export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): ModeloExportacao {

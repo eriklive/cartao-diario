@@ -216,6 +216,35 @@ function nos(no: unknown): Record<string, unknown>[] {
   return [];
 }
 
+describe('"Usar drogas" oculto na exportação', () => {
+  const oculto = { ...drogas, ocultoEm: T };
+  const comOculto: Dados = { ...dados, comportamentos: [matar, ferir, oculto, alvo, arquivado] };
+  const modelo = montarExportacao(comOculto, opcoes);
+
+  it('a coluna aparece só na semana em que ele tem registro (RN18)', () => {
+    expect(modelo.semanas[0].colunas.map((c) => c.nome)).not.toContain('Usar drogas');
+    expect(modelo.semanas[1].colunas.map((c) => c.nome)).toContain('Usar drogas');
+  });
+
+  it('na semana com registro, só o dia do registro tem célula', () => {
+    const semana = modelo.semanas[1];
+    const k = semana.colunas.findIndex((c) => c.nome === 'Usar drogas');
+    const comCelula = semana.linhas.filter((l) => l.celulas[k]).map((l) => l.data);
+    expect(comCelula).toEqual(['2026-10-14']);
+  });
+
+  it('PDF e planilha seguem o modelo', () => {
+    const diario = criarPlanilha(modelo)[0].data;
+    const itens = diario.slice(1).map((linha) => linha.find((c) => c === 'Usar drogas'));
+    expect(itens.filter(Boolean)).toHaveLength(1);
+    const semana1 = { ...opcoes, periodo: { inicio: '2026-10-06', fim: '2026-10-11' } };
+    const pdf = (d: Dados) => JSON.stringify(criarDocumentoPdf(montarExportacao(d, semana1)).content);
+    expect(pdf(dados)).toContain('Usar drogas');
+    expect(pdf(comOculto)).not.toContain('Usar drogas');
+    expect(JSON.stringify(criarDocumentoPdf(modelo).content)).toContain('Usar drogas');
+  });
+});
+
 describe('PDF', () => {
   it('tem uma página de cartão e uma de habilidades por semana', () => {
     const doc = criarDocumentoPdf(montarExportacao(dados, opcoes));
