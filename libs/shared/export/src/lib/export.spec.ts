@@ -62,7 +62,7 @@ const dados: Dados = {
 
 const opcoes: OpcoesExportacao = {
   periodo: { inicio: '2026-10-06', fim: '2026-10-15' },
-  incluir: { registros: true, fechamento: true, notas: true },
+  incluir: { registros: true, fechamento: true, notas: true, anotacoes: false },
   hoje: '2026-10-15',
   primeiroDia: '2026-10-06',
 };
@@ -290,7 +290,10 @@ describe('PDF', () => {
 
   it('omite o cartão de habilidades sem registros', () => {
     const doc = criarDocumentoPdf(
-      montarExportacao(dados, { ...opcoes, incluir: { registros: false, fechamento: true, notas: false } }),
+      montarExportacao(dados, {
+        ...opcoes,
+        incluir: { registros: false, fechamento: true, notas: false, anotacoes: false },
+      }),
     );
     expect(doc.content).toHaveLength(2);
   });
@@ -333,7 +336,10 @@ describe('planilha', () => {
 
   it('respeita o que foi escolhido em "Incluir"', () => {
     const abas = criarPlanilha(
-      montarExportacao(dados, { ...opcoes, incluir: { registros: false, fechamento: false, notas: true } }),
+      montarExportacao(dados, {
+        ...opcoes,
+        incluir: { registros: false, fechamento: false, notas: true, anotacoes: false },
+      }),
     );
     expect(abas.map((a) => a.sheet)).toEqual(['Semanal', 'Legenda']);
     expect(abas[0].data[0]).toHaveLength(4);
@@ -354,7 +360,7 @@ function valor(c: unknown): unknown {
 describe('H e habilidades do dia na exportação', () => {
   const semanaOpcoes: OpcoesExportacao = {
     periodo: { inicio: '2026-10-12', fim: '2026-10-18' },
-    incluir: { registros: true, fechamento: false, notas: false },
+    incluir: { registros: true, fechamento: false, notas: false, anotacoes: false },
     hoje: '2026-10-18',
     primeiroDia: '2026-10-12',
   };
@@ -450,7 +456,8 @@ describe('H e habilidades do dia na exportação', () => {
     expect(textos).toContain('Habilidades marcadas em cada dia.');
     const rodape = (doc.footer as (p: number, t: number) => Content)(1, 2);
     expect(JSON.stringify(rodape)).toContain('H = uso de habilidades no dia (0–7) · – = sem resposta');
-    expect(JSON.stringify(rodape)).toContain('A = seguiu o impulso');
+    expect(JSON.stringify(rodape)).toContain('A = agiu no impulso (S/N)');
+    expect(JSON.stringify(rodape)).not.toContain('eguiu');
 
     const cartao = nos((doc.content as unknown[])[1]);
     expect(cartao.filter((n) => n['style'] === 'grupo').map((n) => n['text'])).toEqual([
@@ -482,8 +489,12 @@ describe('H e habilidades do dia na exportação', () => {
       'Item',
       'Tipo',
       'Impulso (0–5)',
-      'Seguiu (S/N)',
+      'Agiu (S/N)',
     ]);
+    expect(aba('Legenda').flat().map(valor)).toEqual(
+      expect.arrayContaining(['Agiu (A)', 'S = agiu no impulso, N = não agiu.']),
+    );
+    expect(JSON.stringify(abas)).not.toContain('eguiu');
     expect(aba('Legenda').flat().map(valor)).toContain(
       'H = uso de habilidades no dia (0–7). Célula vazia = sem resposta.',
     );
@@ -502,7 +513,7 @@ describe('H e habilidades do dia na exportação', () => {
 describe('linha marcada sem nota ou sem "agiu?" na exportação', () => {
   const opcoesSemana: OpcoesExportacao = {
     periodo: { inicio: '2026-10-12', fim: '2026-10-18' },
-    incluir: { registros: true, fechamento: false, notas: false },
+    incluir: { registros: true, fechamento: false, notas: false, anotacoes: false },
     hoje: '2026-10-18',
     primeiroDia: '2026-10-12',
   };
@@ -537,12 +548,94 @@ describe('linha marcada sem nota ou sem "agiu?" na exportação', () => {
     expect(textos.slice(1, 5)).toEqual(['', '', '3', '']);
   });
 
-  it('planilha: célula vazia em Impulso e Seguiu quando não há resposta', () => {
+  it('planilha: célula vazia em Impulso e Agiu quando não há resposta', () => {
     const diario = criarPlanilha(modelo).find((a) => a.sheet === 'Diário')?.data ?? [];
     const linhas = diario.slice(1).map((r) => [r[3], valor(r[5]), r[6]]);
     expect(linhas).toEqual([
       ['Me matar', null, null],
       ['Me ferir', 3, null],
     ]);
+  });
+});
+
+describe('anotações do dia na exportação', () => {
+  const TEXTO = 'Reunião difícil.\nUsei o TIP no banheiro.';
+  const LONGO = Array.from({ length: 40 }, (_, i) => `Linha ${i + 1} ${'texto '.repeat(15)}`).join('\n');
+  const comAnotacoes: Dados = {
+    ...dados,
+    dias: [
+      { data: '2026-10-13', concluidoEm: T, anotacao: TEXTO, criadoEm: T, atualizadoEm: T },
+      { data: '2026-10-14', anotacao: '   ', criadoEm: T, atualizadoEm: T },
+      { data: '2026-10-07', anotacao: LONGO, criadoEm: T, atualizadoEm: T },
+    ],
+  };
+  const desligado = montarExportacao(comAnotacoes, opcoes);
+  const ligado = montarExportacao(comAnotacoes, { ...opcoes, incluir: { ...opcoes.incluir, anotacoes: true } });
+
+  it('desligado: o texto não entra no modelo, no PDF nem na planilha', () => {
+    for (const artefato of [desligado, criarDocumentoPdf(desligado), criarPlanilha(desligado)]) {
+      const json = JSON.stringify(artefato);
+      expect(json).not.toContain('Reunião difícil');
+      expect(json).not.toContain('Linha 1 ');
+    }
+    expect(desligado.dias.some((d) => 'anotacao' in d)).toBe(false);
+    expect(desligado.semanas.every((s) => s.anotacoes.length === 0)).toBe(true);
+    expect(JSON.stringify(criarDocumentoPdf(desligado))).not.toContain('Anotações do dia');
+    const dias = criarPlanilha(desligado).find((a) => a.sheet === 'Dias');
+    expect(dias?.data[0].map(valor)).not.toContain('Anotação do dia');
+  });
+
+  it('ligado: só dias com texto não vazio levam a anotação, como digitada', () => {
+    expect(ligado.dias.filter((d) => d.anotacao).map((d) => [d.data, d.anotacao])).toEqual([
+      ['2026-10-07', LONGO],
+      ['2026-10-13', TEXTO],
+    ]);
+    expect(ligado.semanas.map((s) => s.anotacoes.map((a) => a.data))).toEqual([['2026-10-07'], ['2026-10-13']]);
+    expect(ligado.semanas[1].anotacoes[0]).toEqual({ data: '2026-10-13', dia: 'Terça', texto: TEXTO });
+  });
+
+  it('PDF: bloco "Anotações do dia" na semana, com data e texto', () => {
+    const doc = criarDocumentoPdf(ligado);
+    const textos = nos(doc.content).map((n) => n['text']);
+    expect(textos.filter((t) => t === 'Anotações do dia')).toHaveLength(2);
+    expect(textos).toContain('Terça, 13/10/2026');
+    expect(textos).toContain(TEXTO);
+  });
+
+  it('planilha: coluna "Anotação do dia" na aba "Dias"', () => {
+    const dias = criarPlanilha(ligado).find((a) => a.sheet === 'Dias')?.data ?? [];
+    const k = dias[0].map(valor).indexOf('Anotação do dia');
+    expect(k).toBe(5);
+    const porData = new Map(dias.slice(1).map((r) => [String(valor(r[0])), valor(r[k])]));
+    expect([...porData.values()].filter(Boolean)).toHaveLength(2);
+    expect([...porData.values()]).toContain(TEXTO);
+  });
+
+  it('só as anotações: a planilha ainda tem a aba "Dias" com a coluna', () => {
+    const so = montarExportacao(comAnotacoes, {
+      ...opcoes,
+      incluir: { registros: false, fechamento: false, notas: false, anotacoes: true },
+    });
+    const abas = criarPlanilha(so);
+    expect(abas.map((a) => a.sheet)).toEqual(['Dias', 'Legenda']);
+    expect(abas[0].data[0].map(valor)).toEqual(['Data', 'Dia', 'Semana', 'Anotação do dia']);
+  });
+
+  it('PDF com texto longo e quebras de linha é gerado sem erro', async () => {
+    const require = createRequire(import.meta.url);
+    const pdfmake = require('pdfmake');
+    const fontes = join(dirname(require.resolve('pdfmake/package.json')), 'build', 'fonts', 'Roboto');
+    pdfmake.setFonts({
+      Roboto: {
+        normal: join(fontes, 'Roboto-Regular.ttf'),
+        bold: join(fontes, 'Roboto-Medium.ttf'),
+        italics: join(fontes, 'Roboto-Italic.ttf'),
+        bolditalics: join(fontes, 'Roboto-MediumItalic.ttf'),
+      },
+    });
+    pdfmake.setUrlAccessPolicy(() => false);
+    pdfmake.setLocalAccessPolicy((caminho: string) => caminho.startsWith(fontes));
+    const buffer: Buffer = await pdfmake.createPdf(criarDocumentoPdf(ligado)).getBuffer();
+    expect(buffer.toString('latin1').startsWith('%PDF')).toBe(true);
   });
 });

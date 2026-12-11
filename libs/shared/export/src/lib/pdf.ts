@@ -211,6 +211,21 @@ function paginaDaSemana(modelo: ModeloExportacao, semana: CartaoSemanal): Conten
       { text: semana.fechamento?.notasTerapeuta || '—', fontSize: 9 },
     );
   }
+  if (incluir.anotacoes && semana.anotacoes.length) {
+    conteudo.push(
+      { text: 'Anotações do dia', style: 'secao', margin: [0, 12, 0, 2] },
+      ...semana.anotacoes.map(
+        (a): Content => ({
+          stack: [
+            { text: `${a.dia}, ${formatarDataNumerica(a.data)}`, bold: true, fontSize: 8.5 },
+            // O pdfmake mantém as quebras de linha (`\n`) do texto.
+            { text: a.texto, fontSize: 9 },
+          ],
+          margin: [0, 4, 0, 0],
+        }),
+      ),
+    );
+  }
   return conteudo;
 }
 
@@ -327,7 +342,7 @@ export function criarDocumentoPdf(modelo: ModeloExportacao): TDocumentDefinition
     footer: (pagina, total) => ({
       columns: [
         {
-          text: `Gerado pelo app em ${formatarDataNumerica(modelo.hoje)} · em destaque: impulso 3 ou mais · I = intensidade do impulso (0–5) · A = seguiu o impulso (S/N) · H = uso de habilidades no dia (0–7) · – = sem resposta`,
+          text: `Gerado pelo app em ${formatarDataNumerica(modelo.hoje)} · em destaque: impulso 3 ou mais · I = intensidade do impulso (0–5) · A = agiu no impulso (S/N) · H = uso de habilidades no dia (0–7) · – = sem resposta`,
         },
         { text: `Página ${pagina} de ${total}`, alignment: 'right', width: 'auto' },
       ],

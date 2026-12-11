@@ -46,6 +46,19 @@ export interface Inclusoes {
   fechamento: boolean;
   /** Anotações para o terapeuta (do fechamento semanal). */
   notas: boolean;
+  /**
+   * Anotações do dia (o diário da pessoa). Só saem do aparelho com esta opção
+   * ligada; a tela Exportar sempre abre com ela desligada (RN14 da #14).
+   */
+  anotacoes: boolean;
+}
+
+/** Anotação de um dia, para o bloco "Anotações do dia" do PDF. */
+export interface AnotacaoDoDia {
+  data: DataLocal;
+  dia: string;
+  /** Texto como digitado (quebras de linha mantidas). */
+  texto: string;
 }
 
 export interface OpcoesExportacao {
@@ -117,6 +130,8 @@ export interface CartaoSemanal {
   /** Os 4 módulos do manual; Caminho do Meio como subseção de Efetividade Interpessoal. */
   habilidades: ModuloNaSemana[];
   fechamento: Fechamento | null;
+  /** Dias da semana com anotação, em ordem; vazio sem `incluir.anotacoes`. */
+  anotacoes: AnotacaoDoDia[];
 }
 
 export interface LinhaRegistro {
@@ -143,6 +158,8 @@ export interface LinhaDiaExportada {
   habilidadeIds: string[];
   /** Nomes para exibir, na mesma ordem de `habilidadeIds`. */
   habilidades: string[];
+  /** Só com `incluir.anotacoes` e texto não vazio. */
+  anotacao?: string;
 }
 
 export interface ModeloExportacao {
@@ -185,6 +202,12 @@ function ativoNoDia(c: Comportamento, data: DataLocal, temResposta: boolean): bo
 export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): ModeloExportacao {
   const { periodo, hoje, primeiroDia } = opcoes;
   const indice = indexar(dados.dias, dados.registros);
+  // Sem a opção, o texto nem entra no modelo (não há como vazar no PDF nem na planilha).
+  const anotacaoDe = (data: DataLocal): string | undefined => {
+    if (!opcoes.incluir.anotacoes) return undefined;
+    const texto = indice.diasPorData.get(data)?.anotacao;
+    return texto?.trim() ? texto : undefined;
+  };
   const fechamentos = new Map(dados.fechamentos.filter((f) => !f.removidoEm).map((f) => [f.semanaInicio, f]));
   const dentro = (d: DataLocal) => d >= periodo.inicio && d <= periodo.fim && d <= hoje && d >= primeiroDia;
 
@@ -242,6 +265,10 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
         })),
       })),
       fechamento: fechamentos.get(semanaInicio) ?? null,
+      anotacoes: dias.flatMap((data) => {
+        const texto = dentro(data) ? anotacaoDe(data) : undefined;
+        return texto ? [{ data, dia: NOMES_DIAS[diaDaSemana(data)], texto }] : [];
+      }),
     };
   });
 
@@ -270,14 +297,18 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
   const diasExportados: LinhaDiaExportada[] = semanas.flatMap((semana) =>
     semana.linhas
       .filter((l) => !l.foraDoPeriodo)
-      .map((l) => ({
-        data: l.data,
-        dia: l.diaCurto,
-        semanaIso: semana.semanaIso,
-        usoHabilidade: l.usoHabilidade,
-        habilidadeIds: l.habilidades,
-        habilidades: l.habilidades.map(nomeHabilidade),
-      })),
+      .map((l): LinhaDiaExportada => {
+        const anotacao = anotacaoDe(l.data);
+        return {
+          data: l.data,
+          dia: l.diaCurto,
+          semanaIso: semana.semanaIso,
+          usoHabilidade: l.usoHabilidade,
+          habilidadeIds: l.habilidades,
+          habilidades: l.habilidades.map(nomeHabilidade),
+          ...(anotacao ? { anotacao } : {}),
+        };
+      }),
   );
 
   const ultimo = ultimoDiaPreenchido(indice);
