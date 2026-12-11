@@ -86,6 +86,8 @@ test('ocultar e mostrar “Usar drogas” sem perder registros', async ({ page }
   await interruptor.click();
   await dialogo.getByRole('button', { name: 'Ocultar' }).click();
   await expect(interruptor).toHaveAttribute('aria-checked', 'false');
+  // Espera a gravação (o aviso só aparece depois dela; o anterior saiu com o Desfazer) antes de sair da tela.
+  await expect(page.getByText('“Usar drogas” não aparece mais no registro.')).toBeVisible();
 
   // Some da página do dia, menos no dia que já tem resposta.
   await page.goto('./dia/2026-10-18');
