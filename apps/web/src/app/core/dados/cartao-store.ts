@@ -95,6 +95,8 @@ export class CartaoStore {
 
   readonly perfil = computed(() => this._dados()?.perfil ?? null);
   readonly configurado = computed(() => !!this.perfil()?.onboardingConcluidoEm);
+  /** Aviso único "Os nomes das habilidades mudaram" (gravado pela migração para quem já tinha registros). */
+  readonly avisoNomesPendente = computed(() => this.perfil()?.avisoNomesHabilidades === 'pendente');
   /** Só dígitos e "+", pronto para `tel:`. */
   readonly telefoneTerapeuta = computed(() => this.perfil()?.contatoTerapeuta?.replace(/[^\d+]/g, '') || undefined);
   readonly comportamentos = computed(() => vigentes(this._dados()?.comportamentos ?? []));
@@ -346,6 +348,21 @@ export class CartaoStore {
     const atual = this.perfil();
     if (!atual) throw new ErroDeValidacao('Conclua o primeiro acesso antes.');
     await this.salvar({ perfil: { ...atual, ...alteracoes, atualizadoEm: this.relogio.instante() } });
+  }
+
+  /**
+   * Dispensa o aviso de nomes. Falha em silêncio: o aviso some agora e, se a
+   * gravação falhou, volta na próxima abertura do app.
+   */
+  async dispensarAvisoNomes(): Promise<void> {
+    const atual = this.perfil();
+    if (!atual || atual.avisoNomesHabilidades !== 'pendente') return;
+    const perfil: Perfil = { ...atual, avisoNomesHabilidades: 'dispensado', atualizadoEm: this.relogio.instante() };
+    try {
+      await this.salvar({ perfil });
+    } catch {
+      this._dados.update((d) => (d ? { ...d, perfil } : d));
+    }
   }
 
   /**

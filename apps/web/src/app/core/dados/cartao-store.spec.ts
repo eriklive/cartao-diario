@@ -202,6 +202,37 @@ describe('CartaoStore', () => {
     });
   });
 
+  describe('aviso de nomes das habilidades', () => {
+    async function comAviso(aviso?: 'pendente' | 'dispensado') {
+      const r = await criarStore();
+      await r.store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+      if (aviso) await r.store.atualizarPerfil({ avisoNomesHabilidades: aviso });
+      return r;
+    }
+
+    it('só fica pendente com a marca da migração', async () => {
+      expect((await comAviso()).store.avisoNomesPendente()).toBe(false);
+      expect((await comAviso('dispensado')).store.avisoNomesPendente()).toBe(false);
+      expect((await comAviso('pendente')).store.avisoNomesPendente()).toBe(true);
+    });
+
+    it('dispensar grava "dispensado"', async () => {
+      const { store, repo } = await comAviso('pendente');
+      await store.dispensarAvisoNomes();
+      expect(store.avisoNomesPendente()).toBe(false);
+      expect((await repo.lerTudo()).perfil?.avisoNomesHabilidades).toBe('dispensado');
+    });
+
+    it('se a gravação falha, some agora sem erro e volta na próxima abertura', async () => {
+      const { store, repo } = await comAviso('pendente');
+      vi.spyOn(repo, 'salvar').mockRejectedValueOnce(new Error('disco cheio'));
+      await expect(store.dispensarAvisoNomes()).resolves.toBeUndefined();
+      expect(store.avisoNomesPendente()).toBe(false);
+      const reaberto = await criarStore(repo);
+      expect(reaberto.store.avisoNomesPendente()).toBe(true);
+    });
+  });
+
   describe('H e habilidades do dia', () => {
     const tip = 'tolerancia.tip';
     const dearMan = 'interpessoal.dear-man';
