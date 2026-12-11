@@ -1,5 +1,6 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import {
+  ANOTACAO_MAX,
   IMPULSOS_FIXOS,
   INTENSIDADE_MAX,
   JANELA_EDICAO_DIAS,
@@ -39,6 +40,7 @@ import {
   validarNomeComportamento,
   vigentes,
 } from '@cartao/shared/domain';
+import { EspelhoAnotacao } from '../plataforma/espelho-anotacao';
 import { Relogio } from '../relogio';
 import { CartaoRepository, type Mudancas } from './cartao-repository';
 import { novoId } from './ids';
@@ -85,6 +87,7 @@ function mesclar(d: Dados, m: Mudancas): Dados {
 export class CartaoStore {
   private readonly repo = inject(CartaoRepository);
   private readonly relogio = inject(Relogio);
+  private readonly espelho = inject(EspelhoAnotacao);
 
   private readonly _dados = signal<Dados | null>(null);
   private readonly _erro = signal<unknown>(null);
@@ -136,10 +139,14 @@ export class CartaoStore {
   constructor() {
     let resolver!: () => void;
     this.primeiraCarga = new Promise((r) => (resolver = r));
+    let primeira = true;
     const inscricao = this.repo.observar().subscribe({
       next: (dados) => {
         this._dados.set(dados);
-        resolver();
+        if (!primeira) return;
+        primeira = false;
+        // A carga só termina depois de gravar as anotações que ficaram no espelho.
+        void this.recuperarEspelhos().finally(resolver);
       },
       error: (erro) => {
         console.error('Falha ao abrir os dados', erro);
@@ -268,6 +275,21 @@ export class CartaoStore {
       return;
     }
     await this.gravarDia(data, { usoHabilidade, habilidades: [...habilidades] }, lapide);
+  }
+
+  /**
+   * Anotação do dia, gravada como digitada (sem `trim`; `''` quando apagada).
+   * Antes de ir ao IndexedDB, o texto vai para o espelho síncrono em
+   * `localStorage`, apagado depois do commit (RN10). Um dia antigo é
+   * materializado com H e habilidades derivados (`gravarDia`).
+   */
+  async salvarAnotacao(data: DataLocal, texto: string): Promise<void> {
+    if (texto.length > ANOTACAO_MAX) {
+      throw new ErroDeValidacao(`A anotação vai até ${ANOTACAO_MAX.toLocaleString('pt-BR')} caracteres.`);
+    }
+    this.espelho.escrever(data, texto);
+    await this.gravarDia(data, { anotacao: texto });
+    this.espelho.apagar(data, texto);
   }
 
   /** Cria um comportamento-alvo que aparece a partir de `ativoDesde`, opcionalmente já com a resposta do dia. */
@@ -425,7 +447,24 @@ export class CartaoStore {
 
   async restaurarBackup(backup: Backup): Promise<void> {
     await this.repo.substituirTudo(backup.dados);
+    // Um espelho pendente é de antes do backup: não pode voltar por cima dele.
+    this.espelho.limparTodos();
     this._dados.set(backup.dados);
+  }
+
+  /**
+   * Espelho que sobrou = gravação que não terminou (app fechado no meio). É
+   * sempre o texto mais novo daquela data: grava e apaga. Se falhar de novo,
+   * o espelho fica para a próxima carga.
+   */
+  private async recuperarEspelhos(): Promise<void> {
+    for (const { data, texto } of this.espelho.pendentes()) {
+      try {
+        await this.salvarAnotacao(data, texto);
+      } catch (erro) {
+        console.error('Falha ao recuperar a anotação de', data, erro);
+      }
+    }
   }
 
   /** Grava e, depois do commit, aplica a mesma mudança no estado em memória. */
