@@ -1,8 +1,10 @@
 import {
+  ANOTACAO_MAX,
   BACKUP_SCHEMA_VERSION,
   BackupSchema,
   ComportamentoSchema,
   DataLocalSchema,
+  DiaSchema,
   ENTRADAS_SESSAO,
   ESCALA_USO_HABILIDADE,
   IDS_HABILIDADE_LEGADOS,
@@ -249,6 +251,29 @@ describe('schemas', () => {
     expect(RegistroSchema.safeParse({ ...base, intensidade: 6 }).success).toBe(false);
     expect(RegistroSchema.safeParse({ ...base, usoHabilidade: 8 }).success).toBe(false);
     expect(RegistroSchema.safeParse({ ...base, intensidade: 2.5 }).success).toBe(false);
+  });
+
+  it('aceita registro sem H nem habilidades (campos legados)', () => {
+    const novo = {
+      data: '2026-10-18',
+      comportamentoId: crypto.randomUUID(),
+      intensidade: 3,
+      seguiu: false,
+      criadoEm: agora,
+      atualizadoEm: agora,
+    };
+    expect(RegistroSchema.safeParse(novo).success).toBe(true);
+  });
+
+  it('valida H, habilidades e anotação do dia', () => {
+    const base = { data: '2026-10-18', criadoEm: agora, atualizadoEm: agora };
+    expect(DiaSchema.safeParse(base).success).toBe(true);
+    expect(DiaSchema.safeParse({ ...base, usoHabilidade: null, habilidades: [] }).success).toBe(true);
+    expect(DiaSchema.safeParse({ ...base, usoHabilidade: 7, habilidades: ['tolerancia.tip'] }).success).toBe(true);
+    expect(DiaSchema.safeParse({ ...base, usoHabilidade: 8 }).success).toBe(false);
+    expect(DiaSchema.safeParse({ ...base, habilidades: ['TIP'] }).success).toBe(false);
+    expect(DiaSchema.safeParse({ ...base, anotacao: 'x'.repeat(ANOTACAO_MAX) }).success).toBe(true);
+    expect(DiaSchema.safeParse({ ...base, anotacao: 'x'.repeat(ANOTACAO_MAX + 1) }).success).toBe(false);
   });
 
   it('valida um backup vazio', () => {

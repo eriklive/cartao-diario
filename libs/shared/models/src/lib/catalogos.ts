@@ -10,9 +10,6 @@ export const LIMIAR_APOIO = 4;
 /** Intensidade destacada nas exportações. */
 export const LIMIAR_DESTAQUE = 3;
 
-/** Nível de uso a partir do qual a pessoa escolhe quais habilidades usou. */
-export const USO_MINIMO_PARA_HABILIDADES = 4;
-
 export const INTENSIDADE_MAX = 5;
 export const USO_HABILIDADE_MAX = 7;
 export const ENTRADA_SESSAO_MAX = 5;
