@@ -1,6 +1,27 @@
 import { readFile } from 'node:fs/promises';
+import { inflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { configurar, marcarNoDia, responder, verificarAcessibilidade } from './apoio';
+
+/** Lê um arquivo de dentro de um .zip (o .xlsx) pelo diretório central. */
+function lerDoZip(zip: Buffer, nome: string): string {
+  const fim = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  let p = zip.readUInt32LE(fim + 16);
+  for (let n = zip.readUInt16LE(fim + 10); n > 0; n--) {
+    const metodo = zip.readUInt16LE(p + 10);
+    const tamanho = zip.readUInt32LE(p + 20);
+    const nomeLen = zip.readUInt16LE(p + 28);
+    const extra = zip.readUInt16LE(p + 30) + zip.readUInt16LE(p + 32);
+    const local = zip.readUInt32LE(p + 42);
+    if (zip.toString('utf8', p + 46, p + 46 + nomeLen) === nome) {
+      const inicio = local + 30 + zip.readUInt16LE(local + 26) + zip.readUInt16LE(local + 28);
+      const dados = zip.subarray(inicio, inicio + tamanho);
+      return (metodo === 8 ? inflateRawSync(dados) : dados).toString('utf8');
+    }
+    p += 46 + nomeLen + extra;
+  }
+  throw new Error(`${nome} não está no arquivo`);
+}
 
 async function preencherSemana(page: Page) {
   await configurar(page, ['Gastar demais']);
@@ -67,7 +88,16 @@ test('exporta PDF e planilha gerados no aparelho', async ({ page }) => {
     folha.getByRole('button', { name: 'Baixar' }).click(),
   ]);
   expect(xlsx.suggestedFilename()).toBe('cartao-diario_2026-09-21_a_2026-10-18.xlsx');
-  expect((await readFile(await xlsx.path())).subarray(0, 2).toString()).toBe('PK');
+  const planilha = await readFile(await xlsx.path());
+  expect(planilha.subarray(0, 2).toString()).toBe('PK');
+  const abas = [...lerDoZip(planilha, 'xl/workbook.xml').matchAll(/<sheet [^>]*name="([^"]+)"/g)].map((m) => m[1]);
+  expect(abas).toEqual(['Diário', 'Dias', 'Habilidades', 'Semanal', 'Legenda']);
+  const textos = lerDoZip(planilha, 'xl/sharedStrings.xml');
+  expect(textos).toContain('Uso de habilidades no dia (0–7)');
+  expect(textos).toContain('Habilidades marcadas');
+  expect(textos).toContain('Subseção');
+  expect(textos).toContain('Mente Sábia');
+  expect(textos).not.toContain('Habilidades (0–7)');
 });
 
 test('sem nada em "Incluir" não dá para gerar', async ({ page }) => {
