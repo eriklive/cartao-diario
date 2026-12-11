@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import type { Content } from 'pdfmake/interfaces';
 import type { Comportamento, Dados, Registro } from '@cartao/shared/models';
 import { contarDiasRegistrados, montarExportacao, nomeArquivoExportacao, type OpcoesExportacao } from './modelo';
 import { criarDocumentoPdf } from './pdf';
@@ -94,8 +95,13 @@ describe('montarExportacao', () => {
   it('preenche zeros nos dias preenchidos e deixa vazio o resto', () => {
     const semana = modelo.semanas[1];
     const [seg, ter, qua, qui] = semana.linhas;
-    expect(seg.celulas[1]).toEqual({ i: 3, a: 'N', h: 5, destaque: true });
-    expect(seg.celulas[0]).toEqual({ i: 0, a: 'N', h: 0, destaque: false });
+    expect(seg.celulas[1]).toEqual({ i: 3, a: 'N', destaque: true });
+    expect(seg.celulas[0]).toEqual({ i: 0, a: 'N', destaque: false });
+    // H é do dia: o registro antigo com H 5 vira o H da segunda; terça (só concluída) fica sem resposta.
+    expect(seg.usoHabilidade).toBe(5);
+    expect(seg.habilidades).toEqual(['atencao-plena.mente-sabia', 'tolerancia.tip']);
+    expect(ter.usoHabilidade).toBeNull();
+    expect(qui.usoHabilidade).toBeNull();
     expect(ter.preenchido).toBe(true);
     expect(ter.celulas.every((c) => c?.i === 0)).toBe(true);
     expect(qua.celulas[2]).toMatchObject({ i: 1, a: 'S' });
@@ -106,7 +112,7 @@ describe('montarExportacao', () => {
 
   it('monta o cartão de habilidades e o resumo da semana', () => {
     const semana = modelo.semanas[1];
-    const mente = semana.habilidades[0].habilidades.find((h) => h.nome === 'Mente Sábia');
+    const mente = semana.habilidades[0].subsecoes[0].habilidades.find((h) => h.nome === 'Mente Sábia');
     expect(mente?.usada).toEqual([true, false, false, false, false, false, false]);
     expect(semana.habilidadesMaisUsadas.map((h) => h.nome)).toEqual(['Mente Sábia', 'TIP']);
     expect(semana.frequencia).toEqual({ preenchidos: 3, total: 3, faltaram: [] });
@@ -135,7 +141,7 @@ describe('montarExportacao', () => {
       'Regulação Emocional',
       'Tolerância ao Mal-estar',
     ]);
-    const dearMan = semana.habilidades[1].habilidades.find((h) => h.id === 'interpessoal.dear-man');
+    const dearMan = semana.habilidades[1].subsecoes[0].habilidades.find((h) => h.id === 'interpessoal.dear-man');
     expect(dearMan?.usada).toEqual([false, true, false, false, false, false, false]);
     expect(semana.habilidadesMaisUsadas).toContainEqual({ id: 'interpessoal.dear-man', nome: 'DEAR MAN', dias: 1 });
     expect(semana.habilidadesMaisUsadas.filter((h) => h.nome === 'DEAR MAN')).toHaveLength(1);
@@ -156,8 +162,8 @@ describe('montarExportacao', () => {
       },
       opcoes,
     );
-    const linha = comLegado.linhas.find((l) => l.data === '2026-10-13' && l.item === alvo.nome);
-    expect(linha?.habilidades).toEqual(['interpessoal.dear-man']);
+    const dia = comLegado.dias.find((d) => d.data === '2026-10-13');
+    expect(dia?.habilidadeIds).toEqual(['interpessoal.dear-man']);
     const aba = criarPlanilha(comLegado).find((a) => a.sheet === 'Habilidades');
     const dearMan = aba?.data.filter((row) => row.includes('DEAR MAN')) ?? [];
     expect(dearMan).toHaveLength(1);
@@ -166,12 +172,35 @@ describe('montarExportacao', () => {
 
   it('gera uma linha por dia preenchido × item', () => {
     expect(modelo.linhas).toHaveLength(5 + 4 * 3);
-    expect(modelo.linhas.find((l) => l.item === 'Me ferir' && l.data === '2026-10-12')).toMatchObject({
-      intensidade: 3,
-      habilidades: ['atencao-plena.mente-sabia', 'tolerancia.tip'],
-      destaque: true,
+    const linha = modelo.linhas.find((l) => l.item === 'Me ferir' && l.data === '2026-10-12');
+    expect(linha).toMatchObject({ intensidade: 3, destaque: true, semanaIso: 42 });
+    expect(linha).not.toHaveProperty('usoHabilidade');
+    expect(linha).not.toHaveProperty('habilidades');
+  });
+
+  it('gera uma linha de "Dias" por dia do período dentro do uso, com H e nomes do dia', () => {
+    // Período de 06/10 a 15/10, hoje 15/10, primeiro dia 06/10: 10 dias.
+    expect(modelo.dias.map((d) => d.data)).toEqual([
+      '2026-10-06',
+      '2026-10-07',
+      '2026-10-08',
+      '2026-10-09',
+      '2026-10-10',
+      '2026-10-11',
+      '2026-10-12',
+      '2026-10-13',
+      '2026-10-14',
+      '2026-10-15',
+    ]);
+    expect(modelo.dias.find((d) => d.data === '2026-10-12')).toEqual({
+      data: '2026-10-12',
+      dia: 'Seg',
       semanaIso: 42,
+      usoHabilidade: 5,
+      habilidadeIds: ['atencao-plena.mente-sabia', 'tolerancia.tip'],
+      habilidades: ['Mente Sábia', 'TIP'],
     });
+    expect(modelo.dias.find((d) => d.data === '2026-10-13')?.usoHabilidade).toBeNull();
   });
 
   it('nomeia o arquivo e conta os dias registrados', () => {
@@ -245,16 +274,16 @@ describe('PDF', () => {
 describe('planilha', () => {
   it('tem as abas do desenho e destaca impulso 3 ou mais', () => {
     const abas = criarPlanilha(montarExportacao(dados, opcoes));
-    expect(abas.map((a) => a.sheet)).toEqual(['Diário', 'Habilidades', 'Semanal', 'Legenda']);
+    expect(abas.map((a) => a.sheet)).toEqual(['Diário', 'Dias', 'Habilidades', 'Semanal', 'Legenda']);
     const diario = abas[0].data;
     expect(diario).toHaveLength(1 + 17);
     const celulaDestacada = diario
       .flat()
       .find((c) => typeof c === 'object' && c && 'backgroundColor' in c && c.value === 3);
     expect(celulaDestacada).toBeTruthy();
-    expect(abas[1].data).toHaveLength(1 + 2);
-    expect(abas[2].data[1][2]).toBe('1 de 6');
-    expect(abas[2].data[2]).toContain(1);
+    expect(abas[2].data).toHaveLength(1 + 2);
+    expect(abas[3].data[1][2]).toBe('1 de 6');
+    expect(abas[3].data[2]).toContain(1);
   });
 
   it('respeita o que foi escolhido em "Incluir"', () => {
@@ -269,5 +298,158 @@ describe('planilha', () => {
     const { default: writeXlsxFile } = await import('write-excel-file/node');
     const buffer = await writeXlsxFile(criarPlanilha(montarExportacao(dados, opcoes))).toBuffer();
     expect(buffer.subarray(0, 2).toString()).toBe('PK');
+  });
+});
+
+/** Valor de uma célula da planilha (objeto com `value` ou valor cru). */
+function valor(c: unknown): unknown {
+  return c && typeof c === 'object' && 'value' in c ? (c as { value: unknown }).value : c;
+}
+
+describe('H e habilidades do dia na exportação', () => {
+  const semanaOpcoes: OpcoesExportacao = {
+    periodo: { inicio: '2026-10-12', fim: '2026-10-18' },
+    incluir: { registros: true, fechamento: false, notas: false },
+    hoje: '2026-10-18',
+    primeiroDia: '2026-10-12',
+  };
+  const doDia = {
+    perfil: dados.perfil,
+    comportamentos: [matar, ferir, drogas],
+    fechamentos: [],
+    dias: [
+      // Dia novo, com comportamento e H sem resposta.
+      { data: '2026-10-12', usoHabilidade: null, habilidades: [], criadoEm: T, atualizadoEm: T },
+      // Dia só com habilidades, sem nenhum comportamento marcado.
+      {
+        data: '2026-10-14',
+        usoHabilidade: null,
+        habilidades: ['caminho-do-meio.validacao', 'caminho-do-meio.outra'],
+        criadoEm: T,
+        atualizadoEm: T,
+      },
+    ],
+    registros: [
+      registro({ data: '2026-10-12', comportamentoId: ferir.id, intensidade: 2, usoHabilidade: undefined }),
+      // Dia antigo: H 3 e H 5 em dois comportamentos, DEAR num e MAN no outro.
+      registro({
+        data: '2026-10-13',
+        comportamentoId: ferir.id,
+        intensidade: 2,
+        usoHabilidade: 3,
+        habilidades: ['interpessoal.dear'],
+      }),
+      registro({
+        data: '2026-10-13',
+        comportamentoId: drogas.id,
+        intensidade: 1,
+        usoHabilidade: 5,
+        habilidades: ['interpessoal.man'],
+      }),
+    ],
+  } satisfies Dados;
+  const modelo = montarExportacao(doDia, semanaOpcoes);
+  const semana = modelo.semanas[0];
+  const abas = criarPlanilha(modelo);
+  const aba = (nome: string) => abas.find((a) => a.sheet === nome)?.data ?? [];
+  const linhaDias = (data: string) => aba('Dias').find((r) => (valor(r[0]) as Date)?.toISOString?.().startsWith(data));
+  const doc = criarDocumentoPdf(modelo);
+  const grade = nos((doc.content as unknown[])[0]).find((n) => n['table'] && 'headerRows' in (n['table'] as object));
+  const linhasGrade = ((grade?.['table'] as { body: Record<string, unknown>[][] }).body ?? []).slice(3);
+  const hNaGrade = (i: number) => linhasGrade[i].at(-1)?.['text'];
+
+  it('dia novo com H sem resposta: "–" no PDF e célula vazia na planilha, nunca 0', () => {
+    expect(semana.linhas[0].usoHabilidade).toBeNull();
+    expect(hNaGrade(0)).toBe('–');
+    expect(linhaDias('2026-10-12')?.[3]).toBeNull();
+    expect(linhaDias('2026-10-12')?.[4]).toEqual({ value: '', wrap: true });
+  });
+
+  it('dia antigo com H 3 e H 5, DEAR e MAN: H 5 e um único DEAR MAN no PDF e na planilha', () => {
+    expect(semana.linhas[1]).toMatchObject({ usoHabilidade: 5, habilidades: ['interpessoal.dear-man'] });
+    expect(hNaGrade(1)).toBe('5');
+    expect(linhaDias('2026-10-13')?.[3]).toBe(5);
+    expect(valor(linhaDias('2026-10-13')?.[4])).toBe('DEAR MAN');
+    const habilidades = aba('Habilidades').filter((r) => r.includes('DEAR MAN'));
+    expect(habilidades).toHaveLength(1);
+    expect(habilidades[0].slice(2)).toEqual(['Efetividade Interpessoal', '', 'DEAR MAN']);
+    const dearMan = semana.habilidades[1].subsecoes[0].habilidades.find((h) => h.nome === 'DEAR MAN');
+    expect(dearMan?.usada).toEqual([false, true, false, false, false, false, false]);
+  });
+
+  it('dia só com habilidades aparece em "Dias" e no cartão de habilidades, com Caminho do Meio', () => {
+    expect(valor(linhaDias('2026-10-14')?.[4])).toBe('Validação · Outra (Caminho do Meio)');
+    const caminho = semana.habilidades[1].subsecoes[1];
+    expect(caminho.nome).toBe('Caminho do Meio');
+    expect(caminho.habilidades.find((h) => h.nome === 'Validação')?.usada[2]).toBe(true);
+    expect(caminho.habilidades.find((h) => h.nome === 'Outra (Caminho do Meio)')?.usada[2]).toBe(true);
+    expect(aba('Habilidades').map((r) => r.slice(2))).toContainEqual([
+      'Efetividade Interpessoal',
+      'Caminho do Meio',
+      'Outra (Caminho do Meio)',
+    ]);
+    expect(semana.habilidadesMaisUsadas.map((h) => h.nome).sort()).toEqual([
+      'DEAR MAN',
+      'Outra (Caminho do Meio)',
+      'Validação',
+    ]);
+  });
+
+  it('PDF: coluna H por dia, legenda e rodapé do H, cartão com 4 módulos e o subgrupo Caminho do Meio', () => {
+    const cabecalhos = nos(grade).map((n) => n['text']);
+    expect(cabecalhos).toContain('H');
+    expect(cabecalhos.filter((t) => t === 'I')).toHaveLength(3);
+    expect(cabecalhos.filter((t) => t === 'A')).toHaveLength(3);
+    const textos = nos(doc.content).map((n) => n['text']);
+    expect(textos).toContain('Uso de habilidades no dia (H)');
+    expect(textos).toContain('Habilidades marcadas em cada dia.');
+    const rodape = (doc.footer as (p: number, t: number) => Content)(1, 2);
+    expect(JSON.stringify(rodape)).toContain('H = uso de habilidades no dia (0–7) · – = sem resposta');
+    expect(JSON.stringify(rodape)).toContain('A = seguiu o impulso');
+
+    const cartao = nos((doc.content as unknown[])[1]);
+    expect(cartao.filter((n) => n['style'] === 'grupo').map((n) => n['text'])).toEqual([
+      'ATENÇÃO PLENA',
+      'EFETIVIDADE INTERPESSOAL',
+      'REGULAÇÃO EMOCIONAL',
+      'TOLERÂNCIA AO MAL-ESTAR',
+    ]);
+    const subgrupos = cartao.filter((n) => n['style'] === 'subgrupo');
+    expect(subgrupos.map((n) => n['text'])).toEqual(['Caminho do Meio']);
+    expect(subgrupos[0]['margin']).toEqual([8, 0, 0, 0]);
+  });
+
+  it('planilha: aba "Dias", "Habilidades" com Módulo e Subseção sem Item, "Diário" sem H e legenda do H', () => {
+    expect(abas.map((a) => a.sheet)).toEqual(['Diário', 'Dias', 'Habilidades', 'Legenda']);
+    expect(aba('Dias')[0].map(valor)).toEqual([
+      'Data',
+      'Dia',
+      'Semana',
+      'Uso de habilidades no dia (0–7)',
+      'Habilidades marcadas',
+    ]);
+    expect(aba('Dias')).toHaveLength(1 + 7);
+    expect(aba('Habilidades')[0].map(valor)).toEqual(['Data', 'Dia', 'Módulo', 'Subseção', 'Habilidade']);
+    expect(aba('Diário')[0].map(valor)).toEqual([
+      'Data',
+      'Dia',
+      'Semana',
+      'Item',
+      'Tipo',
+      'Impulso (0–5)',
+      'Seguiu (S/N)',
+    ]);
+    expect(aba('Legenda').flat().map(valor)).toContain(
+      'H = uso de habilidades no dia (0–7). Célula vazia = sem resposta.',
+    );
+  });
+
+  it('gera o PDF e a planilha sem erro', async () => {
+    const require = createRequire(import.meta.url);
+    const pdfmake = require('pdfmake');
+    const buffer: Buffer = await pdfmake.createPdf(doc).getBuffer();
+    expect(buffer.toString('latin1').startsWith('%PDF')).toBe(true);
+    const { default: writeXlsxFile } = await import('write-excel-file/node');
+    expect((await writeXlsxFile(abas).toBuffer()).subarray(0, 2).toString()).toBe('PK');
   });
 });

@@ -1,11 +1,13 @@
 import {
   MODULOS_HABILIDADES,
+  SUBSECOES_HABILIDADES,
   buscarHabilidade,
-  canonizarHabilidades,
+  nomeHabilidade,
   type Comportamento,
   type Dados,
   type DataLocal,
   type Fechamento,
+  type Habilidade,
   type Registro,
   type TipoComportamento,
   LIMIAR_DESTAQUE,
@@ -58,11 +60,10 @@ export interface Coluna {
   tipo: TipoComportamento;
 }
 
-/** I · A · H de um item num dia. `null` = sem dado (dia não preenchido ou item inativo). */
+/** I · A de um item num dia. `null` = sem dado (dia não preenchido ou item inativo). H é do dia (`LinhaDia`). */
 export interface CelulaIah {
   i: number;
   a: 'S' | 'N';
-  h: number;
   destaque: boolean;
 }
 
@@ -74,13 +75,29 @@ export interface LinhaDia {
   /** Fora do período exportado, futuro ou antes do primeiro uso. */
   foraDoPeriodo: boolean;
   celulas: (CelulaIah | null)[];
+  /** H do dia (0–7); `null` = sem resposta (ou dia fora do período). Nunca 0 por falta. */
+  usoHabilidade: number | null;
+  /** Habilidades marcadas no dia (ids canônicos, `consolidarDia`). */
+  habilidades: string[];
 }
 
 export interface HabilidadeNaSemana {
   id: string;
+  /** Nome para exibir ("Outra" leva o grupo: "Outra (Caminho do Meio)"). */
   nome: string;
   /** Uma posição por dia (segunda a domingo). */
   usada: boolean[];
+}
+
+export interface SubsecaoNaSemana {
+  /** `null` = parte do módulo sem subseção; senão, o nome da subseção ("Caminho do Meio"). */
+  nome: string | null;
+  habilidades: HabilidadeNaSemana[];
+}
+
+export interface ModuloNaSemana {
+  modulo: string;
+  subsecoes: SubsecaoNaSemana[];
 }
 
 export interface CartaoSemanal {
@@ -91,7 +108,8 @@ export interface CartaoSemanal {
   linhas: LinhaDia[];
   frequencia: Frequencia;
   habilidadesMaisUsadas: UsoDeHabilidade[];
-  habilidades: { modulo: string; habilidades: HabilidadeNaSemana[] }[];
+  /** Os 4 módulos do manual; Caminho do Meio como subseção de Efetividade Interpessoal. */
+  habilidades: ModuloNaSemana[];
   fechamento: Fechamento | null;
 }
 
@@ -103,9 +121,20 @@ export interface LinhaRegistro {
   tipo: TipoComportamento;
   intensidade: number;
   seguiu: 'S' | 'N';
-  usoHabilidade: number;
-  habilidades: string[];
   destaque: boolean;
+}
+
+/** Um dia do período dentro do uso, com H e habilidades do dia (aba "Dias" da planilha). */
+export interface LinhaDiaExportada {
+  data: DataLocal;
+  dia: string;
+  semanaIso: number;
+  /** `null` = sem resposta. */
+  usoHabilidade: number | null;
+  /** Ids canônicos, na ordem do catálogo. */
+  habilidadeIds: string[];
+  /** Nomes para exibir, na mesma ordem de `habilidadeIds`. */
+  habilidades: string[];
 }
 
 export interface ModeloExportacao {
@@ -117,17 +146,23 @@ export interface ModeloExportacao {
   semanas: CartaoSemanal[];
   /** Uma linha por dia preenchido × item visível naquele dia (itens sem resposta contam 0). */
   linhas: LinhaRegistro[];
+  /** Uma linha por dia do período dentro do uso (do primeiro dia até hoje). */
+  dias: LinhaDiaExportada[];
 }
 
 function celula(r: Registro | undefined): CelulaIah {
-  if (!r) return { i: 0, a: 'N', h: 0, destaque: false };
-  return {
-    i: r.intensidade,
-    a: r.seguiu ? 'S' : 'N',
-    // H legado do registro, até a #23 levar a coluna H para o dia; aqui 0 não é resposta.
-    h: r.usoHabilidade ?? 0,
-    destaque: r.intensidade >= LIMIAR_DESTAQUE,
-  };
+  if (!r) return { i: 0, a: 'N', destaque: false };
+  return { i: r.intensidade, a: r.seguiu ? 'S' : 'N', destaque: r.intensidade >= LIMIAR_DESTAQUE };
+}
+
+/** Separa as habilidades do módulo pela subseção, na ordem do catálogo (a parte sem subseção primeiro). */
+function porSubsecao(habilidades: readonly Habilidade[]): { nome: string | null; habilidades: Habilidade[] }[] {
+  const partes = [{ nome: null as string | null, habilidades: habilidades.filter((h) => !h.subsecao) }];
+  for (const [id, nome] of Object.entries(SUBSECOES_HABILIDADES)) {
+    const daSubsecao = habilidades.filter((h) => h.subsecao === id);
+    if (daSubsecao.length) partes.push({ nome, habilidades: daSubsecao });
+  }
+  return partes;
 }
 
 function ativoNoDia(c: Comportamento, data: DataLocal, temResposta: boolean): boolean {
@@ -150,6 +185,7 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
       const fora = !dentro(data);
       const preenchido = !fora && diaPreenchido(indice, data);
       const doDia = new Map(registrosSemana.filter((r) => r.data === data).map((r) => [r.comportamentoId, r]));
+      const consolidado = fora ? null : diaConsolidado(indice, data);
       return {
         data,
         dia: NOMES_DIAS[diaDaSemana(data)],
@@ -159,10 +195,12 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
         celulas: comportamentos.map((c) =>
           preenchido && ativoNoDia(c, data, doDia.has(c.id)) ? celula(doDia.get(c.id)) : null,
         ),
+        usoHabilidade: consolidado?.usoHabilidade ?? null,
+        habilidades: consolidado?.habilidades ?? [],
       };
     });
 
-    const usadasPorDia = dias.map((d) => new Set(dentro(d) ? diaConsolidado(indice, d).habilidades : []));
+    const usadasPorDia = linhas.map((l) => new Set(l.habilidades));
     const inicioContado = maiorData(maiorData(semanaInicio, periodo.inicio), primeiroDia);
     const fimContado = menorData(menorData(semanaFim, periodo.fim), hoje);
     return {
@@ -181,10 +219,13 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
       habilidadesMaisUsadas: habilidadesMaisUsadas(indice, inicioContado, fimContado),
       habilidades: MODULOS_HABILIDADES.map((m) => ({
         modulo: m.nome,
-        habilidades: m.habilidades.map((h) => ({
-          id: h.id,
-          nome: h.nome,
-          usada: usadasPorDia.map((s) => s.has(h.id)),
+        subsecoes: porSubsecao(m.habilidades).map((parte) => ({
+          nome: parte.nome,
+          habilidades: parte.habilidades.map((h) => ({
+            id: h.id,
+            nome: nomeHabilidade(h.id),
+            usada: usadasPorDia.map((s) => s.has(h.id)),
+          })),
         })),
       })),
       fechamento: fechamentos.get(semanaInicio) ?? null,
@@ -199,7 +240,6 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
       semana.colunas.forEach((coluna, k) => {
         const c = linha.celulas[k];
         if (!c) return;
-        const r = (indice.registrosPorData.get(linha.data) ?? []).find((x) => x.comportamentoId === coluna.id);
         linhas.push({
           data: linha.data,
           dia: linha.diaCurto,
@@ -208,13 +248,24 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
           tipo: coluna.tipo,
           intensidade: c.i,
           seguiu: c.a,
-          usoHabilidade: c.h,
-          habilidades: canonizarHabilidades(r?.habilidades ?? []),
           destaque: c.destaque,
         });
       });
     }
   }
+
+  const diasExportados: LinhaDiaExportada[] = semanas.flatMap((semana) =>
+    semana.linhas
+      .filter((l) => !l.foraDoPeriodo)
+      .map((l) => ({
+        data: l.data,
+        dia: l.diaCurto,
+        semanaIso: semana.semanaIso,
+        usoHabilidade: l.usoHabilidade,
+        habilidadeIds: l.habilidades,
+        habilidades: l.habilidades.map(nomeHabilidade),
+      })),
+  );
 
   const ultimo = ultimoDiaPreenchido(indice);
   return {
@@ -225,6 +276,7 @@ export function montarExportacao(dados: Dados, opcoes: OpcoesExportacao): Modelo
     ultimoRegistro: ultimo && ultimo <= periodo.fim ? ultimo : null,
     semanas,
     linhas,
+    dias: diasExportados,
   };
 }
 
@@ -241,8 +293,16 @@ export function contarDiasRegistrados(dados: Dados, periodo: Periodo): number {
   return n;
 }
 
-export function rotuloHabilidadeComModulo(id: string): { modulo: string; nome: string } {
+/**
+ * Módulo, subseção ("" fora do Caminho do Meio) e nome para exibir. "Outra"
+ * leva o grupo ("Outra (Caminho do Meio)"); id desconhecido aparece como está.
+ */
+export function rotuloHabilidadeComModulo(id: string): { modulo: string; subsecao: string; nome: string } {
   const h = buscarHabilidade(id);
   const modulo = MODULOS_HABILIDADES.find((m) => m.id === h?.moduloId);
-  return { modulo: modulo?.nome ?? '', nome: h?.nome ?? id };
+  return {
+    modulo: modulo?.nome ?? '',
+    subsecao: h?.subsecao ? SUBSECOES_HABILIDADES[h.subsecao] : '',
+    nome: nomeHabilidade(id),
+  };
 }
