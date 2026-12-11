@@ -97,7 +97,7 @@ test('linha marcada sem nota continua marcada e sem nota ao recarregar, e desmar
   await page.getByRole('button', { name: 'Desmarcar Gastar demais' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Marcar Gastar demais' })).toBeVisible();
-  await expect(page.getByText('0 marcados')).toBeVisible();
+  await expect(page.getByText('Nada marcado', { exact: true })).toBeVisible();
 });
 
 test('desmarcar linha com respostas pergunta; Manter não muda nada e Desmarcar apaga só essa linha', async ({
@@ -295,7 +295,7 @@ test.describe('habilidades e H do dia', () => {
 
     await page.reload();
     await expect(page.getByText('Marcadas hoje (1)')).toBeVisible();
-    await expect(page.getByText('0 marcados')).toBeVisible();
+    await expect(page.getByText('Nada marcado · 1 habilidade', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: /^Tolerância ao Mal-estar/ }).click();
     await expect(page.getByRole('button', { name: 'TIP', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
