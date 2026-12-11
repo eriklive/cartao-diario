@@ -33,7 +33,7 @@ describe('Atualizacao', () => {
     expect(avisos.lista()).toHaveLength(1);
     expect(avisos.lista()[0]).toMatchObject({
       texto: 'O app foi atualizado em outra janela. Recarregue para continuar.',
-      acao: { rotulo: 'Recarregar' },
+      acoes: [{ rotulo: 'Recarregar' }],
     });
   });
 
@@ -43,6 +43,6 @@ describe('Atualizacao', () => {
     avisar('bloqueado');
     expect(avisos.lista()).toHaveLength(1);
     expect(avisos.lista()[0].texto).toBe('Feche as outras janelas do app para terminar a atualização.');
-    expect(avisos.lista()[0].acao).toBeUndefined();
+    expect(avisos.lista()[0].acoes).toEqual([]);
   });
 });
