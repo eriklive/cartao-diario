@@ -5,14 +5,42 @@
 
   <div class="cd-conteudo cd-conteudo--com-nav">
     <section class="secao" aria-labelledby="sec-fixos">
-      <h2 id="sec-fixos" class="cd-rotulo-secao">Impulsos do cartão · fixos</h2>
+      <h2 id="sec-fixos" class="cd-rotulo-secao">Impulsos do cartão</h2>
       <ul class="cd-lista">
         @for (c of store.impulsos(); track c.id) {
-          <li class="cd-lista__item">
-            <span class="cd-lista__titulo">{{ c.nome }}</span>
+          <li>
+            @if (podeOcultar(c)) {
+              <label class="cd-lista__item ocultavel" [for]="'interruptor-' + c.id">
+                <span class="cd-lista__texto">
+                  <span class="cd-lista__titulo">{{ c.nome }}</span>
+                  <span class="cd-lista__detalhe" [id]="'detalhe-' + c.id">
+                    {{
+                      impulsoVisivel()
+                        ? 'Aparece no registro'
+                        : 'Oculto no registro. Seus registros continuam guardados.'
+                    }}
+                  </span>
+                </span>
+                <cd-interruptor
+                  [idBotao]="'interruptor-' + c.id"
+                  [descritoPor]="'detalhe-' + c.id"
+                  [rotulo]="'Mostrar “' + c.nome + '” no registro'"
+                  [(ligado)]="impulsoVisivel"
+                  (ligadoChange)="alternarVisibilidade(c, $event)"
+                />
+              </label>
+            } @else {
+              <div class="cd-lista__item">
+                <span class="cd-lista__texto">
+                  <span class="cd-lista__titulo">{{ c.nome }}</span>
+                  <span class="cd-lista__detalhe">Sempre no cartão</span>
+                </span>
+              </div>
+            }
           </li>
         }
       </ul>
+      <p class="cd-ajuda">Se “Usar drogas” não se aplica a você, dá para ocultar. Seus registros ficam guardados.</p>
     </section>
 
     <section class="secao" aria-labelledby="sec-alvos">
@@ -152,5 +180,15 @@
     rotuloConfirmar="Arquivar"
     (cancelar)="arquivando.set(null)"
     (confirmar)="confirmarArquivamento()"
+  />
+
+  <cd-dialogo
+    [aberto]="!!confirmandoOcultar()"
+    titulo="Ocultar “Usar drogas”?"
+    mensagem="Ele deixa de aparecer no registro do dia. O que você já registrou continua guardado e vai para o cartão da semana em que foi registrado. Se fizer sentido, combine isso com sua terapeuta. Dá para mostrar de novo quando quiser."
+    rotuloCancelar="Manter"
+    rotuloConfirmar="Ocultar"
+    (cancelar)="manterImpulso()"
+    (confirmar)="confirmarOcultar()"
   />
 </main>
