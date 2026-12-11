@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import {
   IMPULSOS_FIXOS,
+  INTENSIDADE_MAX,
   JANELA_EDICAO_DIAS,
   type Backup,
   HabilidadeIdSchema,
@@ -30,6 +31,7 @@ import {
   naOrdemDoCatalogo,
   menorData,
   normalizarResposta,
+  RESPOSTA_MARCADA,
   paraDataLocal,
   podeAdicionarAlvo,
   proximaOrdem,
@@ -221,12 +223,51 @@ export class CartaoStore {
     await this.gravarRegistro(this.montarRegistro(data, comportamentoId, resposta));
   }
 
-  /** Desmarcar ou limpar: o item volta a contar como 0 naquele dia. */
+  /**
+   * Marca o comportamento no dia, ainda sem nota nem "agiu?" (linha incompleta,
+   * sai em branco na exportação). Se já houver registro vigente, nada muda.
+   */
+  async marcarComportamento(data: DataLocal, comportamentoId: string): Promise<void> {
+    if (this.registro(data, comportamentoId)) return;
+    await this.gravarRegistro(this.montarRegistro(data, comportamentoId, { ...RESPOSTA_MARCADA }));
+  }
+
+  /**
+   * Nota do impulso (0 a 5) de um comportamento no dia; `null` tira a nota.
+   * Impulso 0 força "agiu: Não"; sem nota, "agiu?" volta a ficar sem resposta.
+   */
+  async responderImpulso(data: DataLocal, comportamentoId: string, valor: number | null): Promise<void> {
+    if (valor !== null && !(Number.isInteger(valor) && valor >= 0 && valor <= INTENSIDADE_MAX)) {
+      throw new ErroDeValidacao(`O impulso vai de 0 a ${INTENSIDADE_MAX}.`);
+    }
+    const seguiu = this.registro(data, comportamentoId)?.seguiu ?? null;
+    await this.gravarRegistro(this.montarRegistro(data, comportamentoId, { intensidade: valor, seguiu }));
+  }
+
+  /** "Agiu?" de um comportamento no dia; `null` = sem resposta. Com impulso 0 ou sem nota, as regras prevalecem. */
+  async responderAcao(data: DataLocal, comportamentoId: string, valor: boolean | null): Promise<void> {
+    const intensidade = this.registro(data, comportamentoId)?.intensidade ?? null;
+    await this.gravarRegistro(this.montarRegistro(data, comportamentoId, { intensidade, seguiu: valor }));
+  }
+
+  /**
+   * Desmarcar ou limpar: o item volta a contar como 0 naquele dia. Num dia
+   * ainda no formato antigo, o `Dia` é materializado na mesma transação com H e
+   * habilidades derivados **antes** da lápide: a união das habilidades e o
+   * maior H do dia não mudam ao desmarcar. O registro com lápide mantém os
+   * campos legados.
+   */
   async limparResposta(data: DataLocal, comportamentoId: string): Promise<void> {
     const existente = this.registrosBrutos().get(chave(data, comportamentoId));
     if (!existente || existente.removidoEm) return;
     const agora = this.relogio.instante();
-    await this.salvar({ registros: [{ ...existente, removidoEm: agora, atualizadoEm: agora }] });
+    const lapide: Mudancas = { registros: [{ ...existente, removidoEm: agora, atualizadoEm: agora }] };
+    const { usoHabilidade, habilidades, formatoAntigo } = this.diaConsolidado(data);
+    if (!formatoAntigo) {
+      await this.salvar(lapide);
+      return;
+    }
+    await this.gravarDia(data, { usoHabilidade, habilidades: [...habilidades] }, lapide);
   }
 
   /** Cria um comportamento-alvo que aparece a partir de `ativoDesde`, opcionalmente já com a resposta do dia. */
