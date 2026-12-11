@@ -248,3 +248,48 @@
   gap: 10px;
   padding-top: 16px;
 }
+
+.estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--cd-texto-suave);
+}
+
+.estado--erro {
+  color: var(--cd-perigo);
+  font-weight: 700;
+}
+
+.anotacao__campo {
+  min-height: 120px;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+}
+
+.contador {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Com o foco na anotação (teclado virtual aberto) o rodapé sai da frente:
+ * deixa de ser fixo e vai para o fim da página. Com pouca altura útil, idem.
+ */
+.cd-rodape.rodape--solto {
+  position: static;
+}
+
+.lista:has(+ .rodape--solto) {
+  padding-bottom: 24px;
+}
+
+@media (max-height: 499px) {
+  .cd-rodape {
+    position: static;
+  }
+
+  .lista {
+    padding-bottom: 24px;
+  }
+}

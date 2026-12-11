@@ -51,6 +51,9 @@ export class GravacaoDoDia {
   /** Texto da anotação ainda não confirmado (aguardando, gravando ou com falha), para "Copiar anotação". */
   readonly textoPendente = this._textoPendente.asReadonly();
   readonly temFalha = computed(() => this.falhas().length > 0);
+  private readonly _falhasRegistradas = signal(0);
+  /** Cresce a cada falha nova (mesmo se outra já estava pendente): a tela mostra o aviso de novo. */
+  readonly falhasRegistradas = this._falhasRegistradas.asReadonly();
 
   /** Anotação esperando o intervalo. */
   private pendente: { data: DataLocal; texto: string } | null = null;
@@ -183,6 +186,7 @@ export class GravacaoDoDia {
 
   private registrarFalha(falha: Falha): void {
     if (falha.chave !== undefined && this.ultimoToque.get(falha.chave) !== falha) return;
+    this._falhasRegistradas.update((n) => n + 1);
     this.falhas.update((lista) => {
       const sem =
         falha.anotacao !== undefined

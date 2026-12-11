@@ -5,7 +5,8 @@ import { CartaoRepository } from '../../core/dados/cartao-repository';
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from '../../core/dados/indexeddb-cartao-repository';
 import { Relogio } from '../../core/relogio';
-import { DiaPagina } from './dia';
+import { Avisos } from '../../ui/avisos';
+import { DiaPagina, contagemDoRodape, textoDoEstado } from './dia';
 
 // jsdom não implementa showModal/close do <dialog>.
 const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
@@ -187,5 +188,223 @@ describe('DiaPagina (linhas do dia)', () => {
     );
     expect(dialogo?.hasAttribute('open')).toBe(true);
     expect(dialogo?.textContent).toContain('Desmarcar Me ferir?');
+  });
+});
+
+describe('rodapé da página do dia', () => {
+  it('conta marcados e habilidades com a microcopy da UX', () => {
+    expect(contagemDoRodape(0, 0)).toBe('Nada marcado');
+    expect(contagemDoRodape(1, 0)).toBe('1 marcado');
+    expect(contagemDoRodape(2, 3)).toBe('2 marcados · 3 habilidades');
+    expect(contagemDoRodape(0, 1)).toBe('Nada marcado · 1 habilidade');
+  });
+
+  it('mostra o estado da gravação', () => {
+    expect(textoDoEstado('ocioso')).toBe('Salvo neste celular');
+    expect(textoDoEstado('salvo')).toBe('Salvo neste celular');
+    expect(textoDoEstado('salvando')).toBe('Salvando…');
+    expect(textoDoEstado('erro')).toBe('Não foi salvo');
+  });
+
+  it('na tela: "Nada marcado", depois a contagem; o estado não fica numa região anunciada', async () => {
+    const { el, marca, tocar } = await montar();
+    const rodape = () => el.querySelector('.cd-rodape') as HTMLElement;
+    expect(rodape().querySelector('.contagem__total')?.textContent?.trim()).toBe('Nada marcado');
+    expect(rodape().querySelector('.estado')?.textContent?.trim()).toBe('Salvo neste celular');
+
+    await tocar(marca('Me ferir'));
+    expect(rodape().querySelector('.contagem__total')?.textContent?.trim()).toBe('1 marcado');
+    expect(rodape().querySelector('.estado')?.textContent?.trim()).toBe('Salvo neste celular');
+    expect(rodape().querySelector('[aria-live], [role="status"], [role="alert"]')).toBeNull();
+  });
+});
+
+describe('DiaPagina (anotação do dia)', () => {
+  const campo = (el: HTMLElement) => el.querySelector<HTMLTextAreaElement>('#campo-anotacao') as HTMLTextAreaElement;
+  const esperar = async (fixture: { whenStable(): Promise<unknown> }, ms = 30) => {
+    await new Promise((r) => setTimeout(r, ms));
+    await fixture.whenStable();
+  };
+  const digitar = (c: HTMLTextAreaElement, texto: string) => {
+    c.value = texto;
+    c.dispatchEvent(new Event('input'));
+  };
+
+  it('tem rótulo visível, ajuda de privacidade descrita e limite de 4.000', async () => {
+    const { el } = await montar();
+    const c = campo(el);
+    expect(el.querySelector('label[for="campo-anotacao"]')?.textContent?.trim()).toBe('Anotação do dia');
+    expect(c.getAttribute('placeholder')).toBe('Como foi o seu dia? Escreva só se quiser.');
+    expect(c.getAttribute('maxlength')).toBe('4000');
+    expect(c.getAttribute('aria-describedby')).toBe('ajuda-anotacao');
+    expect(el.querySelector('#ajuda-anotacao')?.textContent?.trim()).toBe(
+      'Fica só neste celular. Não vai no PDF, a não ser que você escolha incluir em Exportar.',
+    );
+  });
+
+  it('digitar grava; sair do campo grava na hora', async () => {
+    const { fixture, el, store } = await montar();
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'Dia difícil.');
+    c.blur();
+    await esperar(fixture);
+    expect(store.indice().diasPorData.get(DATA)?.anotacao).toBe('Dia difícil.');
+  });
+
+  it('o contador aparece só a partir de 3.600 caracteres e entra na descrição', async () => {
+    const { fixture, el } = await montar();
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'a'.repeat(3599));
+    await fixture.whenStable();
+    expect(el.querySelector('#contador-anotacao')).toBeNull();
+
+    digitar(c, 'a'.repeat(3820));
+    await fixture.whenStable();
+    expect(el.querySelector('#contador-anotacao')?.textContent?.trim()).toBe('3.820 de 4.000 caracteres');
+    expect(c.getAttribute('aria-describedby')).toBe('ajuda-anotacao contador-anotacao');
+    c.blur();
+    await esperar(fixture);
+  });
+
+  it('apagar tudo mostra "Anotação apagada." com Desfazer, que devolve o texto e o foco', async () => {
+    const { fixture, el, store } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'Uma linha.');
+    await fixture.whenStable();
+    expect(avisos.lista()).toEqual([]);
+
+    digitar(c, 'Uma');
+    digitar(c, '');
+    await fixture.whenStable();
+    const aviso = avisos.lista().find((a) => a.texto === 'Anotação apagada.');
+    expect(aviso?.acoes.map((a) => a.rotulo)).toEqual(['Desfazer']);
+
+    c.blur();
+    aviso?.acoes[0].executar();
+    await esperar(fixture);
+    expect(campo(el).value).toBe('Uma');
+    expect(document.activeElement).toBe(campo(el));
+    campo(el).blur();
+    await esperar(fixture);
+    expect(store.indice().diasPorData.get(DATA)?.anotacao).toBe('Uma');
+  });
+
+  it('o aviso de desfazer some quando a pessoa volta a digitar; apagar só uma parte não avisa', async () => {
+    const { fixture, el } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'Texto');
+    digitar(c, 'Tex');
+    expect(avisos.lista()).toEqual([]);
+    digitar(c, '');
+    expect(avisos.lista().map((a) => a.texto)).toEqual(['Anotação apagada.']);
+    digitar(c, 'N');
+    expect(avisos.lista()).toEqual([]);
+    c.blur();
+    await esperar(fixture);
+  });
+
+  it('com o campo em foco, uma gravação de outra aba não sobrescreve o texto; ao sair, vale a última gravação', async () => {
+    const { fixture, el, store } = await montar();
+    const c = campo(el);
+    c.focus();
+    await fixture.whenStable();
+    // Outra aba grava (aqui, direto pelo store: o efeito no índice é o mesmo do BroadcastChannel).
+    await store.salvarAnotacao(DATA, 'Escrito na outra aba');
+    await fixture.whenStable();
+    expect(campo(el).value).toBe('');
+
+    c.blur();
+    await esperar(fixture);
+    expect(campo(el).value).toBe('Escrito na outra aba');
+  });
+
+  it('o rodapé deixa de ser fixo com o foco na anotação', async () => {
+    const { fixture, el } = await montar();
+    const rodape = () => el.querySelector('.cd-rodape') as HTMLElement;
+    expect(rodape().classList).not.toContain('rodape--solto');
+    campo(el).focus();
+    await fixture.whenStable();
+    expect(rodape().classList).toContain('rodape--solto');
+    campo(el).blur();
+    await esperar(fixture);
+    expect(rodape().classList).not.toContain('rodape--solto');
+  });
+
+  it('falha ao gravar: "Não foi salvo", aviso fixo com Tentar de novo e Copiar, texto fica; tentar de novo resolve', async () => {
+    const { fixture, el, store } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    const falhar = vi.spyOn(store, 'salvarAnotacao').mockRejectedValue(new Error('cheio'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'Não pode sumir');
+    c.blur();
+    await esperar(fixture);
+
+    expect(el.querySelector('.estado')?.textContent?.trim()).toBe('Não foi salvo');
+    expect(el.querySelector('.estado--erro cd-icone')).not.toBeNull();
+    expect(campo(el).value).toBe('Não pode sumir');
+    const alerta = avisos.lista().find((a) => a.fixo);
+    expect(alerta?.texto).toBe('Não deu para salvar neste celular. O que você escreveu continua aqui.');
+    expect(alerta?.tipo).toBe('erro');
+    expect(alerta?.acoes.map((a) => a.rotulo)).toEqual(['Tentar de novo', 'Copiar anotação']);
+
+    falhar.mockRestore();
+    alerta?.acoes[0].executar();
+    await esperar(fixture);
+    expect(store.indice().diasPorData.get(DATA)?.anotacao).toBe('Não pode sumir');
+    expect(el.querySelector('.estado')?.textContent?.trim()).toBe('Salvo neste celular');
+    expect(avisos.lista().some((a) => a.fixo)).toBe(false);
+  });
+
+  it('falha num toque sem anotação: o aviso não oferece copiar', async () => {
+    const { fixture, store, marca, tocar } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    vi.spyOn(store, 'marcarComportamento').mockRejectedValue(new Error('cheio'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await tocar(marca('Me ferir'));
+    await fixture.whenStable();
+    expect(
+      avisos
+        .lista()
+        .find((a) => a.fixo)
+        ?.acoes.map((a) => a.rotulo),
+    ).toEqual(['Tentar de novo']);
+  });
+
+  it('sair com falha pendente pergunta "Sair sem salvar?"; Ficar mantém, Sair libera', async () => {
+    const { fixture, el, store } = await montar();
+    vi.spyOn(store, 'salvarAnotacao').mockRejectedValue(new Error('cheio'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const pagina = fixture.componentInstance;
+    expect(await pagina.podeSair()).toBe(true);
+
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'Texto');
+    c.blur();
+    await esperar(fixture);
+
+    const dialogo = () =>
+      [...el.querySelectorAll('dialog')].find((d) => d.textContent?.includes('Sair sem salvar?')) as HTMLDialogElement;
+    const ficar = pagina.podeSair();
+    await esperar(fixture);
+    expect(dialogo().hasAttribute('open')).toBe(true);
+    expect(dialogo().textContent).toContain('O que não foi salvo vai se perder. Se quiser, copie a anotação antes.');
+    [...dialogo().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Ficar')?.click();
+    expect(await ficar).toBe(false);
+    await fixture.whenStable();
+    expect(dialogo().hasAttribute('open')).toBe(false);
+
+    const sair = pagina.podeSair();
+    await esperar(fixture);
+    [...dialogo().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Sair')?.click();
+    expect(await sair).toBe(true);
   });
 });

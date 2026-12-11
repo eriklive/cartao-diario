@@ -1,7 +1,20 @@
 import { DOCUMENT } from '@angular/common';
-import { AfterViewInit, ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { INTENSIDADE_MAX, type Comportamento, type Registro } from '@cartao/shared/models';
+import { ANOTACAO_MAX, INTENSIDADE_MAX, type Comportamento, type Registro } from '@cartao/shared/models';
 import {
   NOMES_DIAS,
   diaDaSemana,
@@ -20,14 +33,15 @@ import {
   type EstadoDaLinha,
 } from '@cartao/shared/domain';
 import { CartaoStore } from '../../core/dados/cartao-store';
+import type { SaidaConfirmavel } from '../../core/guardas';
 import { ApoioDestaque } from '../../ui/apoio';
-import { Avisos } from '../../ui/avisos';
+import { Avisos, type AcaoDoAviso } from '../../ui/avisos';
 import { Dialogo } from '../../ui/dialogo';
 import { EscalaUso } from '../../ui/escala-uso';
 import { Icone } from '../../ui/icone';
 import { corIntensidade } from '../../ui/intensidade';
 import { ListaHabilidades, type AlternarHabilidade } from '../../ui/lista-habilidades';
-import { GravacaoDoDia } from './gravacao-do-dia';
+import { GravacaoDoDia, type EstadoGravacao } from './gravacao-do-dia';
 
 /** Mudança ainda não gravada (estado otimista), para o dia da URL. */
 interface Pendente<T> {
@@ -54,6 +68,23 @@ export interface LinhaDoDia {
   oculto: boolean;
 }
 
+/** O contador de caracteres da anotação aparece a partir daqui. */
+export const CONTADOR_ANOTACAO_A_PARTIR = 3600;
+
+/** "Nada marcado", "1 marcado", "2 marcados · 3 habilidades". */
+export function contagemDoRodape(marcados: number, habilidades: number): string {
+  const base = marcados === 0 ? 'Nada marcado' : `${marcados} ${marcados === 1 ? 'marcado' : 'marcados'}`;
+  if (!habilidades) return base;
+  return `${base} · ${habilidades} ${habilidades === 1 ? 'habilidade' : 'habilidades'}`;
+}
+
+/** Texto do estado de gravação no rodapé. */
+export function textoDoEstado(estado: EstadoGravacao): string {
+  if (estado === 'salvando') return 'Salvando…';
+  if (estado === 'erro') return 'Não foi salvo';
+  return 'Salvo neste celular';
+}
+
 /** Id do botão de marcar da linha (alvo do `?c=` e do foco). */
 export const idMarca = (comportamentoId: string) => `marca-${comportamentoId}`;
 
@@ -65,7 +96,7 @@ export const idMarca = (comportamentoId: string) => `marca-${comportamentoId}`;
   templateUrl: './dia.html',
   styleUrl: './dia.scss',
 })
-export class DiaPagina implements AfterViewInit {
+export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   private readonly store = inject(CartaoStore);
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
@@ -142,6 +173,58 @@ export class DiaPagina implements AfterViewInit {
   protected readonly desmarcando = signal<Comportamento | null>(null);
   protected readonly concluindo = signal(false);
 
+  /* Rodapé */
+
+  protected readonly contagem = computed(() => contagemDoRodape(this.marcados(), this.habilidades().length));
+  protected readonly estadoGravacao = this.gravacao.estado;
+  protected readonly textoEstado = computed(() => textoDoEstado(this.estadoGravacao()));
+
+  /* Anotação do dia */
+
+  protected readonly anotacaoMax = ANOTACAO_MAX;
+  private readonly campoAnotacao = viewChild<ElementRef<HTMLTextAreaElement>>('campoAnotacao');
+  private readonly anotacaoGravada = computed(() => this.store.indice().diasPorData.get(this.data())?.anotacao ?? '');
+  /**
+   * Texto da tela enquanto a pessoa edita (do foco até a gravação confirmar,
+   * ou até a falha ser resolvida). Com ele, uma mudança de outra aba não
+   * sobrescreve o campo; sem ele, vale o que está gravado.
+   */
+  private readonly rascunho = signal<{ data: string; texto: string } | null>(null);
+  protected readonly focoNaAnotacao = signal(false);
+  protected readonly anotacao = computed(() => {
+    const r = this.rascunho();
+    return r && r.data === this.data() ? r.texto : this.anotacaoGravada();
+  });
+  protected readonly mostrarContador = computed(() => this.anotacao().length >= CONTADOR_ANOTACAO_A_PARTIR);
+  protected readonly textoContador = computed(
+    () => `${this.anotacao().length.toLocaleString('pt-BR')} de ${ANOTACAO_MAX.toLocaleString('pt-BR')} caracteres`,
+  );
+  protected readonly descricaoAnotacao = computed(() =>
+    this.mostrarContador() ? 'ajuda-anotacao contador-anotacao' : 'ajuda-anotacao',
+  );
+  /** Aviso "Anotação apagada." aberto, para fechar quando a pessoa volta a digitar. */
+  private avisoApagada: number | null = null;
+  /** Aviso de falha de gravação aberto. */
+  private avisoFalha: number | null = null;
+  protected readonly confirmandoSaida = signal(false);
+  private respostaSaida: ((sair: boolean) => void) | null = null;
+
+  constructor() {
+    // Cada falha nova mostra o aviso fixo; resolvida a falha, ele sai.
+    effect(() => {
+      const falhas = this.gravacao.falhasRegistradas();
+      const temFalha = this.gravacao.temFalha();
+      untracked(() => {
+        if (temFalha && falhas > 0) this.mostrarFalha();
+        else this.fecharFalha();
+      });
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.fecharApagada();
+      this.fecharFalha();
+    });
+  }
+
   ngAfterViewInit(): void {
     const id = this.c();
     if (id) this.irParaLinha(id);
@@ -200,9 +283,124 @@ export class DiaPagina implements AfterViewInit {
    * A chave é a linha do dia: um toque novo nela descarta a falha antiga.
    */
   private async gravar(acao: () => Promise<void>, comportamentoId: string): Promise<boolean> {
-    const ok = await this.gravacao.executar(acao, `${this.data()}|${comportamentoId}`);
-    if (!ok) this.avisos.erro('Não foi possível salvar. Tente de novo.');
-    return ok;
+    // A falha aparece no rodapé e no aviso fixo (com "Tentar de novo").
+    return this.gravacao.executar(acao, `${this.data()}|${comportamentoId}`);
+  }
+
+  focarAnotacao(): void {
+    this.focoNaAnotacao.set(true);
+    // A partir daqui, o campo não muda por fora (outra aba) enquanto estiver em foco.
+    if (!this.rascunho() || this.rascunho()?.data !== this.data()) {
+      this.rascunho.set({ data: this.data(), texto: this.anotacao() });
+    }
+  }
+
+  digitarAnotacao(evento: Event): void {
+    const campo = evento.target as HTMLTextAreaElement;
+    this.escreverAnotacao(campo.value);
+    this.ajustarAltura(campo);
+  }
+
+  async sairDaAnotacao(): Promise<void> {
+    this.focoNaAnotacao.set(false);
+    await this.gravacao.descarregar();
+    // Gravado (e sem foco de novo): volta a valer o que está no banco, inclusive de outra aba.
+    if (!this.focoNaAnotacao() && this.gravacao.textoPendente() === null) this.rascunho.set(null);
+  }
+
+  private escreverAnotacao(texto: string): void {
+    const data = this.data();
+    const anterior = this.anotacao();
+    this.rascunho.set({ data, texto });
+    this.gravacao.anotar(data, texto);
+    if (texto === '' && anterior !== '') {
+      this.fecharApagada();
+      this.avisoApagada = this.avisos.info('Anotação apagada.', {
+        rotulo: 'Desfazer',
+        executar: () => this.desfazerApagar(data, anterior),
+      });
+    } else if (texto !== '') {
+      this.fecharApagada();
+    }
+  }
+
+  private desfazerApagar(data: string, texto: string): void {
+    this.avisoApagada = null;
+    if (data !== this.data()) return;
+    this.rascunho.set({ data, texto });
+    this.gravacao.anotar(data, texto);
+    const campo = this.campoAnotacao()?.nativeElement;
+    if (campo) {
+      campo.value = texto;
+      this.ajustarAltura(campo);
+      campo.focus();
+    }
+  }
+
+  private fecharApagada(): void {
+    if (this.avisoApagada === null) return;
+    this.avisos.fechar(this.avisoApagada);
+    this.avisoApagada = null;
+  }
+
+  /** Cresce com o texto onde `field-sizing: content` não existe. */
+  private ajustarAltura(campo: HTMLTextAreaElement): void {
+    if (globalThis.CSS?.supports?.('field-sizing', 'content')) return;
+    campo.style.height = 'auto';
+    if (campo.scrollHeight) campo.style.height = `${campo.scrollHeight}px`;
+  }
+
+  /* Falha de gravação */
+
+  private mostrarFalha(): void {
+    this.fecharFalha();
+    const acoes: AcaoDoAviso[] = [{ rotulo: 'Tentar de novo', executar: () => void this.tentarDeNovo() }];
+    if (this.anotacao()) {
+      // Copiar não resolve a falha: o aviso continua.
+      acoes.push({ rotulo: 'Copiar anotação', executar: () => void this.copiarAnotacao(), fechar: false });
+    }
+    this.avisoFalha = this.avisos.alerta(
+      'Não deu para salvar neste celular. O que você escreveu continua aqui.',
+      acoes,
+    );
+  }
+
+  private fecharFalha(): void {
+    if (this.avisoFalha === null) return;
+    this.avisos.fechar(this.avisoFalha);
+    this.avisoFalha = null;
+  }
+
+  async tentarDeNovo(): Promise<void> {
+    this.fecharFalha();
+    await this.gravacao.tentarDeNovo();
+  }
+
+  async copiarAnotacao(): Promise<void> {
+    try {
+      await this.documento.defaultView?.navigator.clipboard.writeText(this.anotacao());
+      this.avisos.info('Anotação copiada.');
+    } catch (erro) {
+      console.error(erro);
+      this.avisos.erro('Não deu para copiar a anotação.');
+    }
+  }
+
+  /** Guarda de saída: com falha pendente, pergunta antes de sair. */
+  async podeSair(): Promise<boolean> {
+    await this.gravacao.descarregar();
+    if (!this.gravacao.temFalha()) return true;
+    this.respostaSaida?.(false);
+    this.confirmandoSaida.set(true);
+    return new Promise<boolean>((resolver) => (this.respostaSaida = resolver));
+  }
+
+  responderSaida(sair: boolean): void {
+    this.confirmandoSaida.set(false);
+    const resolver = this.respostaSaida;
+    this.respostaSaida = null;
+    if (sair) this.fecharFalha();
+    resolver?.(sair);
   }
 
   private anunciar(texto: string): void {

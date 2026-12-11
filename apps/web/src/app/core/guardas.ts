@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Router, type CanActivateFn } from '@angular/router';
+import { Router, type CanActivateFn, type CanDeactivateFn } from '@angular/router';
 import { DataLocalSchema } from '@cartao/shared/models';
 import { podeEditarDia } from '@cartao/shared/domain';
 import { CartaoStore } from './dados/cartao-store';
@@ -28,3 +28,10 @@ export const exigeDiaEditavel: CanActivateFn = (rota) => {
   const valida = DataLocalSchema.safeParse(data).success && podeEditarDia(data, store.hoje());
   return valida ? true : router.createUrlTree(['/dia', store.hoje()]);
 };
+
+/** Tela que pode pedir confirmação antes de sair (ex.: gravação com falha pendente). */
+export interface SaidaConfirmavel {
+  podeSair(): boolean | Promise<boolean>;
+}
+
+export const confirmarSaida: CanDeactivateFn<SaidaConfirmavel> = (tela) => tela?.podeSair?.() ?? true;

@@ -169,13 +169,44 @@
         <p class="cd-ajuda">Registrado no formato antigo, uma nota por comportamento: mostramos a maior nota do dia.</p>
       }
     </section>
+
+    <section class="bloco anotacao" aria-labelledby="titulo-anotacao">
+      <h2 class="cd-rotulo-secao" id="titulo-anotacao">
+        <label for="campo-anotacao">Anotação do dia</label>
+        <span class="opcional"> · opcional</span>
+      </h2>
+      <textarea
+        #campoAnotacao
+        id="campo-anotacao"
+        class="cd-campo anotacao__campo"
+        rows="4"
+        placeholder="Como foi o seu dia? Escreva só se quiser."
+        [attr.maxlength]="anotacaoMax"
+        [attr.aria-describedby]="descricaoAnotacao()"
+        [value]="anotacao()"
+        (focus)="focarAnotacao()"
+        (input)="digitarAnotacao($event)"
+        (blur)="sairDaAnotacao()"
+      ></textarea>
+      @if (mostrarContador()) {
+        <p class="cd-ajuda contador" id="contador-anotacao">{{ textoContador() }}</p>
+      }
+      <p class="cd-ajuda" id="ajuda-anotacao">
+        Fica só neste celular. Não vai no PDF, a não ser que você escolha incluir em Exportar.
+      </p>
+    </section>
   </div>
 
-  <div class="cd-rodape">
+  <div class="cd-rodape" [class.rodape--solto]="focoNaAnotacao()">
     <div class="cd-rodape__interno">
       <div class="contagem">
-        <span class="contagem__total">{{ marcados() }} {{ marcados() === 1 ? 'marcado' : 'marcados' }}</span>
-        <span class="cd-ajuda">Salvo automaticamente</span>
+        <span class="contagem__total">{{ contagem() }}</span>
+        <span class="estado" [class.estado--erro]="estadoGravacao() === 'erro'">
+          @if (estadoGravacao() === 'erro') {
+            <cd-icone nome="alerta" [tamanho]="16" />
+          }
+          {{ textoEstado() }}
+        </span>
       </div>
       <button type="button" class="cd-botao cd-botao--primario" [disabled]="concluindo()" (click)="concluir()">
         Concluir
@@ -194,5 +225,16 @@
     [perigoso]="true"
     (cancelar)="desmarcando.set(null)"
     (confirmar)="confirmarDesmarcar()"
+  />
+
+  <cd-dialogo
+    [aberto]="confirmandoSaida()"
+    titulo="Sair sem salvar?"
+    mensagem="O que não foi salvo vai se perder. Se quiser, copie a anotação antes."
+    rotuloCancelar="Ficar"
+    rotuloConfirmar="Sair"
+    [perigoso]="true"
+    (cancelar)="responderSaida(false)"
+    (confirmar)="responderSaida(true)"
   />
 </main>
