@@ -19,10 +19,14 @@ import {
   SUBSECOES_HABILIDADES,
   buscarHabilidade,
   canonizarHabilidades,
+  explicacaoHabilidade,
   nomeHabilidade,
   type Habilidade,
 } from '@cartao/shared/models';
 import { buscarHabilidades, naOrdemDoCatalogo, normalizarBusca, type ResultadoBusca } from '@cartao/shared/domain';
+import { ExplicacaoHabilidadeBloco, idTituloExplicacao } from './explicacao-habilidade';
+import { Folha } from './folha';
+import { NgTemplateOutlet } from '@angular/common';
 import { Icone } from './icone';
 
 export interface AlternarHabilidade {
@@ -35,6 +39,9 @@ interface ItemMarcado {
   nome: string;
   idioma?: 'en';
 }
+
+/** A habilidade tem texto de explicação (sem ele: "Outra", legado, desconhecido → sem (?)). */
+const temExplicacao = (id: string) => !!explicacaoHabilidade(id);
 
 interface Grupo {
   /** `null` = parte do módulo sem subseção. */
@@ -90,14 +97,15 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
 
 /**
  * Habilidades do dia: busca pelo nome que a pessoa usa, "Marcadas hoje", abas dos 4 módulos e chips que marcam
- * com um toque. Cada chip é um item com o botão de marcar; o espaço à direita
- * fica para o botão de explicação (#16). Somente leitura: só as marcadas,
- * agrupadas por módulo.
+ * com um toque. Cada chip é um item com o botão de marcar e, ao lado, o (?)
+ * que abre a explicação numa folha (#30), sem marcar nada. Sem explicação, o
+ * espaço do (?) fica reservado. Somente leitura: só as marcadas, agrupadas por
+ * módulo, e o (?) continua ativo.
  */
 @Component({
   selector: 'cd-lista-habilidades',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icone],
+  imports: [NgTemplateOutlet, ExplicacaoHabilidadeBloco, Folha, Icone],
   styles: `
     :host {
       display: flex;
@@ -185,7 +193,23 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
     .item {
       display: flex;
       align-items: stretch;
-      gap: 8px;
+      gap: 4px;
+    }
+    /* Divisor entre marcar e (?): dois alvos, ao menos 8 px entre eles. */
+    .divisor {
+      flex-shrink: 0;
+      width: 1px;
+      margin: 6px 0;
+      background: var(--cd-divisor);
+    }
+    .explicar {
+      flex-shrink: 0;
+      align-self: center;
+      color: var(--cd-texto-suave);
+    }
+    .explicar--vazio {
+      width: 44px;
+      height: 44px;
     }
     .habilidade {
       flex: 1;
@@ -289,9 +313,17 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
     }
     .leitura li {
       padding-left: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 44px;
     }
   `,
   template: `
+    @if (editavel() || marcadasLista().length) {
+      <p class="cd-ajuda">Não lembra o que é? Toque no (?) ao lado do nome.</p>
+    }
     @if (editavel()) {
       <div class="busca">
         <label class="cd-rotulo-campo" [for]="uid + '-busca'">Buscar habilidade</label>
@@ -379,6 +411,10 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
                     </span>
                   </span>
                 </button>
+                <ng-container
+                  [ngTemplateOutlet]="explicar"
+                  [ngTemplateOutletContext]="{ $implicit: r.habilidade.id, nome: r.habilidade.nome }"
+                />
               </li>
             }
           </ul>
@@ -424,6 +460,10 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
                   </span>
                   <span [attr.lang]="h.idioma">{{ h.nome }}</span>
                 </button>
+                <ng-container
+                  [ngTemplateOutlet]="explicar"
+                  [ngTemplateOutletContext]="{ $implicit: h.id, nome: h.nome }"
+                />
               </li>
             }
           </ul>
@@ -437,7 +477,13 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
             <ul>
               @for (m of g.itens; track m.id) {
                 <li>
-                  · <span [attr.lang]="m.idioma">{{ m.nome }}</span>
+                  <span
+                    >· <span [attr.lang]="m.idioma">{{ m.nome }}</span></span
+                  >
+                  <ng-container
+                    [ngTemplateOutlet]="explicar"
+                    [ngTemplateOutletContext]="{ $implicit: m.id, nome: m.nome }"
+                  />
                 </li>
               }
             </ul>
@@ -447,6 +493,36 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
         }
       </div>
     }
+
+    <!-- (?): irmão do botão de marcar, nunca dentro dele nem de um fieldset desabilitado (RN8). -->
+    <ng-template #explicar let-id let-nome="nome">
+      <span class="divisor" aria-hidden="true"></span>
+      @if (temExplicacao(id)) {
+        <button
+          type="button"
+          class="cd-botao-icone explicar"
+          [attr.data-explicar]="id"
+          [attr.aria-label]="'O que é ' + nome + '?'"
+          (click)="abrirExplicacao(id)"
+        >
+          <cd-icone nome="ajuda" [tamanho]="20" />
+        </button>
+      } @else {
+        <span class="explicar explicar--vazio" aria-hidden="true"></span>
+      }
+    </ng-template>
+
+    <cd-folha
+      [aberta]="!!explicando()"
+      [rotuladoPor]="idTituloAberto()"
+      [devolverFocoA]="focoDeVolta"
+      (fechar)="fecharExplicacao()"
+    >
+      @if (explicando(); as id) {
+        <cd-explicacao-habilidade [habilidadeId]="id" />
+      }
+      <button cdFolhaRodape type="button" class="cd-botao cd-botao--largo" (click)="fecharExplicacao()">Fechar</button>
+    </cd-folha>
   `,
 })
 export class ListaHabilidades {
@@ -468,6 +544,25 @@ export class ListaHabilidades {
   readonly alternar = output<AlternarHabilidade>();
 
   protected readonly modulos = MODULOS_HABILIDADES;
+  protected readonly temExplicacao = temExplicacao;
+
+  /** Habilidade com a explicação aberta na folha. Abrir e fechar não grava nada nem emite `alternar`. */
+  protected readonly explicando = signal<string | null>(null);
+  /** Último (?) usado: se a lista for recriada, o foco volta a ele pelo id. */
+  private ultimoExplicado: string | null = null;
+  protected readonly idTituloAberto = computed(() => {
+    const id = this.explicando();
+    return id ? idTituloExplicacao(id) : undefined;
+  });
+  protected readonly focoDeVolta = (): HTMLElement | null => {
+    const id = this.ultimoExplicado;
+    if (!id) return null;
+    return (
+      [...this.host.nativeElement.querySelectorAll<HTMLElement>('[data-explicar]')].find(
+        (el) => el.dataset['explicar'] === id,
+      ) ?? null
+    );
+  };
   protected readonly modulo = signal(0);
   protected readonly marcadasTexto = marcadasTexto;
 
@@ -549,6 +644,20 @@ export class ListaHabilidades {
       if (top >= 0 && top <= visivel / 3) return;
       campo.scrollIntoView?.({ block: 'start' });
     }, 300);
+  }
+
+  /** Abre a folha com o foco no título. Toque duplo abre uma folha só. */
+  protected abrirExplicacao(id: string): void {
+    if (this.explicando() || !temExplicacao(id)) return;
+    this.ultimoExplicado = id;
+    this.explicando.set(id);
+    afterNextRender(() => this.host.nativeElement.ownerDocument.getElementById(idTituloExplicacao(id))?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  protected fecharExplicacao(): void {
+    this.explicando.set(null);
   }
 
   protected readonly leitura = computed(() => {
