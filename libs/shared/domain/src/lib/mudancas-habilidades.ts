@@ -7,6 +7,8 @@ export interface NomeNovo {
   para: string;
   /** Sigla lida em inglês (`lang="en"`). */
   idioma?: 'en';
+  /** Nome antigo lido em inglês: só quando o nome novo é sigla em inglês e os antigos também são siglas ("DEAR + MAN"). */
+  idiomaDe?: 'en';
 }
 
 export interface MudancasHabilidades {
@@ -24,7 +26,11 @@ export function mudancasHabilidades(modulos: typeof MODULOS_HABILIDADES = MODULO
   return {
     nomesNovos: habilidades
       .filter((h) => h.nomesAntigos?.length)
-      .map((h) => ({ de: (h.nomesAntigos ?? []).join(' + '), para: h.nome, idioma: h.idioma })),
+      .map((h) => {
+        const antigos = h.nomesAntigos ?? [];
+        const siglas = h.idioma === 'en' && antigos.every((n) => n === n.toLocaleUpperCase('pt-BR'));
+        return { de: antigos.join(' + '), para: h.nome, idioma: h.idioma, ...(siglas && { idiomaDe: 'en' as const }) };
+      }),
     novas: habilidades.filter((h) => h.nova),
   };
 }

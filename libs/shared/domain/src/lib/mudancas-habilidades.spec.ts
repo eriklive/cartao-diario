@@ -15,6 +15,13 @@ describe('mudancasHabilidades', () => {
     expect(mudancasHabilidades().nomesNovos[0].idioma).toBe('en');
   });
 
+  it('marca o nome antigo em inglês só quando ele também é sigla', () => {
+    const porNome = new Map(mudancasHabilidades().nomesNovos.map((n) => [n.para, n]));
+    expect(porNome.get('DEAR MAN')?.idiomaDe).toBe('en');
+    expect(porNome.get('IMPROVE')?.idiomaDe).toBeUndefined();
+    expect(porNome.get('Dialética')?.idiomaDe).toBeUndefined();
+  });
+
   it('lista as 6 habilidades novas', () => {
     expect(mudancasHabilidades().novas.map((h) => h.nome)).toEqual([
       'Bondade amorosa',

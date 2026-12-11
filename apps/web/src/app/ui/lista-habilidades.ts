@@ -6,10 +6,12 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import {
@@ -253,9 +255,6 @@ function itemResultado({ habilidade, motivo, termo }: ResultadoBusca): ItemResul
       position: absolute;
       right: 4px;
     }
-    .busca__contagem:empty {
-      display: none;
-    }
     .resultados {
       display: flex;
       flex-direction: column;
@@ -455,6 +454,7 @@ export class ListaHabilidades {
   private readonly injector = inject(Injector);
   private readonly campo = viewChild<ElementRef<HTMLInputElement>>('campo');
   private temporizador: ReturnType<typeof setTimeout> | undefined;
+  private temporizadorCampo: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly uid = `cd-habilidades-${proximoId++}`;
 
@@ -463,6 +463,8 @@ export class ListaHabilidades {
   readonly editavel = input(true);
   /** "hoje" ou "neste dia". */
   readonly rotuloDia = input<'hoje' | 'neste dia'>('hoje');
+  /** Data do dia. As setas reaproveitam a página e esta lista; ao mudar, a busca volta vazia. */
+  readonly data = input<string>();
   readonly alternar = output<AlternarHabilidade>();
 
   protected readonly modulos = MODULOS_HABILIDADES;
@@ -490,7 +492,20 @@ export class ListaHabilidades {
   protected readonly anuncio = signal('');
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.temporizador));
+    inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.temporizador);
+      clearTimeout(this.temporizadorCampo);
+    });
+    effect(() => {
+      this.data();
+      untracked(() => this.zerarBusca());
+    });
+  }
+
+  private zerarBusca(): void {
+    clearTimeout(this.temporizador);
+    this.busca.set('');
+    this.anuncio.set('');
   }
 
   protected digitar(texto: string): void {
@@ -508,9 +523,7 @@ export class ListaHabilidades {
 
   /** Limpa a busca: as abas voltam na aba em que a pessoa estava e o foco vai ao campo. */
   protected limparBusca(): void {
-    clearTimeout(this.temporizador);
-    this.busca.set('');
-    this.anuncio.set('');
+    this.zerarBusca();
     this.campo()?.nativeElement.focus();
   }
 
@@ -529,7 +542,8 @@ export class ListaHabilidades {
   protected mostrarCampo(): void {
     const campo = this.campo()?.nativeElement;
     if (!campo) return;
-    setTimeout(() => {
+    clearTimeout(this.temporizadorCampo);
+    this.temporizadorCampo = setTimeout(() => {
       const visivel = window.visualViewport?.height ?? window.innerHeight;
       const { top } = campo.getBoundingClientRect();
       if (top >= 0 && top <= visivel / 3) return;

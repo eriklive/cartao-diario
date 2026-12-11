@@ -93,7 +93,8 @@
     <ul class="mudancas__lista">
       @for (n of mudancas.nomesNovos; track n.para) {
         <li>
-          {{ n.de }} <span aria-hidden="true">→</span><span class="cd-visualmente-oculto">virou</span>
+          <span [attr.lang]="n.idiomaDe">{{ n.de }}</span> <span aria-hidden="true">→</span
+          ><span class="cd-visualmente-oculto">virou</span>
           <span [attr.lang]="n.idioma">{{ n.para }}</span>
         </li>
       }

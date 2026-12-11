@@ -323,6 +323,27 @@ test.describe('habilidades e H do dia', () => {
     await expect(page.getByText('Marcadas hoje (2)')).toBeVisible();
   });
 
+  test('a busca volta vazia ao trocar de dia pelas setas, e a região da contagem fica sempre renderizada', async ({
+    page,
+  }) => {
+    await page.goto('./dia/2026-10-18');
+    const campo = page.getByRole('searchbox', { name: 'Buscar habilidade' });
+    const contagem = page.locator('.busca__contagem');
+    // A região viva existe e está no layout antes de receber texto.
+    await expect(contagem).toHaveAttribute('aria-live', 'polite');
+    await expect(contagem).not.toHaveCSS('display', 'none');
+    await campo.fill('tip');
+    await expect(contagem).toHaveText('1 habilidade encontrada');
+    await expect(page.getByRole('group', { name: 'Módulos de habilidades' })).toBeHidden();
+
+    await page.getByRole('button', { name: 'Dia anterior' }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-10-17$/);
+    await expect(campo).toHaveValue('');
+    await expect(contagem).toHaveText('');
+    await expect(contagem).not.toHaveCSS('display', 'none');
+    await expect(page.getByRole('group', { name: 'Módulos de habilidades' })).toBeVisible();
+  });
+
   test('busca sem resultado mostra o cartão e "Limpar busca" devolve as abas e o foco', async ({ page }) => {
     await page.goto('./dia/2026-10-18');
     const campo = page.getByRole('searchbox', { name: 'Buscar habilidade' });
