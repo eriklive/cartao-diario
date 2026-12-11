@@ -49,6 +49,11 @@ export const appRoutes: Route[] = [
             loadComponent: () => import('./features/ajustes/ajustes').then((m) => m.AjustesPagina),
           },
           {
+            path: 'habilidades',
+            title: 'Guia de habilidades',
+            loadComponent: () => import('./features/habilidades/habilidades').then((m) => m.HabilidadesPagina),
+          },
+          {
             path: 'ajustes/comportamentos',
             title: 'Meus comportamentos',
             loadComponent: () => import('./features/ajustes/comportamentos').then((m) => m.ComportamentosPagina),

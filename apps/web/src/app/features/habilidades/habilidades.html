@@ -1,0 +1,69 @@
+<main class="cd-tela">
+  <cd-cabecalho titulo="Guia de habilidades" voltarPara="/hoje" [voltarNoHistorico]="true" rotuloVoltar="Voltar">
+    O que é cada uma, em poucas palavras.
+  </cd-cabecalho>
+
+  <div class="cd-conteudo cd-conteudo--com-nav guia">
+    <p class="cd-ajuda">{{ aviso }}</p>
+
+    @for (m of guia; track m.id) {
+      <section class="modulo" [attr.aria-labelledby]="'modulo-' + m.id">
+        <h2 class="modulo__titulo" [id]="'modulo-' + m.id">{{ m.nome }}</h2>
+        @if (m.frase) {
+          <p class="cd-ajuda">{{ m.frase }}</p>
+        }
+        @if (m.habilidades.length) {
+          <ng-container *ngTemplateOutlet="lista; context: { $implicit: m.habilidades, nivel: 3 }" />
+        }
+        @for (s of m.subsecoes; track s.id) {
+          <h3 class="subsecao__titulo">{{ s.nome }}</h3>
+          @if (s.frase) {
+            <p class="cd-ajuda">{{ s.frase }}</p>
+          }
+          <ng-container *ngTemplateOutlet="lista; context: { $implicit: s.habilidades, nivel: 4 }" />
+        }
+      </section>
+    }
+
+    <p class="cd-ajuda fonte">
+      {{ fonte.antes }}<i>{{ fonte.obra }}</i
+      >{{ fonte.depois }}
+    </p>
+  </div>
+</main>
+
+<ng-template #lista let-habilidades let-nivel="nivel">
+  <ul class="cd-lista sanfonas">
+    @for (h of habilidades; track h.id) {
+      <li class="sanfona" [class.sanfona--aberta]="abertas().has(h.id)">
+        @if (nivel === 4) {
+          <h4 class="sanfona__titulo">
+            <ng-container *ngTemplateOutlet="botao; context: { $implicit: h }" />
+          </h4>
+        } @else {
+          <h3 class="sanfona__titulo">
+            <ng-container *ngTemplateOutlet="botao; context: { $implicit: h }" />
+          </h3>
+        }
+        <div class="sanfona__corpo" [id]="'explicacao-' + idSeguro(h.id)" [hidden]="!abertas().has(h.id)">
+          @if (abertas().has(h.id)) {
+            <cd-explicacao-habilidade [habilidadeId]="h.id" [mostrarCabecalho]="false" />
+          }
+        </div>
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<ng-template #botao let-h>
+  <button
+    type="button"
+    class="sanfona__botao"
+    [attr.aria-expanded]="abertas().has(h.id)"
+    [attr.aria-controls]="'explicacao-' + idSeguro(h.id)"
+    (click)="alternar(h.id)"
+  >
+    <span class="sanfona__nome" [attr.lang]="h.idioma ?? null">{{ h.nome }}</span>
+    <cd-icone class="sanfona__seta" nome="avancar" [tamanho]="18" />
+  </button>
+</ng-template>
