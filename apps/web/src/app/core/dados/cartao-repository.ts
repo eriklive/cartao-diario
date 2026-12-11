@@ -32,4 +32,11 @@ export abstract class CartaoRepository {
   abstract salvar(mudancas: Mudancas): Promise<void>;
   /** Restauração de backup: apaga tudo e grava `dados`, atomicamente. */
   abstract substituirTudo(dados: Dados): Promise<void>;
+  /**
+   * Chamado quando esta aba não pode mais usar os dados até recarregar (outra
+   * janela abriu uma versão mais nova do banco). Padrão: nunca acontece.
+   */
+  escutarDesatualizado(_fn: () => void): Inscricao {
+    return { unsubscribe: () => undefined };
+  }
 }

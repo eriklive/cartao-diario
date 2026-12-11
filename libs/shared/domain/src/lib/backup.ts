@@ -36,6 +36,18 @@ function canonizarItens(lista: unknown): unknown {
 }
 
 /**
+ * Aviso único de nomes (UX 4.9): fica `pendente` quando a pessoa já tinha
+ * registros (lápides contam: ela viu os nomes antigos) e o campo está vazio.
+ * Mesmo critério na migração do backup e no upgrade do banco do aparelho.
+ */
+export function precisaAvisoNomes(
+  perfil: { avisoNomesHabilidades?: unknown } | null | undefined,
+  quantidadeRegistros: number,
+): boolean {
+  return !!perfil && quantidadeRegistros > 0 && perfil.avisoNomesHabilidades === undefined;
+}
+
+/**
  * 1 → 2: H e habilidades passam a ser do dia (os campos dos registros viram legado,
  * mantidos como estão), DEAR e MAN viram DEAR MAN e, se já havia registros,
  * o aviso único de nomes fica pendente.
@@ -45,7 +57,7 @@ function migrar1para2(bruto: Bruto): Bruto {
   if (!ehObjeto(dados)) return bruto;
   const registros = dados['registros'];
   const perfil = dados['perfil'];
-  const temRegistros = Array.isArray(registros) && registros.length > 0;
+  const quantidade = Array.isArray(registros) ? registros.length : 0;
   return {
     ...bruto,
     dados: {
@@ -53,7 +65,7 @@ function migrar1para2(bruto: Bruto): Bruto {
       registros: canonizarItens(registros),
       dias: canonizarItens(dados['dias']),
       perfil:
-        temRegistros && ehObjeto(perfil) && perfil['avisoNomesHabilidades'] === undefined
+        ehObjeto(perfil) && precisaAvisoNomes(perfil, quantidade)
           ? { ...perfil, avisoNomesHabilidades: 'pendente' }
           : perfil,
     },

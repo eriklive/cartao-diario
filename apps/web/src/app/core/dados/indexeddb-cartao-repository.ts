@@ -1,8 +1,42 @@
-import Dexie, { type EntityTable, type Table } from 'dexie';
-import type { Comportamento, Dados, Dia, Fechamento, Perfil, Registro } from '@cartao/shared/models';
-import { CartaoRepository, type Mudancas, type Observavel } from './cartao-repository';
+import Dexie, { type EntityTable, type Table, type Transaction } from 'dexie';
+import {
+  canonizarHabilidades,
+  type Comportamento,
+  type Dados,
+  type Dia,
+  type Fechamento,
+  type Perfil,
+  type Registro,
+} from '@cartao/shared/models';
+import { precisaAvisoNomes } from '@cartao/shared/domain';
+import { CartaoRepository, type Inscricao, type Mudancas, type Observavel } from './cartao-repository';
 
 const CHAVE_PERFIL = 'perfil';
+
+/** Índices da versão 1. Nunca altere uma versão publicada. */
+export const ESQUEMA_V1 = {
+  perfil: '',
+  comportamentos: 'id, tipo',
+  dias: 'data',
+  registros: '[data+comportamentoId], data, comportamentoId',
+  fechamentos: 'semanaInicio',
+} as const;
+
+function canonizarCampo(item: { habilidades?: unknown }): void {
+  const h = item.habilidades;
+  if (Array.isArray(h) && h.every((x) => typeof x === 'string')) item.habilidades = canonizarHabilidades(h);
+}
+
+/** Upgrade 1 → 2, idempotente. Nada é apagado: só os ids DEAR/MAN mudam. */
+async function migrarParaV2(tx: Transaction): Promise<void> {
+  await tx.table('registros').toCollection().modify(canonizarCampo);
+  await tx.table('dias').toCollection().modify(canonizarCampo);
+  const perfil: Perfil | undefined = await tx.table('perfil').get(CHAVE_PERFIL);
+  // Mesmo critério do backup 1 → 2: registros com lápide também contam.
+  if (precisaAvisoNomes(perfil, await tx.table('registros').count())) {
+    await tx.table('perfil').put({ ...perfil, avisoNomesHabilidades: 'pendente' }, CHAVE_PERFIL);
+  }
+}
 
 export class BancoCartao extends Dexie {
   perfil!: Table<Perfil, string>;
@@ -14,13 +48,33 @@ export class BancoCartao extends Dexie {
   constructor(nome = 'cartao-diario') {
     super(nome);
     // Novas versões entram aqui com .upgrade(); nunca altere uma versão publicada.
-    this.version(1).stores({
-      perfil: '',
-      comportamentos: 'id, tipo',
-      dias: 'data',
-      registros: '[data+comportamentoId], data, comportamentoId',
-      fechamentos: 'semanaInicio',
+    this.version(1).stores(ESQUEMA_V1);
+    // 2: DEAR e MAN viram DEAR MAN e, se já havia registros, o aviso de nomes fica pendente.
+    // Índices iguais aos da 1: a versão existe pelo upgrade.
+    this.version(2).stores(ESQUEMA_V1).upgrade(migrarParaV2);
+
+    // Outra aba abriu uma versão mais nova: fecha para não travar o upgrade dela.
+    this.on('versionchange', () => {
+      this.close();
+      this.avisarDesatualizado();
     });
+    // Esta aba quer subir a versão, mas outra (antiga) não fechou o banco.
+    this.on('blocked', (evento) => {
+      console.warn('Atualização do banco bloqueada por outra aba aberta', evento);
+      this.avisarDesatualizado();
+    });
+  }
+
+  private readonly aoDesatualizar = new Set<() => void>();
+
+  /** Avisa quando esta aba não pode mais usar o banco até recarregar. */
+  escutarDesatualizado(fn: () => void): Inscricao {
+    this.aoDesatualizar.add(fn);
+    return { unsubscribe: () => this.aoDesatualizar.delete(fn) };
+  }
+
+  private avisarDesatualizado(): void {
+    for (const fn of this.aoDesatualizar) fn();
   }
 
   get tabelas() {
@@ -58,6 +112,10 @@ export class IndexedDbCartaoRepository extends CartaoRepository {
         };
       },
     };
+  }
+
+  override escutarDesatualizado(fn: () => void): Inscricao {
+    return this.banco.escutarDesatualizado(fn);
   }
 
   override async lerTudo(): Promise<Dados> {
