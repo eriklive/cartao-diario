@@ -1,4 +1,4 @@
-import type { DataLocal } from '@cartao/shared/models';
+import { JANELA_EDICAO_DIAS, type DataLocal } from '@cartao/shared/models';
 
 /*
  * Datas de calendário são strings `AAAA-MM-DD`. As contas são feitas em UTC
@@ -97,12 +97,22 @@ export function maiorData(a: DataLocal, b: DataLocal): DataLocal {
   return a >= b ? a : b;
 }
 
+/** Último dia em que `data` ainda pode ser editada: `data` + janela de edição (6 dias). */
+export function ultimoDiaEditavel(data: DataLocal): DataLocal {
+  return somarDias(data, JANELA_EDICAO_DIAS);
+}
+
 /* Formatação pt-BR */
 
 /** "18 out" */
 export function formatarDiaMes(data: DataLocal): string {
   const [, m, d] = partes(data);
   return `${d} ${NOMES_MESES[m - 1].slice(0, 3)}`;
+}
+
+/** "qua, 14 dez" (no meio de uma frase) */
+export function formatarDiaCurto(data: DataLocal): string {
+  return `${NOMES_DIAS_CURTOS[diaDaSemana(data)].toLowerCase()}, ${formatarDiaMes(data)}`;
 }
 
 /** "18 de outubro" */

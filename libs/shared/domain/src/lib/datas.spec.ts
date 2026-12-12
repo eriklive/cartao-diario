@@ -5,6 +5,7 @@ import {
   fimDaSemana,
   formatarDataLonga,
   formatarDataNumerica,
+  formatarDiaCurto,
   formatarPeriodoCurto,
   formatarPeriodoLongo,
   inicioDaSemana,
@@ -13,6 +14,7 @@ import {
   paraDataLocal,
   semanaIso,
   somarDias,
+  ultimoDiaEditavel,
 } from './datas';
 
 describe('datas', () => {
@@ -69,5 +71,16 @@ describe('datas', () => {
     expect(formatarPeriodoLongo('2026-10-12', '2026-10-18')).toBe('12 a 18 de outubro de 2026');
     expect(juntarLista(['terça'])).toBe('terça');
     expect(juntarLista(['segunda', 'terça', 'quarta'])).toBe('segunda, terça e quarta');
+  });
+
+  it('último dia editável é a data mais a janela de 6 dias, atravessando mês e ano', () => {
+    expect(ultimoDiaEditavel('2026-12-08')).toBe('2026-12-14');
+    expect(ultimoDiaEditavel('2026-10-18')).toBe('2026-10-24');
+    expect(ultimoDiaEditavel('2026-12-28')).toBe('2027-01-03');
+  });
+
+  it('formata o dia curto para o meio da frase', () => {
+    expect(formatarDiaCurto('2026-12-14')).toBe('seg, 14 dez');
+    expect(formatarDiaCurto('2026-10-24')).toBe('sáb, 24 out');
   });
 });
