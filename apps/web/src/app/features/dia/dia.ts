@@ -11,6 +11,7 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -24,6 +25,7 @@ import {
   estaOculto,
   estadoDaLinha,
   exigeApoio,
+  formatarDataLonga,
   formatarDiaCurto,
   formatarDiaMes,
   incompletasDoDia,
@@ -49,7 +51,14 @@ import { Folha } from '../../ui/folha';
 import { Icone } from '../../ui/icone';
 import { corIntensidade } from '../../ui/intensidade';
 import { ListaHabilidades, type AlternarHabilidade } from '../../ui/lista-habilidades';
+import { DiaLeitura } from './dia-leitura';
 import { GravacaoDoDia, type EstadoGravacao } from './gravacao-do-dia';
+
+/** Edição na janela (hoje e até 6 dias atrás); leitura fora dela. */
+export type ModoDoDia = 'edicao' | 'leitura';
+
+/** Aviso quando a página aberta sai da janela de edição (virada do dia). */
+export const AVISO_SAIU_DA_JANELA = 'Este dia saiu do período de edição. O que você escreveu foi salvo.';
 
 /** Mudança ainda não gravada (estado otimista), para o dia da URL. */
 interface Pendente<T> {
@@ -121,7 +130,7 @@ export const idImpulso = (comportamentoId: string) => `impulso-${comportamentoId
 @Component({
   selector: 'cd-dia',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ApoioDestaque, Dialogo, EscalaUso, Folha, Icone, ListaHabilidades],
+  imports: [RouterLink, ApoioDestaque, DiaLeitura, Dialogo, EscalaUso, Folha, Icone, ListaHabilidades],
   providers: [GravacaoDoDia],
   templateUrl: './dia.html',
   styleUrl: './dia.scss',
@@ -148,10 +157,38 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     const sufixo = distancia === 0 ? ' · hoje' : distancia === 1 ? ' · ontem' : '';
     return `${NOMES_DIAS[diaDaSemana(d)]}, ${formatarDiaMes(d)}${sufixo}`;
   });
-  protected readonly titulo = computed(() => tituloDoDia(this.data(), this.hoje()));
+  /** Pela data e por hoje: como `hoje` é um sinal, a virada do dia muda o modo sozinha. */
+  private readonly modoDaData = computed<ModoDoDia>(() =>
+    podeEditarDia(this.data(), this.hoje()) ? 'edicao' : 'leitura',
+  );
+  /**
+   * Modo mostrado. Quando o dia aberto sai da janela (virada do dia), a página
+   * continua em edição até a anotação pendente ser gravada; só então passa a
+   * leitura, com aviso (RN18). Trocando de data, segue o modo da data na hora.
+   */
+  protected readonly modo = linkedSignal<{ data: string; modo: ModoDoDia }, ModoDoDia>({
+    source: () => ({ data: this.data(), modo: this.modoDaData() }),
+    computation: (atual, anterior) =>
+      anterior && anterior.source.data === atual.data && anterior.value === 'edicao' && atual.modo === 'leitura'
+        ? 'edicao'
+        : atual.modo,
+  });
+  private saindoDaJanela = false;
+  private readonly tituloH1 = viewChild<ElementRef<HTMLElement>>('tituloH1');
+
+  protected readonly titulo = computed(() => {
+    const d = this.data();
+    if (this.modo() === 'edicao') return tituloDoDia(d, this.hoje());
+    const ano = d.slice(0, 4);
+    return ano === this.hoje().slice(0, 4) ? formatarDataLonga(d) : `${formatarDataLonga(d)} de ${ano}`;
+  });
   protected readonly ehPassado = computed(() => this.data() < this.hoje());
   protected readonly editavelAte = computed(() => formatarDiaCurto(ultimoDiaEditavel(this.data())));
-  protected readonly podeVoltar = computed(() => podeEditarDia(somarDias(this.data(), -1), this.hoje()));
+  /** Na janela, até 6 dias atrás; fora dela, até o começo do diário. */
+  protected readonly podeVoltar = computed(() => {
+    const anterior = somarDias(this.data(), -1);
+    return podeEditarDia(anterior, this.hoje()) || anterior >= this.store.primeiroDia();
+  });
   protected readonly podeAvancar = computed(() => this.data() < this.hoje());
   protected readonly podeAdicionarAlvo = this.store.podeAdicionarAlvo;
 
@@ -265,6 +302,11 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
         else this.fecharFalha();
       });
     });
+    // O dia aberto saiu da janela: grava o que estava pendente e só então passa a leitura.
+    effect(() => {
+      if (this.modo() !== 'edicao' || this.modoDaData() !== 'leitura') return;
+      untracked(() => void this.sairDaJanela());
+    });
     inject(DestroyRef).onDestroy(() => {
       this.fecharApagada();
       this.fecharFalha();
@@ -275,6 +317,31 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     const id = this.c();
     if (id) this.irParaLinha(id);
     if (this.novo() === '1') void this.abrirNovoPeloLink();
+  }
+
+  private async sairDaJanela(): Promise<void> {
+    if (this.saindoDaJanela) return;
+    this.saindoDaJanela = true;
+    const data = this.data();
+    try {
+      await this.gravacao.descarregar();
+    } finally {
+      this.saindoDaJanela = false;
+    }
+    if (this.data() !== data || this.modoDaData() !== 'leitura') return;
+    this.folhaNovo.set(false);
+    this.desmarcando.set(null);
+    this.focoNaAnotacao.set(false);
+    this.modo.set('leitura');
+    this.avisos.info(AVISO_SAIU_DA_JANELA);
+    // O campo em foco saiu da tela: o foco vai para o título, não se perde no corpo da página.
+    afterNextRender(
+      () => {
+        const ativo = this.documento.activeElement;
+        if (!ativo || ativo === this.documento.body) this.tituloH1()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /** `?novo=1` sai da URL (recarregar não reabre) e a folha abre, se ainda couber um alvo. */
@@ -288,7 +355,7 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   }
 
   abrirNovo(): void {
-    if (!this.podeAdicionarAlvo()) return;
+    if (!this.podeAdicionarAlvo() || this.modo() !== 'edicao') return;
     this.nomeNovo.set('');
     this.erroNovo.set('');
     this.folhaNovo.set(true);

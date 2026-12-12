@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { Route, Router } from '@angular/router';
-import { confirmarSaida, exigeConfiguracao, exigeDiaEditavel, exigeSemConfiguracao } from './core/guardas';
+import { confirmarSaida, exigeConfiguracao, exigeDiaValido, exigeSemConfiguracao } from './core/guardas';
 
 export const appRoutes: Route[] = [
   {
@@ -63,7 +63,7 @@ export const appRoutes: Route[] = [
       {
         path: 'dia/:data',
         title: 'Página do dia',
-        canActivate: [exigeDiaEditavel],
+        canActivate: [exigeDiaValido],
         canDeactivate: [confirmarSaida],
         loadComponent: () => import('./features/dia/dia').then((m) => m.DiaPagina),
       },
