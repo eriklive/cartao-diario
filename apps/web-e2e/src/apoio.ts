@@ -74,3 +74,71 @@ export async function verificarAcessibilidade(pagina: Page): Promise<void> {
   const graves = resultado.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   expect(graves.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
+
+export interface RegistroSemeado {
+  data: string;
+  /** Nome do comportamento como aparece na tela (ex.: "Me ferir"). */
+  nome: string;
+  intensidade: number | null;
+  seguiu: boolean | null;
+}
+
+export interface DiaSemeado {
+  data: string;
+  concluido?: boolean;
+  usoHabilidade?: number | null;
+  habilidades?: string[];
+  anotacao?: string;
+}
+
+/**
+ * Grava registros e dias direto no IndexedDB (como o app grava) e recarrega a
+ * página. Serve para montar semanas ou anos de uso sem passar pela tela.
+ */
+export async function semear(
+  pagina: Page,
+  dados: { registros?: RegistroSemeado[]; dias?: DiaSemeado[] },
+): Promise<void> {
+  await pagina.evaluate(async ({ registros = [], dias = [] }) => {
+    const db = await new Promise<IDBDatabase>((ok, falha) => {
+      const req = indexedDB.open('cartao-diario');
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => falha(req.error);
+    });
+    const comportamentos = await new Promise<{ id: string; nome: string }[]>((ok) => {
+      const req = db.transaction('comportamentos').objectStore('comportamentos').getAll();
+      req.onsuccess = () => ok(req.result as { id: string; nome: string }[]);
+    });
+    const t = '2026-10-18T12:00:00.000Z';
+    const tx = db.transaction(['registros', 'dias'], 'readwrite');
+    for (const r of registros) {
+      const comportamentoId = comportamentos.find((c) => c.nome === r.nome)?.id;
+      if (!comportamentoId) throw new Error(`comportamento ${r.nome} não existe`);
+      tx.objectStore('registros').put({
+        data: r.data,
+        comportamentoId,
+        intensidade: r.intensidade,
+        seguiu: r.seguiu,
+        criadoEm: t,
+        atualizadoEm: t,
+      });
+    }
+    for (const d of dias) {
+      tx.objectStore('dias').put({
+        data: d.data,
+        criadoEm: t,
+        atualizadoEm: t,
+        ...(d.concluido ? { concluidoEm: t } : {}),
+        ...(d.usoHabilidade !== undefined ? { usoHabilidade: d.usoHabilidade } : {}),
+        ...(d.habilidades ? { habilidades: d.habilidades } : {}),
+        ...(d.anotacao !== undefined ? { anotacao: d.anotacao } : {}),
+      });
+    }
+    await new Promise((ok, falha) => {
+      tx.oncomplete = ok;
+      tx.onerror = () => falha(tx.error);
+    });
+    db.close();
+  }, dados);
+  await pagina.reload();
+}

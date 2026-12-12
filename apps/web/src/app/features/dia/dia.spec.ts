@@ -615,3 +615,75 @@ describe('DiaPagina (anotação do dia)', () => {
     expect(await sair).toBe(true);
   });
 });
+
+describe('DiaPagina (modo leitura)', () => {
+  const esperar = async (fixture: { whenStable(): Promise<unknown> }, ms = 30) => {
+    await new Promise((r) => setTimeout(r, ms));
+    await fixture.whenStable();
+  };
+
+  it('dia fora da janela abre em leitura: título com a data, sem rodapé, sem Concluir e sem controles de edição', async () => {
+    const { el } = await montar({ data: '2026-10-08' });
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Quinta, 8 de outubro');
+    expect(el.querySelector('cd-dia-leitura')).not.toBeNull();
+    expect(el.querySelector('.cd-rodape')).toBeNull();
+    expect(el.querySelector('#campo-anotacao')).toBeNull();
+    expect(el.querySelector('.marca')).toBeNull();
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent?.includes('Concluir'))).toBe(false);
+    expect(el.textContent).not.toContain('Você está editando um dia anterior');
+    expect(el.textContent).toContain('Só para leitura. Dava para editar até 14 out.');
+  });
+
+  it('em leitura, ‹ vai até o começo do diário e › segue até hoje', async () => {
+    const { fixture, el, store } = await montar({ data: '2026-10-08' });
+    const anterior = () => el.querySelector<HTMLButtonElement>('[aria-label="Dia anterior"]');
+    const proximo = () => el.querySelector<HTMLButtonElement>('[aria-label="Próximo dia"]');
+    // Começo do diário em 18 out: 7 out fica antes dele.
+    expect(anterior()?.disabled).toBe(true);
+    expect(proximo()?.disabled).toBe(false);
+
+    await store.concluirDia('2026-10-01');
+    await fixture.whenStable();
+    expect(store.primeiroDia()).toBe('2026-10-01');
+    expect(anterior()?.disabled).toBe(false);
+
+    fixture.componentRef.setInput('data', '2026-10-01');
+    await fixture.whenStable();
+    expect(anterior()?.disabled).toBe(true);
+  });
+
+  it('a virada do dia tira o dia da janela: grava o texto que estava sendo digitado e passa a leitura com aviso', async () => {
+    const { fixture, el, store } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    const campo = el.querySelector<HTMLTextAreaElement>('#campo-anotacao') as HTMLTextAreaElement;
+    campo.focus();
+    campo.value = 'Escrevendo perto da meia-noite.';
+    campo.dispatchEvent(new Event('input'));
+    // Antes do intervalo da gravação, o dia sai da janela.
+    (TestBed.inject(Relogio) as unknown as RelogioFalso).hoje.set('2026-10-25');
+    await esperar(fixture);
+
+    expect(store.indice().diasPorData.get(DATA)?.anotacao).toBe('Escrevendo perto da meia-noite.');
+    expect(el.querySelector('#campo-anotacao')).toBeNull();
+    expect(el.querySelector('cd-dia-leitura .anotacao')?.textContent).toBe('Escrevendo perto da meia-noite.');
+    expect(avisos.lista().map((a) => a.texto)).toContain(
+      'Este dia saiu do período de edição. O que você escreveu foi salvo.',
+    );
+    expect(document.activeElement).toBe(el.querySelector('h1'));
+  });
+
+  it('a virada com o dia ainda na janela não muda o modo: continua gravando na data da rota', async () => {
+    const { fixture, el, store } = await montar();
+    (TestBed.inject(Relogio) as unknown as RelogioFalso).hoje.set('2026-10-19');
+    await esperar(fixture);
+    expect(el.querySelector('cd-dia-leitura')).toBeNull();
+    const campo = el.querySelector<HTMLTextAreaElement>('#campo-anotacao') as HTMLTextAreaElement;
+    campo.focus();
+    campo.value = 'Depois da meia-noite.';
+    campo.dispatchEvent(new Event('input'));
+    campo.blur();
+    await esperar(fixture);
+    expect(store.indice().diasPorData.get(DATA)?.anotacao).toBe('Depois da meia-noite.');
+    expect(store.indice().diasPorData.get('2026-10-19')).toBeUndefined();
+  });
+});
