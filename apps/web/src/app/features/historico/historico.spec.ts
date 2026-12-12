@@ -5,7 +5,9 @@ import { CartaoRepository } from '../../core/dados/cartao-repository';
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from '../../core/dados/indexeddb-cartao-repository';
 import { Relogio } from '../../core/relogio';
-import { HistoricoPagina, textoHabilidades } from './historico';
+import type { Dados } from '@cartao/shared/models';
+import { somarDias } from '@cartao/shared/domain';
+import { HistoricoPagina, anuncioDeCarga, textoHabilidades } from './historico';
 
 /** Quinta, 22 de outubro de 2026. */
 const HOJE = '2026-10-22';
@@ -159,5 +161,134 @@ describe('HistoricoPagina', () => {
     );
     await fixture.whenStable();
     expect(el.textContent).toContain('Me validar 3 · agiu');
+  });
+});
+
+describe('anuncioDeCarga', () => {
+  it('conta as semanas e avisa quando chegou ao começo', () => {
+    expect(anuncioDeCarga(4, false)).toBe('Mais 4 semanas carregadas.');
+    expect(anuncioDeCarga(1, false)).toBe('Mais 1 semana carregada.');
+    expect(anuncioDeCarga(2, true)).toBe('Mais 2 semanas carregadas. Este é o começo do seu diário.');
+  });
+});
+
+describe('HistoricoPagina (carga por partes)', () => {
+  it('com 10 semanas mostra 4, depois 8, depois 10; anuncia, leva o foco ao primeiro grupo novo e o botão some no fim', async () => {
+    const { el, fixture } = await montar(async (store, id) => {
+      // Uma segunda-feira com registro em cada uma das 10 semanas (19 out para trás).
+      for (let i = 0; i < 10; i++) {
+        await store.salvarResposta(somarDias('2026-10-19', -7 * i), id('Me ferir'), { intensidade: 1, seguiu: false });
+      }
+    });
+    const titulos = () => [...el.querySelectorAll('section.semana h2')].map((h) => texto(h));
+    const botao = () =>
+      [...el.querySelectorAll('button')].find((b) => texto(b) === 'Mostrar semanas anteriores') as
+        | HTMLButtonElement
+        | undefined;
+    const anuncio = () => texto(el.querySelector('[aria-live="polite"]'));
+    const tocar = async () => {
+      botao()?.click();
+      await new Promise((r) => setTimeout(r));
+      await fixture.whenStable();
+    };
+
+    expect(titulos()).toHaveLength(4);
+    expect(el.textContent).not.toContain('Começo do seu diário');
+
+    await tocar();
+    expect(titulos()).toHaveLength(8);
+    expect(anuncio()).toBe('Mais 4 semanas carregadas.');
+    expect(document.activeElement?.textContent?.trim()).toBe(titulos()[4]);
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+
+    await tocar();
+    expect(titulos()).toHaveLength(10);
+    expect(anuncio()).toBe('Mais 2 semanas carregadas. Este é o começo do seu diário.');
+    expect(document.activeElement?.textContent?.trim()).toBe(titulos()[8]);
+    expect(botao()).toBeUndefined();
+    expect(texto(el.querySelector('.comeco'))).toBe('Começo do seu diário: 17 ago 2026.');
+    // O fim vem antes do CVV.
+    const comeco = el.querySelector('.comeco') as Element;
+    const cvv = el.querySelector('cd-apoio-cvv') as Element;
+    expect(comeco.compareDocumentPosition(cvv) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+/** Repositório que falha nas primeiras `falhas` leituras e depois funciona, vazio e configurado. */
+class RepositorioInstavel extends CartaoRepository {
+  leituras = 0;
+  constructor(private falhas: number) {
+    super();
+  }
+  observar() {
+    return {
+      subscribe: (o: { next?: (d: Dados) => void; error?: (e: unknown) => void }) => {
+        const falha = this.leituras++ < this.falhas;
+        queueMicrotask(() =>
+          falha
+            ? o.error?.(new Error('IndexedDB indisponível'))
+            : o.next?.({ perfil: null, comportamentos: [], dias: [], registros: [], fechamentos: [] }),
+        );
+        return { unsubscribe: () => undefined };
+      },
+    };
+  }
+  lerTudo(): Promise<Dados> {
+    return Promise.reject(new Error('não usado'));
+  }
+  salvar(): Promise<void> {
+    return Promise.resolve();
+  }
+  substituirTudo(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+describe('HistoricoPagina (erro de leitura)', () => {
+  async function montarComFalhas(falhas: number) {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: CartaoRepository, useValue: new RepositorioInstavel(falhas) },
+        { provide: Relogio, useClass: RelogioFalso },
+      ],
+    });
+    const store = TestBed.inject(CartaoStore);
+    await store.aguardarCarga();
+    const fixture = TestBed.createComponent(HistoricoPagina);
+    await fixture.whenStable();
+    const el = fixture.nativeElement as HTMLElement;
+    const tentar = async () => {
+      ([...el.querySelectorAll('button')].find((b) => texto(b) === 'Tentar de novo') as HTMLButtonElement).click();
+      await new Promise((r) => setTimeout(r, 10));
+      await fixture.whenStable();
+    };
+    return { el, tentar };
+  }
+
+  it('mostra a mensagem e "Tentar de novo"; quando a próxima leitura dá certo, a lista aparece', async () => {
+    const { el, tentar } = await montarComFalhas(1);
+    expect(texto(el.querySelector('[role="alert"]'))).toBe(
+      'Não deu para abrir o histórico agora. Seus registros continuam guardados neste celular.',
+    );
+    expect(el.querySelector('a[href="tel:188"]')).not.toBeNull();
+    expect(el.querySelector('section.semana')).toBeNull();
+
+    await tentar();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(el.querySelectorAll('section.semana')).toHaveLength(1);
+  });
+
+  it('na segunda falha seguida, acrescenta "Se continuar, feche e abra o app de novo."', async () => {
+    const { el, tentar } = await montarComFalhas(2);
+    expect(el.textContent).not.toContain('Se continuar');
+    await tentar();
+    expect([...el.querySelectorAll('[role="alert"] p')].map((p) => texto(p))).toEqual([
+      'Não deu para abrir o histórico agora. Seus registros continuam guardados neste celular.',
+      'Se continuar, feche e abra o app de novo.',
+    ]);
+    expect(el.querySelector('a[href="tel:188"]')).not.toBeNull();
   });
 });

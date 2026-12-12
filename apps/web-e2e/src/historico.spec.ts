@@ -141,3 +141,84 @@ test('com dados, a 320 px, sem rolagem horizontal e sem violações de acessibil
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await verificarAcessibilidade(page);
 });
+
+test.describe('carga por partes', () => {
+  test('3 anos de dados: a primeira tela mostra 4 semanas e, tocando até o fim, aparece o começo do diário', async ({
+    page,
+  }) => {
+    test.slow();
+    // Cerca de 1.100 dias, um registro por dia, de 18 out 2023 a 18 out 2026.
+    const registros: RegistroSemeado[] = [];
+    const inicio = Date.UTC(2023, 9, 18);
+    for (let i = 0; i <= 1096; i++) {
+      const data = new Date(inicio + i * 86_400_000).toISOString().slice(0, 10);
+      registros.push({ data, nome: 'Me ferir', intensidade: i % 6, seguiu: i % 6 === 0 ? false : i % 2 === 0 });
+    }
+    await semear(page, { registros });
+    await page.goto('./historico');
+
+    const titulos = page.locator('section.semana h2');
+    await expect(titulos).toHaveCount(4);
+    await expect(titulos.first()).toHaveText('12–18 out · esta semana');
+    await expect(page.getByRole('link', { name: /^(Domingo|Sábado|Sexta|Quinta|Quarta|Terça|Segunda),/ })).toHaveCount(
+      28,
+    );
+    const mais = page.getByRole('button', { name: 'Mostrar semanas anteriores' });
+    await expect(mais).toBeVisible();
+
+    await mais.click();
+    await expect(titulos).toHaveCount(8);
+    await expect(page.getByText('Mais 4 semanas carregadas.', { exact: true })).toBeAttached();
+    await expect(titulos.nth(4)).toBeFocused();
+    await verificarAcessibilidade(page);
+
+    // 157 semanas: 40 lotes de 4. Cada toque espera a lista crescer (a tela atualiza depois do clique).
+    for (let lote = 3; lote <= 40; lote++) {
+      await mais.click();
+      await expect(titulos).toHaveCount(Math.min(lote * 4, 157));
+    }
+    await expect(mais).toHaveCount(0);
+    await expect(page.getByText('Começo do seu diário: 18 out 2023.')).toBeVisible();
+    await expect(page.getByText(/Este é o começo do seu diário\.$/)).toBeAttached();
+    await expect(titulos.last()).toHaveText('16–22 out');
+    await expect(page.getByRole('link', { name: /CVV 188/ })).toBeVisible();
+  });
+
+  test('com a leitura do banco falhando, mostra o erro e "Tentar de novo", sem violações de acessibilidade', async ({
+    page,
+  }) => {
+    await semear(page, { registros: [{ data: '2026-10-14', nome: 'Me ferir', intensidade: 2, seguiu: false }] });
+    await page.goto('./historico');
+    await expect(page.getByRole('heading', { level: 2, name: '12–18 out · esta semana' })).toBeVisible();
+
+    // O banco passa a falhar e outra aba avisa que gravou: a releitura falha.
+    const quebrarBanco = () =>
+      page.evaluate(() => {
+        // O Dexie guarda a própria referência de `transaction`; a leitura passa por `objectStore`.
+        const w = window as unknown as { lojaOriginal?: typeof IDBTransaction.prototype.objectStore };
+        w.lojaOriginal ??= IDBTransaction.prototype.objectStore;
+        IDBTransaction.prototype.objectStore = function () {
+          throw new DOMException('Armazenamento indisponível', 'UnknownError');
+        };
+        new BroadcastChannel('cartao-diario-mudancas').postMessage('salvo');
+      });
+    await quebrarBanco();
+    await expect(
+      page.getByText('Não deu para abrir o histórico agora. Seus registros continuam guardados neste celular.'),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /CVV 188/ })).toBeVisible();
+    await verificarAcessibilidade(page);
+
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(page.getByText('Se continuar, feche e abra o app de novo.')).toBeVisible();
+
+    await page.evaluate(() => {
+      const w = window as unknown as { lojaOriginal: typeof IDBTransaction.prototype.objectStore };
+      IDBTransaction.prototype.objectStore = w.lojaOriginal;
+    });
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: '12–18 out · esta semana' })).toBeVisible();
+    await expect(page.getByText('Não deu para abrir o histórico agora.', { exact: false })).toHaveCount(0);
+  });
+});

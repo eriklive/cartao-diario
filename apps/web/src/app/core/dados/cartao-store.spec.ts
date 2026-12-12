@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { diaPreenchido, habilidadesMaisUsadas, incompletasDoDia, lerBackup } from '@cartao/shared/domain';
 import { Relogio } from '../relogio';
 import { PREFIXO_ESPELHO_ANOTACAO } from '../plataforma/espelho-anotacao';
+import type { Dados } from '@cartao/shared/models';
 import { CartaoRepository } from './cartao-repository';
 import { CartaoStore, ErroDeValidacao } from './cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from './indexeddb-cartao-repository';
@@ -657,5 +658,55 @@ describe('CartaoStore', () => {
       perfil: { nome: 'Ana', lembrete: { ativo: false, horario: '21:00' }, atualizadoEm: new Date().toISOString() },
     });
     await vi.waitFor(() => expect(store.perfil()?.nome).toBe('Ana'));
+  });
+});
+
+/** Repositório que falha nas primeiras `falhas` leituras e depois funciona. */
+class RepositorioInstavel extends CartaoRepository {
+  leituras = 0;
+  constructor(private falhas: number) {
+    super();
+  }
+  observar() {
+    return {
+      subscribe: (o: { next?: (d: Dados) => void; error?: (e: unknown) => void }) => {
+        const falha = this.leituras++ < this.falhas;
+        queueMicrotask(() =>
+          falha
+            ? o.error?.(new Error('IndexedDB indisponível'))
+            : o.next?.({ perfil: null, comportamentos: [], dias: [], registros: [], fechamentos: [] }),
+        );
+        return { unsubscribe: () => undefined };
+      },
+    };
+  }
+  lerTudo(): Promise<Dados> {
+    return Promise.reject(new Error('não usado'));
+  }
+  salvar(): Promise<void> {
+    return Promise.resolve();
+  }
+  substituirTudo(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+describe('CartaoStore.recarregar', () => {
+  it('limpa o erro e lê de novo pelo mesmo caminho da carga inicial', async () => {
+    const repo = new RepositorioInstavel(2);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { store } = await criarStore(repo as unknown as IndexedDbCartaoRepository);
+    expect(store.erro()).toBeInstanceOf(Error);
+    expect(store.carregado()).toBe(false);
+
+    const segunda = store.recarregar();
+    expect(store.erro()).toBeNull();
+    await segunda;
+    expect(store.erro()).toBeInstanceOf(Error);
+
+    await store.recarregar();
+    expect(store.erro()).toBeNull();
+    expect(store.carregado()).toBe(true);
+    expect(repo.leituras).toBe(3);
   });
 });
