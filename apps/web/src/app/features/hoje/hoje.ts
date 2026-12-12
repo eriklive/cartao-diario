@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 import {
   NOMES_DIAS,
   diaDaSemana,
+  diaPreenchido,
   exigeApoio,
   faixaDaSemana,
   fimDaSemana,
@@ -101,6 +102,10 @@ export class HojePagina {
     }),
   );
   protected readonly hojeConcluido = computed(() => this.store.indice().diasConcluidos.has(this.hoje()));
+  /** "Continuar o dia" com qualquer conteúdo (marcado, habilidade, H, anotação) ou concluído. */
+  protected readonly textoBotaoDia = computed(() =>
+    diaPreenchido(this.store.indice(), this.hoje()) ? 'Continuar o dia' : 'Preencher o dia',
+  );
 
   protected readonly backupPendente = computed(() => {
     if (!this.store.temRegistros()) return null;

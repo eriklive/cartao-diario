@@ -62,7 +62,7 @@ export const appRoutes: Route[] = [
       },
       {
         path: 'dia/:data',
-        title: 'Registro do dia',
+        title: 'Página do dia',
         canActivate: [exigeDiaEditavel],
         canDeactivate: [confirmarSaida],
         loadComponent: () => import('./features/dia/dia').then((m) => m.DiaPagina),

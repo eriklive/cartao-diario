@@ -6,7 +6,7 @@ import { CartaoStore } from '../../core/dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from '../../core/dados/indexeddb-cartao-repository';
 import { Relogio } from '../../core/relogio';
 import { Avisos } from '../../ui/avisos';
-import { DiaPagina, contagemDoRodape, textoDoEstado } from './dia';
+import { DiaPagina, contagemDoRodape, mensagemDeConclusao, textoDoEstado } from './dia';
 
 // jsdom não implementa showModal/close do <dialog>.
 const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
@@ -295,6 +295,31 @@ describe('DiaPagina (novo comportamento-alvo)', () => {
     await new Promise((r) => setTimeout(r, 30));
     await fixture.whenStable();
     expect(folha(el)?.hasAttribute('open')).toBe(true);
+  });
+});
+
+describe('conclusão do dia', () => {
+  it('sem incompletas: "Dia registrado." hoje e o nome do dia num dia anterior', () => {
+    expect(mensagemDeConclusao('2026-10-18', '2026-10-18', 0)).toBe('Dia registrado.');
+    expect(mensagemDeConclusao('2026-10-17', '2026-10-18', 0)).toBe('Sábado, 17 out registrado.');
+  });
+
+  it('com incompletas: quantas faltam e até quando dá para completar (data + 6 dias)', () => {
+    expect(mensagemDeConclusao('2026-10-18', '2026-10-18', 1)).toBe(
+      'Dia registrado. Falta a nota de 1 comportamento, dá para completar até sáb, 24 out.',
+    );
+    expect(mensagemDeConclusao('2026-12-08', '2026-12-10', 2)).toBe(
+      'Dia registrado. Falta a nota de 2 comportamentos, dá para completar até seg, 14 dez.',
+    );
+  });
+
+  it('na tela: o aviso de dia anterior mostra a data limite real', async () => {
+    const { fixture, el } = await montar();
+    fixture.componentRef.setInput('data', '2026-10-15');
+    await fixture.whenStable();
+    expect(el.querySelector('.passado')?.textContent?.trim()).toBe(
+      'Você está editando um dia anterior. Dá para editar até qua, 21 out.',
+    );
   });
 });
 

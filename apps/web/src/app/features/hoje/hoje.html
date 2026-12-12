@@ -54,7 +54,7 @@
         <p class="cd-ajuda">Nada marcado ainda. O que ficar desmarcado conta como 0.</p>
       }
       <a class="cd-botao cd-botao--primario" [routerLink]="['/dia', hoje()]">
-        {{ marcadosHoje().length || hojeConcluido() ? 'Revisar registro do dia' : 'Abrir registro do dia' }}
+        {{ textoBotaoDia() }}
       </a>
     </section>
 

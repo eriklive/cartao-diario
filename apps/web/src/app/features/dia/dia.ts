@@ -24,7 +24,9 @@ import {
   estaOculto,
   estadoDaLinha,
   exigeApoio,
+  formatarDiaCurto,
   formatarDiaMes,
+  incompletasDoDia,
   podeEditarDia,
   podeResponderSeguiu,
   registrosDoDia,
@@ -32,6 +34,7 @@ import {
   somarDias,
   RESPOSTA_MARCADA,
   tituloDoDia,
+  ultimoDiaEditavel,
   validarNomeComportamento,
   visiveisNoDia,
   type EstadoDaLinha,
@@ -90,6 +93,19 @@ export function textoDoEstado(estado: EstadoGravacao): string {
   return 'Salvo neste celular';
 }
 
+/**
+ * Aviso ao concluir: "Dia registrado." (hoje), "Sábado, 17 out registrado." (dia
+ * anterior) ou, com linhas incompletas, quantas faltam e até quando dá para
+ * completar. Sem tom de erro.
+ */
+export function mensagemDeConclusao(data: string, hoje: string, incompletas: number): string {
+  if (incompletas > 0) {
+    const quantas = incompletas === 1 ? '1 comportamento' : `${incompletas} comportamentos`;
+    return `Dia registrado. Falta a nota de ${quantas}, dá para completar até ${formatarDiaCurto(ultimoDiaEditavel(data))}.`;
+  }
+  return data === hoje ? 'Dia registrado.' : `${NOMES_DIAS[diaDaSemana(data)]}, ${formatarDiaMes(data)} registrado.`;
+}
+
 /** Id do botão de marcar da linha (alvo do `?c=` e do foco). */
 export const idMarca = (comportamentoId: string) => `marca-${comportamentoId}`;
 
@@ -128,6 +144,7 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   });
   protected readonly titulo = computed(() => tituloDoDia(this.data(), this.hoje()));
   protected readonly ehPassado = computed(() => this.data() < this.hoje());
+  protected readonly editavelAte = computed(() => formatarDiaCurto(ultimoDiaEditavel(this.data())));
   protected readonly podeVoltar = computed(() => podeEditarDia(somarDias(this.data(), -1), this.hoje()));
   protected readonly podeAvancar = computed(() => this.data() < this.hoje());
   protected readonly podeAdicionarAlvo = this.store.podeAdicionarAlvo;
@@ -551,11 +568,9 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     if (this.concluindo()) return;
     this.concluindo.set(true);
     try {
-      await this.store.concluirDia(this.data());
       const d = this.data();
-      this.avisos.info(
-        d === this.hoje() ? 'Dia registrado.' : `${NOMES_DIAS[diaDaSemana(d)]}, ${formatarDiaMes(d)} registrado.`,
-      );
+      await this.store.concluirDia(d);
+      this.avisos.info(mensagemDeConclusao(d, this.hoje(), incompletasDoDia(this.store.indice(), d)));
       await this.router.navigateByUrl('/hoje');
     } catch (erro) {
       this.avisos.falha(erro);
