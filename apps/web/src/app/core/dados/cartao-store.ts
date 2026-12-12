@@ -42,7 +42,7 @@ import {
 } from '@cartao/shared/domain';
 import { EspelhoAnotacao } from '../plataforma/espelho-anotacao';
 import { Relogio } from '../relogio';
-import { CartaoRepository, type Mudancas } from './cartao-repository';
+import { CartaoRepository, type Inscricao, type Mudancas } from './cartao-repository';
 import { novoId } from './ids';
 
 /** Erro de regra de negócio, com mensagem pronta para a pessoa. */
@@ -136,15 +136,41 @@ export class CartaoStore {
     () => new Map((this._dados()?.registros ?? []).map((r) => [chave(r.data, r.comportamentoId), r])),
   );
 
+  /** Assinatura viva do repositório (a da carga inicial ou a do último `recarregar()`). */
+  private inscricao: Inscricao | null = null;
+  /** Até a primeira leitura dar certo, a próxima que der certo recupera os espelhos da anotação. */
+  private espelhosRecuperados = false;
+
   constructor() {
+    this.primeiraCarga = this.assinar();
+    inject(DestroyRef).onDestroy(() => this.inscricao?.unsubscribe());
+  }
+
+  /**
+   * Tenta ler os dados de novo depois de uma falha (ex.: "Tentar de novo" no
+   * Histórico): limpa o erro e volta a assinar o repositório, pelo mesmo
+   * caminho da carga inicial. Resolve com a primeira resposta (dados ou erro).
+   */
+  recarregar(): Promise<void> {
+    this._erro.set(null);
+    this.inscricao?.unsubscribe();
+    return this.assinar();
+  }
+
+  private assinar(): Promise<void> {
     let resolver!: () => void;
-    this.primeiraCarga = new Promise((r) => (resolver = r));
+    const carga = new Promise<void>((r) => (resolver = r));
     let primeira = true;
-    const inscricao = this.repo.observar().subscribe({
+    this.inscricao = this.repo.observar().subscribe({
       next: (dados) => {
         this._dados.set(dados);
         if (!primeira) return;
         primeira = false;
+        if (this.espelhosRecuperados) {
+          resolver();
+          return;
+        }
+        this.espelhosRecuperados = true;
         // A carga só termina depois de gravar as anotações que ficaram no espelho.
         void this.recuperarEspelhos().finally(resolver);
       },
@@ -154,7 +180,7 @@ export class CartaoStore {
         resolver();
       },
     });
-    inject(DestroyRef).onDestroy(() => inscricao.unsubscribe());
+    return carga;
   }
 
   aguardarCarga(): Promise<void> {

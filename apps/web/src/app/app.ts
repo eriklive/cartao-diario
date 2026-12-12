@@ -8,8 +8,10 @@ import { AvisosRegiao } from './ui/avisos';
   selector: 'cd-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterOutlet, AvisosRegiao, ApoioCvv],
+  // Só a falha da primeira leitura (sem nenhum dado na memória) troca o app por esta tela.
+  // Uma releitura que falha depois (outra aba gravou) mantém as telas; o Histórico oferece "Tentar de novo".
   template: `
-    @if (store.erro()) {
+    @if (store.erro() && !store.carregado()) {
       <main class="cd-tela">
         <div class="cd-conteudo">
           <h1 class="cd-titulo-tela">Não foi possível abrir seus dados</h1>

@@ -165,6 +165,24 @@ $altura-cabecalho: 128px;
   gap: 4px;
 }
 
+.erro p {
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.carregando {
+  padding: 8px 0;
+}
+
+.mais {
+  margin-top: 8px;
+}
+
+.comeco {
+  text-align: center;
+  padding: 8px 0;
+}
+
 .inicial {
   display: flex;
   flex-direction: column;
