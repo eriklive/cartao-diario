@@ -69,7 +69,12 @@
               }
               @if (l.marcado) {
                 <fieldset class="respostas" [attr.aria-label]="l.comportamento.nome">
-                  <fieldset class="pergunta" [attr.aria-label]="'Impulso de ' + l.comportamento.nome + ', de 0 a 5'">
+                  <fieldset
+                    class="pergunta"
+                    tabindex="-1"
+                    [id]="idImpulso(l.comportamento.id)"
+                    [attr.aria-label]="'Impulso de ' + l.comportamento.nome + ', de 0 a 5'"
+                  >
                     <legend class="pergunta__legenda">Impulso</legend>
                     <div class="intensidades">
                       @for (o of intensidades; track o.v) {
@@ -136,11 +141,15 @@
             }
           }
         </ul>
-        @if (g.alvos && podeAdicionarAlvo()) {
-          <a class="novo" [routerLink]="['/dia', data(), 'novo']">
-            <cd-icone nome="mais" [tamanho]="20" [espessura]="2.5" />
-            Novo comportamento-alvo
-          </a>
+        @if (g.alvos) {
+          @if (podeAdicionarAlvo()) {
+            <button #botaoNovo type="button" class="novo" aria-haspopup="dialog" (click)="abrirNovo()">
+              <cd-icone nome="mais" [tamanho]="20" [espessura]="2.5" />
+              Novo comportamento-alvo
+            </button>
+          } @else {
+            <p class="cd-ajuda limite">Você já tem 7 comportamentos-alvo. Para trocar, use Gerenciar.</p>
+          }
         }
       </section>
     }
@@ -215,6 +224,39 @@
   </div>
 
   <p class="cd-visualmente-oculto" aria-live="polite">{{ anuncio() }}</p>
+
+  <cd-folha
+    [aberta]="folhaNovo()"
+    rotuladoPor="titulo-novo-alvo"
+    [devolverFocoA]="focoDeVoltaNovo"
+    (fechar)="fecharNovo()"
+  >
+    <form class="novo-alvo" novalidate (submit)="adicionarAlvo($event)">
+      <h2 id="titulo-novo-alvo" class="novo-alvo__titulo">Novo comportamento-alvo</h2>
+      <input
+        id="campo-novo-alvo"
+        class="cd-campo"
+        type="text"
+        maxlength="60"
+        autocomplete="off"
+        placeholder="Como você chama esse comportamento?"
+        aria-labelledby="titulo-novo-alvo"
+        [value]="nomeNovo()"
+        [attr.aria-invalid]="!!erroNovo()"
+        [attr.aria-describedby]="erroNovo() ? 'erro-novo-alvo' : 'ajuda-novo-alvo'"
+        (input)="digitarNomeNovo($event)"
+      />
+      @if (erroNovo()) {
+        <p id="erro-novo-alvo" class="cd-erro-campo">{{ erroNovo() }}</p>
+      } @else {
+        <p id="ajuda-novo-alvo" class="cd-ajuda">Ele aparece a partir deste dia.</p>
+      }
+      <div class="novo-alvo__acoes">
+        <button type="button" class="cd-botao" (click)="fecharNovo()">Cancelar</button>
+        <button type="submit" class="cd-botao cd-botao--primario" [disabled]="criandoAlvo()">Adicionar</button>
+      </div>
+    </form>
+  </cd-folha>
 
   <cd-dialogo
     [aberto]="!!desmarcando()"

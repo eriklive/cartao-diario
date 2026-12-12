@@ -1,10 +1,5 @@
 import { LIMIAR_APOIO, type Comportamento, type RespostaRegistro } from '@cartao/shared/models';
 
-export const RESPOSTA_EM_BRANCO: Readonly<RespostaRegistro> = Object.freeze({
-  intensidade: 0,
-  seguiu: false,
-});
-
 /** Comportamento marcado, ainda sem nota nem "agiu?" (linha incompleta). */
 export const RESPOSTA_MARCADA: Readonly<RespostaRegistro> = Object.freeze({
   intensidade: null,

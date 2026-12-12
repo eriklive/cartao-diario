@@ -30,7 +30,7 @@ class RelogioFalso {
 const DATA = '2026-10-18';
 let sequencia = 0;
 
-async function montar() {
+async function montar(entradas: Record<string, string> = {}) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -48,6 +48,7 @@ async function montar() {
   });
   const fixture = TestBed.createComponent(DiaPagina);
   fixture.componentRef.setInput('data', DATA);
+  for (const [nome, valor] of Object.entries(entradas)) fixture.componentRef.setInput(nome, valor);
   await fixture.whenStable();
   const el = fixture.nativeElement as HTMLElement;
 
@@ -188,6 +189,112 @@ describe('DiaPagina (linhas do dia)', () => {
     );
     expect(dialogo?.hasAttribute('open')).toBe(true);
     expect(dialogo?.textContent).toContain('Desmarcar Me ferir?');
+  });
+});
+
+describe('DiaPagina (novo comportamento-alvo)', () => {
+  const folha = (el: HTMLElement) =>
+    [...el.querySelectorAll('dialog')].find((d) => d.textContent?.includes('Novo comportamento-alvo')) ?? null;
+  const botaoNovo = (el: HTMLElement) =>
+    [...el.querySelectorAll<HTMLButtonElement>('button.novo')].find((b) =>
+      b.textContent?.includes('Novo comportamento-alvo'),
+    );
+  const preencher = async (el: HTMLElement, nome: string) => {
+    const campo = folha(el)?.querySelector('input') as HTMLInputElement;
+    campo.value = nome;
+    campo.dispatchEvent(new Event('input'));
+  };
+  const adicionar = (el: HTMLElement) =>
+    [...(folha(el)?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === 'Adicionar') as
+      | HTMLButtonElement
+      | undefined;
+
+  it('o botão abre a folha com título, campo descrito pela ajuda e Cancelar / Adicionar', async () => {
+    const { el, tocar } = await montar();
+    expect(folha(el)?.hasAttribute('open')).toBe(false);
+    await tocar(botaoNovo(el) as HTMLButtonElement);
+
+    const f = folha(el);
+    expect(f?.hasAttribute('open')).toBe(true);
+    expect(f?.getAttribute('aria-labelledby')).toBe('titulo-novo-alvo');
+    const campo = f?.querySelector('input') as HTMLInputElement;
+    expect(campo.getAttribute('placeholder')).toBe('Como você chama esse comportamento?');
+    expect(campo.getAttribute('aria-labelledby')).toBe('titulo-novo-alvo');
+    expect(f?.querySelector('#' + campo.getAttribute('aria-describedby'))?.textContent?.trim()).toBe(
+      'Ele aparece a partir deste dia.',
+    );
+    expect([...(f?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim())).toEqual([
+      'Cancelar',
+      'Adicionar',
+    ]);
+  });
+
+  it('adicionar cria o alvo marcado sem nota no dia, fecha a folha e foca o grupo "Impulso" da linha nova', async () => {
+    const { el, store, id, linha, tocar } = await montar();
+    await tocar(botaoNovo(el) as HTMLButtonElement);
+    await preencher(el, 'Isolar-me');
+    await tocar(adicionar(el) as HTMLButtonElement);
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(folha(el)?.hasAttribute('open')).toBe(false);
+    const c = store.comportamento(id('Isolar-me'));
+    expect(c).toMatchObject({ tipo: 'alvo', ativoDesde: DATA });
+    expect(store.registro(DATA, id('Isolar-me'))).toMatchObject({ intensidade: null, seguiu: null });
+    const grupo = linha('Isolar-me').querySelector('fieldset[aria-label="Impulso de Isolar-me, de 0 a 5"]');
+    expect(grupo).not.toBeNull();
+    expect(document.activeElement).toBe(grupo);
+  });
+
+  it('nome repetido ou vazio: erro abaixo do campo e a folha continua aberta', async () => {
+    const { fixture, el, store, tocar } = await montar();
+    await tocar(botaoNovo(el) as HTMLButtonElement);
+    const total = store.comportamentos().length;
+
+    await tocar(adicionar(el) as HTMLButtonElement);
+    const campo = folha(el)?.querySelector('input') as HTMLInputElement;
+    expect(folha(el)?.hasAttribute('open')).toBe(true);
+    expect(campo.getAttribute('aria-invalid')).toBe('true');
+    expect(folha(el)?.querySelector('#erro-novo-alvo')?.textContent?.trim()).toBeTruthy();
+    expect(campo.getAttribute('aria-describedby')).toBe('erro-novo-alvo');
+
+    await preencher(el, 'gastar demais');
+    await fixture.whenStable();
+    expect(campo.getAttribute('aria-invalid')).toBe('false');
+    await tocar(adicionar(el) as HTMLButtonElement);
+    expect(folha(el)?.hasAttribute('open')).toBe(true);
+    expect(folha(el)?.querySelector('#erro-novo-alvo')?.textContent).toContain('Já existe');
+    expect(store.comportamentos().length).toBe(total);
+  });
+
+  it('Cancelar fecha só a folha, sem criar nada', async () => {
+    const { el, store, tocar } = await montar();
+    await tocar(botaoNovo(el) as HTMLButtonElement);
+    await preencher(el, 'Isolar-me');
+    const cancelar = [...(folha(el)?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent?.trim() === 'Cancelar',
+    ) as HTMLButtonElement;
+    const total = store.comportamentos().length;
+    await tocar(cancelar);
+    expect(folha(el)?.hasAttribute('open')).toBe(false);
+    expect(store.comportamentos().length).toBe(total);
+    // Reabrir começa do campo vazio.
+    await tocar(botaoNovo(el) as HTMLButtonElement);
+    expect((folha(el)?.querySelector('input') as HTMLInputElement).value).toBe('');
+  });
+
+  it('com 7 alvos ativos, o botão vira o texto do limite e ?novo=1 não abre a folha', async () => {
+    const { fixture, el, store } = await montar();
+    for (let i = 1; i <= 6; i++) await store.criarAlvo(`Alvo ${i}`, DATA);
+    await fixture.whenStable();
+    expect(botaoNovo(el)).toBeUndefined();
+    expect(el.textContent).toContain('Você já tem 7 comportamentos-alvo. Para trocar, use Gerenciar.');
+  });
+
+  it('?novo=1 abre a folha ao entrar na página', async () => {
+    const { fixture, el } = await montar({ novo: '1' });
+    await new Promise((r) => setTimeout(r, 30));
+    await fixture.whenStable();
+    expect(folha(el)?.hasAttribute('open')).toBe(true);
   });
 });
 

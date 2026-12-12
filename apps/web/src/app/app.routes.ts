@@ -74,10 +74,10 @@ export const appRoutes: Route[] = [
           inject(Router).createUrlTree(['/dia', params['data']], { queryParams: { c: params['id'] } }),
       },
       {
+        // Link antigo do formulário: o novo comportamento-alvo agora é uma folha sobre a página.
         path: 'dia/:data/novo',
-        title: 'Novo comportamento-alvo',
-        canActivate: [exigeDiaEditavel],
-        loadComponent: () => import('./features/dia/formulario').then((m) => m.FormularioPagina),
+        redirectTo: ({ params }) =>
+          inject(Router).createUrlTree(['/dia', params['data']], { queryParams: { novo: 1 } }),
       },
     ],
   },

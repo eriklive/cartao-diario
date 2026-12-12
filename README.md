@@ -8,17 +8,16 @@ Desenho de referência: canvas "Cartão Diário — caminhos e layouts". Plano: 
 
 ## O que tem
 
-| Tela                | Rota                                     | O que faz                                                                                                       |
-| ------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Primeiro acesso     | `/boas-vindas`                           | Nome, comportamentos-alvo (até 7), lembrete; ou restaurar um backup                                             |
-| Hoje                | `/hoje`                                  | Faixa da semana, registro de hoje, atalho para o fechamento, lembrete de backup, convite para instalar, CVV 188 |
-| Registro do dia     | `/dia/:data`                             | Lista do dia (hoje e até 6 dias atrás), marcar/desmarcar, novo alvo, Concluir                                   |
-| Formulário          | `/dia/:data/item/:id`, `/dia/:data/novo` | Intensidade 0–5, seguiu?, uso de habilidades 0–7, habilidades por módulo, apoio em destaque                     |
-| Fechamento semanal  | `/semana`, `/semana/:inicio`             | Tarefa, resultado, progresso −3..+3, entradas em sessão, notas; salva sozinho                                   |
-| Semanas             | `/semana/anteriores`                     | Semanas fechadas e em aberto                                                                                    |
-| Exportar            | `/exportar`                              | Período, PDF ou XLSX, o que incluir; compartilhar (menu do celular) ou baixar                                   |
-| Ajustes             | `/ajustes`                               | Comportamentos, nome, lembrete (evento de calendário), backup/restauração, contato do terapeuta                 |
-| Meus comportamentos | `/ajustes/comportamentos`                | Adicionar, renomear, arquivar e restaurar alvos                                                                 |
+| Tela                | Rota                         | O que faz                                                                                                       |
+| ------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Primeiro acesso     | `/boas-vindas`               | Nome, comportamentos-alvo (até 7), lembrete; ou restaurar um backup                                             |
+| Hoje                | `/hoje`                      | Faixa da semana, registro de hoje, atalho para o fechamento, lembrete de backup, convite para instalar, CVV 188 |
+| Página do dia       | `/dia/:data`                 | Impulso e "agiu?" na linha, habilidades, H, anotação, novo alvo (folha), Concluir; links antigos redirecionam   |
+| Fechamento semanal  | `/semana`, `/semana/:inicio` | Tarefa, resultado, progresso −3..+3, entradas em sessão, notas; salva sozinho                                   |
+| Semanas             | `/semana/anteriores`         | Semanas fechadas e em aberto                                                                                    |
+| Exportar            | `/exportar`                  | Período, PDF ou XLSX, o que incluir; compartilhar (menu do celular) ou baixar                                   |
+| Ajustes             | `/ajustes`                   | Comportamentos, nome, lembrete (evento de calendário), backup/restauração, contato do terapeuta                 |
+| Meus comportamentos | `/ajustes/comportamentos`    | Adicionar, renomear, arquivar e restaurar alvos                                                                 |
 
 ## Estrutura (monorepo Nx + pnpm)
 

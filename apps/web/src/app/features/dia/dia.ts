@@ -7,7 +7,9 @@ import {
   ElementRef,
   computed,
   effect,
+  afterNextRender,
   inject,
+  Injector,
   input,
   signal,
   untracked,
@@ -28,16 +30,19 @@ import {
   registrosDoDia,
   resumirResposta,
   somarDias,
+  RESPOSTA_MARCADA,
   tituloDoDia,
+  validarNomeComportamento,
   visiveisNoDia,
   type EstadoDaLinha,
 } from '@cartao/shared/domain';
-import { CartaoStore } from '../../core/dados/cartao-store';
+import { CartaoStore, ErroDeValidacao } from '../../core/dados/cartao-store';
 import type { SaidaConfirmavel } from '../../core/guardas';
 import { ApoioDestaque } from '../../ui/apoio';
 import { Avisos, type AcaoDoAviso } from '../../ui/avisos';
 import { Dialogo } from '../../ui/dialogo';
 import { EscalaUso } from '../../ui/escala-uso';
+import { Folha } from '../../ui/folha';
 import { Icone } from '../../ui/icone';
 import { corIntensidade } from '../../ui/intensidade';
 import { ListaHabilidades, type AlternarHabilidade } from '../../ui/lista-habilidades';
@@ -88,10 +93,13 @@ export function textoDoEstado(estado: EstadoGravacao): string {
 /** Id do botão de marcar da linha (alvo do `?c=` e do foco). */
 export const idMarca = (comportamentoId: string) => `marca-${comportamentoId}`;
 
+/** Id do grupo "Impulso" da linha (alvo do foco ao criar um comportamento-alvo). */
+export const idImpulso = (comportamentoId: string) => `impulso-${comportamentoId}`;
+
 @Component({
   selector: 'cd-dia',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ApoioDestaque, Dialogo, EscalaUso, Icone, ListaHabilidades],
+  imports: [RouterLink, ApoioDestaque, Dialogo, EscalaUso, Folha, Icone, ListaHabilidades],
   providers: [GravacaoDoDia],
   templateUrl: './dia.html',
   styleUrl: './dia.scss',
@@ -102,11 +110,14 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   private readonly avisos = inject(Avisos);
   private readonly gravacao = inject(GravacaoDoDia);
   private readonly documento = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   /** Parâmetro da rota (`AAAA-MM-DD`), já validado pela guarda. */
   readonly data = input.required<string>();
   /** `?c=<id>`: linha para rolar e focar ao abrir (links antigos `/item/:id`). */
   readonly c = input<string>();
+  /** `?novo=1`: abre a folha "Novo comportamento-alvo" (links antigos `/novo`). */
+  readonly novo = input<string>();
 
   protected readonly hoje = this.store.hoje;
   protected readonly rotuloDia = computed(() => {
@@ -142,6 +153,7 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     cor: corIntensidade(v),
   }));
   protected readonly idMarca = idMarca;
+  protected readonly idImpulso = idImpulso;
   /** Texto da região `aria-live` da página (marcar, apoio). */
   protected readonly anuncio = signal('');
 
@@ -169,6 +181,17 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     return p && p.data === this.data() ? p.valor : this.consolidado().usoHabilidade;
   });
   protected readonly formatoAntigo = computed(() => this.consolidado().formatoAntigo);
+
+  /* Folha "Novo comportamento-alvo" */
+
+  protected readonly folhaNovo = signal(false);
+  protected readonly nomeNovo = signal('');
+  protected readonly erroNovo = signal('');
+  protected readonly criandoAlvo = signal(false);
+  private readonly botaoNovo = viewChild<ElementRef<HTMLButtonElement>>('botaoNovo');
+  /** Ao fechar a folha, o foco volta ao botão que a abriu (ou ao título da seção, no limite). */
+  protected readonly focoDeVoltaNovo = (): HTMLElement | null =>
+    this.botaoNovo()?.nativeElement ?? this.documento.getElementById('grupo-1');
 
   protected readonly desmarcando = signal<Comportamento | null>(null);
   protected readonly concluindo = signal(false);
@@ -228,6 +251,56 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   ngAfterViewInit(): void {
     const id = this.c();
     if (id) this.irParaLinha(id);
+    if (this.novo() === '1') void this.abrirNovoPeloLink();
+  }
+
+  /** `?novo=1` sai da URL (recarregar não reabre) e a folha abre, se ainda couber um alvo. */
+  private async abrirNovoPeloLink(): Promise<void> {
+    try {
+      await this.router.navigate([], { queryParams: { novo: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    } catch (erro) {
+      console.error(erro);
+    }
+    this.abrirNovo();
+  }
+
+  abrirNovo(): void {
+    if (!this.podeAdicionarAlvo()) return;
+    this.nomeNovo.set('');
+    this.erroNovo.set('');
+    this.folhaNovo.set(true);
+  }
+
+  fecharNovo(): void {
+    this.folhaNovo.set(false);
+  }
+
+  digitarNomeNovo(evento: Event): void {
+    this.nomeNovo.set((evento.target as HTMLInputElement).value);
+    this.erroNovo.set('');
+  }
+
+  /** Cria o alvo já marcado no dia (sem nota); a linha nova recebe o foco no grupo "Impulso". */
+  async adicionarAlvo(evento?: Event): Promise<void> {
+    evento?.preventDefault();
+    if (this.criandoAlvo()) return;
+    const erro = validarNomeComportamento(this.nomeNovo(), this.store.comportamentos());
+    if (erro) {
+      this.erroNovo.set(erro);
+      return;
+    }
+    this.criandoAlvo.set(true);
+    try {
+      const alvo = await this.store.criarAlvo(this.nomeNovo(), this.data(), { ...RESPOSTA_MARCADA });
+      this.folhaNovo.set(false);
+      // Depois da folha devolver o foco ao botão: o foco segue para a linha nova.
+      afterNextRender(() => this.documento.getElementById(idImpulso(alvo.id))?.focus(), { injector: this.injector });
+    } catch (erro) {
+      if (erro instanceof ErroDeValidacao) this.erroNovo.set(erro.message);
+      else this.avisos.falha(erro);
+    } finally {
+      this.criandoAlvo.set(false);
+    }
   }
 
   irPara(delta: number): void {
