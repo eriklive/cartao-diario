@@ -42,6 +42,7 @@
                   <li class="dia" [class.dia--compacto]="r.estado === 'sem-registro'">
                     <a
                       class="dia__link"
+                      [id]="idDia(r.data)"
                       [routerLink]="['/dia', r.data]"
                       [queryParams]="{ origem: 'historico' }"
                       [attr.aria-label]="r.rotuloFalado"
@@ -90,7 +91,7 @@
                     </a>
                   </li>
                 } @else {
-                  <li class="sequencia">{{ item.texto }}</li>
+                  <li class="sequencia" tabindex="-1" [id]="idSequencia(item.inicio)">{{ item.texto }}</li>
                 }
               }
             </ul>

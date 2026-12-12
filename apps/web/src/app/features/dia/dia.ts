@@ -1,4 +1,4 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectionStrategy,
@@ -52,6 +52,7 @@ import { Folha } from '../../ui/folha';
 import { Icone } from '../../ui/icone';
 import { corIntensidade } from '../../ui/intensidade';
 import { ListaHabilidades, type AlternarHabilidade } from '../../ui/lista-habilidades';
+import { PosicaoHistorico } from '../historico/posicao-historico';
 import { DiaLeitura } from './dia-leitura';
 import { GravacaoDoDia, type EstadoGravacao } from './gravacao-do-dia';
 
@@ -60,6 +61,16 @@ export type ModoDoDia = 'edicao' | 'leitura';
 
 /** Aviso quando a página aberta sai da janela de edição (virada do dia). */
 export const AVISO_SAIU_DA_JANELA = 'Este dia saiu do período de edição. O que você escreveu foi salvo.';
+
+/**
+ * Anúncio ao trocar de dia pelo seletor ou pelos botões do fim:
+ * "Quinta, 27 de novembro. Só leitura." / "Sábado, 6 de dezembro. Dá para editar."
+ */
+export function anuncioDoDia(data: string, hoje: string): string {
+  const ano = data.slice(0, 4);
+  const dia = ano === hoje.slice(0, 4) ? formatarDataLonga(data) : `${formatarDataLonga(data)} de ${ano}`;
+  return `${dia}. ${podeEditarDia(data, hoje) ? 'Dá para editar.' : 'Só leitura.'}`;
+}
 
 /** Mudança ainda não gravada (estado otimista), para o dia da URL. */
 interface Pendente<T> {
@@ -133,7 +144,17 @@ export const idImpulso = (comportamentoId: string) => `impulso-${comportamentoId
 @Component({
   selector: 'cd-dia',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ApoioDestaque, DiaLeitura, Dialogo, EscalaUso, Folha, Icone, ListaHabilidades],
+  imports: [
+    NgTemplateOutlet,
+    RouterLink,
+    ApoioDestaque,
+    DiaLeitura,
+    Dialogo,
+    EscalaUso,
+    Folha,
+    Icone,
+    ListaHabilidades,
+  ],
   providers: [GravacaoDoDia],
   templateUrl: './dia.html',
   styleUrl: './dia.scss',
@@ -145,6 +166,8 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   private readonly gravacao = inject(GravacaoDoDia);
   private readonly documento = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly location = inject(Location);
+  private readonly posicao = inject(PosicaoHistorico);
 
   /** Parâmetro da rota (`AAAA-MM-DD`), já validado pela guarda. */
   readonly data = input.required<string>();
@@ -152,6 +175,12 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   readonly c = input<string>();
   /** `?novo=1`: abre a folha "Novo comportamento-alvo" (links antigos `/novo`). */
   readonly novo = input<string>();
+  /** `?origem=historico`: aberta pelo Histórico; o voltar leva de volta a ele, no mesmo ponto. */
+  readonly origem = input<string>();
+
+  protected readonly vemDoHistorico = computed(() => this.origem() === 'historico');
+  /** "Dia anterior" / "Próximo dia" no fim da página: em leitura e quando veio do Histórico. */
+  protected readonly mostrarFimDaPagina = computed(() => this.vemDoHistorico() || this.modo() === 'leitura');
 
   protected readonly hoje = this.store.hoje;
   protected readonly rotuloDia = computed(() => {
@@ -310,6 +339,10 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
       if (this.modo() !== 'edicao' || this.modoDaData() !== 'leitura') return;
       untracked(() => void this.sairDaJanela());
     });
+    // Veio do Histórico: cada dia aberto vira o ponto da lista para onde o voltar leva.
+    effect(() => {
+      if (this.vemDoHistorico()) this.posicao.lembrarDia(this.data());
+    });
     inject(DestroyRef).onDestroy(() => {
       this.fecharApagada();
       this.fecharFalha();
@@ -396,8 +429,35 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     }
   }
 
-  irPara(delta: number): void {
-    void this.router.navigate(['/dia', somarDias(this.data(), delta)], { replaceUrl: true });
+  /**
+   * Troca de dia sem empilhar no histórico do navegador (o voltar não refaz dia
+   * por dia) e mantendo `?origem=historico`. Anuncia a data e o modo; pelos
+   * botões do fim, leva o foco ao título do novo dia.
+   */
+  async irPara(delta: number, focarTitulo = false): Promise<void> {
+    const destino = somarDias(this.data(), delta);
+    let foi = false;
+    try {
+      foi = await this.router.navigate(['/dia', destino], { replaceUrl: true, queryParamsHandling: 'preserve' });
+    } catch (erro) {
+      console.error(erro);
+    }
+    if (!foi) return;
+    this.anunciar(anuncioDoDia(destino, this.hoje()));
+    if (focarTitulo) {
+      afterNextRender(() => this.tituloH1()?.nativeElement.focus(), { injector: this.injector });
+    }
+  }
+
+  /**
+   * Volta ao Histórico. Aberta por ele, volta a entrada do navegador (uma vez
+   * só, graças ao `replaceUrl`); sem entrada anterior do app (link aberto
+   * direto, PWA recém-aberto), navega para `/historico` em vez de fechar o app.
+   */
+  voltarAoHistorico(): void {
+    const estado = this.documento.defaultView?.history.state as { navigationId?: number } | null | undefined;
+    if (this.vemDoHistorico() && (estado?.navigationId ?? 0) > 1) this.location.back();
+    else void this.router.navigateByUrl('/historico');
   }
 
   /** Marca na hora; linha com nota ou "agiu?" pergunta antes de desmarcar. */

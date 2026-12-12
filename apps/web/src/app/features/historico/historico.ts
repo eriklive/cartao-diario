@@ -6,17 +6,20 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, Scroll } from '@angular/router';
+import { filter, take } from 'rxjs';
 import {
   NOMES_DIAS_CURTOS,
   TAMANHO_LOTE_HISTORICO,
   diaDaSemana,
   fatiarHistorico,
   montarHistorico,
-  type GrupoDoHistorico,
   type ResumoDoDia,
 } from '@cartao/shared/domain';
 import { CartaoStore } from '../../core/dados/cartao-store';
@@ -24,6 +27,9 @@ import { ApoioCvv } from '../../ui/apoio';
 import { Cabecalho } from '../../ui/cabecalho';
 import { Icone } from '../../ui/icone';
 import { SeloIntensidade } from '../../ui/intensidade';
+import { PosicaoHistorico, alvoNoHistorico, idDiaNoHistorico, idGrupo, idSequencia } from './posicao-historico';
+
+export { idGrupo } from './posicao-historico';
 
 /** "3 habilidades · H 5", "1 habilidade", "H 2"; vazio sem nenhum dos dois. */
 export function textoHabilidades(r: Pick<ResumoDoDia, 'habilidades' | 'usoHabilidade'>): string {
@@ -42,9 +48,6 @@ export function anuncioDeCarga(semanas: number, fim: boolean): string {
   return fim ? `${base} Este é o começo do seu diário.` : base;
 }
 
-/** Id do `h2` do grupo (alvo do foco ao carregar mais). */
-export const idGrupo = (g: GrupoDoHistorico) => `${g.tipo === 'semana' ? 'semana' : 'vazias'}-${g.inicio}`;
-
 /**
  * Histórico (#17): as páginas do diário agrupadas por semana, da mais recente
  * para a mais antiga. Só lê do store; nenhuma ação de escrita.
@@ -60,6 +63,11 @@ export class HistoricoPagina {
   private readonly store = inject(CartaoStore);
   private readonly documento = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly posicao = inject(PosicaoHistorico);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private routerRolou = false;
+  private depoisDaRolagemDoRouter: (() => void) | null = null;
 
   protected readonly hoje = this.store.hoje;
   protected readonly erro = this.store.erro;
@@ -74,7 +82,7 @@ export class HistoricoPagina {
     }),
   );
   /** Lotes de 4 grupos abertos (um bloco de semanas vazias conta como um grupo). */
-  protected readonly lotes = signal(1);
+  protected readonly lotes = signal(this.posicao.lotes);
   protected readonly fatia = computed(() => fatiarHistorico(this.historico().grupos, this.lotes()));
   protected readonly grupos = computed(() => this.fatia().visiveis);
 
@@ -103,16 +111,65 @@ export class HistoricoPagina {
   protected readonly numeroDoDia = (data: string) => Number(data.slice(8));
   protected readonly textoHabilidades = textoHabilidades;
   protected readonly idGrupo = idGrupo;
+  protected readonly idDia = idDiaNoHistorico;
+  protected readonly idSequencia = idSequencia;
 
   constructor() {
     const atraso = setTimeout(() => this.passouDoAtraso.set(true), ATRASO_CARREGANDO_MS);
     inject(DestroyRef).onDestroy(() => clearTimeout(atraso));
+    // O Router leva a página ao topo depois de cada navegação (`scrollPositionRestoration: 'top'`),
+    // um pouco depois de a tela aparecer. O evento chega aqui antes de o Router rolar, por isso o
+    // `setTimeout`. Assinado já na criação, para não perder o evento da navegação que abriu a tela.
+    this.router.events
+      .pipe(
+        filter((e) => e instanceof Scroll),
+        take(1),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => {
+        const espera = setTimeout(() => {
+          this.routerRolou = true;
+          this.depoisDaRolagemDoRouter?.();
+          this.depoisDaRolagemDoRouter = null;
+        });
+        this.destroyRef.onDestroy(() => clearTimeout(espera));
+      });
+    // Voltando da página do dia: abre os lotes até o dia que estava aberto e devolve o foco à linha dele.
+    const restaurar = effect(() => {
+      if (!this.mostrarLista()) return;
+      restaurar.destroy();
+      untracked(() => this.voltarAoDia());
+    });
+  }
+
+  private voltarAoDia(): void {
+    const data = this.posicao.usarDiaEmFoco();
+    if (!data) return;
+    const grupos = this.historico().grupos;
+    const alvo = alvoNoHistorico(grupos, data);
+    if (!alvo) return;
+    this.lotes.set(this.posicao.lotesPara(grupos, data));
+    const elemento = () => this.documento.getElementById(alvo.id);
+    const rolarAteODia = () => {
+      const reduzido = this.documento.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true;
+      elemento()?.scrollIntoView?.({ block: 'center', behavior: reduzido ? 'instant' : 'smooth' });
+    };
+    afterNextRender(
+      () => {
+        elemento()?.focus({ preventScroll: true });
+        // Uma rolagem só: depois da do Router, que leva a página ao topo e cortaria a rolagem suave.
+        if (this.routerRolou) rolarAteODia();
+        else this.depoisDaRolagemDoRouter = rolarAteODia;
+      },
+      { injector: this.injector },
+    );
   }
 
   /** Abre mais um lote, anuncia quantas semanas entraram e leva o foco ao título do primeiro grupo novo. */
   mostrarAnteriores(): void {
     const primeiroNovo = this.lotes() * TAMANHO_LOTE_HISTORICO;
     this.lotes.update((n) => n + 1);
+    this.posicao.lembrarLotes(this.lotes());
     const fatia = this.fatia();
     this.anunciar(anuncioDeCarga(fatia.semanasNoUltimoLote, !fatia.haMais));
     const grupo = fatia.visiveis[primeiroNovo];

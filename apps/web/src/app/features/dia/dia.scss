@@ -320,3 +320,25 @@
     padding-bottom: 24px;
   }
 }
+
+/* Fim da página: "Dia anterior" / "Próximo dia" e "Voltar ao histórico". */
+.fim-da-pagina {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.folhear {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+
+  .cd-botao {
+    flex: 1 1 140px;
+    min-height: 48px;
+    padding: 0 12px;
+  }
+}

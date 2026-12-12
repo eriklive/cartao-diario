@@ -1,9 +1,20 @@
 <main class="cd-tela">
   <header class="cabecalho">
     <div class="navegacao">
-      <a class="cd-botao-icone voltar" routerLink="/hoje" aria-label="Voltar ao início">
-        <cd-icone nome="voltar" [tamanho]="22" />
-      </a>
+      @if (vemDoHistorico()) {
+        <button
+          type="button"
+          class="cd-botao-icone voltar"
+          aria-label="Voltar ao histórico"
+          (click)="voltarAoHistorico()"
+        >
+          <cd-icone nome="voltar" [tamanho]="22" />
+        </button>
+      } @else {
+        <a class="cd-botao-icone voltar" routerLink="/hoje" aria-label="Voltar ao início">
+          <cd-icone nome="voltar" [tamanho]="22" />
+        </a>
+      }
       <div class="seletor" role="group" aria-label="Escolher o dia">
         <button
           type="button"
@@ -14,7 +25,7 @@
         >
           <cd-icone nome="voltar" [tamanho]="18" />
         </button>
-        <span class="seletor__rotulo" aria-live="polite">{{ rotuloDia() }}</span>
+        <span class="seletor__rotulo">{{ rotuloDia() }}</span>
         <button
           type="button"
           class="cd-botao-icone"
@@ -39,7 +50,9 @@
 
   @if (modo() === 'leitura') {
     <div class="cd-conteudo">
-      <cd-dia-leitura [data]="data()" />
+      <cd-dia-leitura [data]="data()">
+        <ng-container [ngTemplateOutlet]="fimDaPagina" />
+      </cd-dia-leitura>
     </div>
   } @else {
     <div class="cd-conteudo cd-conteudo--com-rodape lista">
@@ -217,6 +230,10 @@
           Fica só neste celular. Não vai no PDF, a não ser que você escolha incluir em Exportar.
         </p>
       </section>
+
+      @if (mostrarFimDaPagina()) {
+        <ng-container [ngTemplateOutlet]="fimDaPagina" />
+      }
     </div>
 
     <div class="cd-rodape" [class.rodape--solto]="focoNaAnotacao()">
@@ -238,6 +255,25 @@
   }
 
   <p class="cd-visualmente-oculto" aria-live="polite">{{ anuncio() }}</p>
+
+  <!-- Fim da página: repete o seletor do topo ao alcance do polegar, depois de ler o dia. -->
+  <ng-template #fimDaPagina>
+    <div class="fim-da-pagina">
+      <div class="folhear" role="group" aria-label="Outros dias">
+        <button type="button" class="cd-botao" [disabled]="!podeVoltar()" (click)="irPara(-1, true)">
+          <cd-icone nome="voltar" [tamanho]="18" />
+          Dia anterior
+        </button>
+        <button type="button" class="cd-botao" [disabled]="!podeAvancar()" (click)="irPara(1, true)">
+          Próximo dia
+          <cd-icone nome="avancar" [tamanho]="18" />
+        </button>
+      </div>
+      <button type="button" class="cd-botao cd-botao--texto voltar-historico" (click)="voltarAoHistorico()">
+        Voltar ao histórico
+      </button>
+    </div>
+  </ng-template>
 
   @if (modo() === 'edicao') {
     <cd-folha
