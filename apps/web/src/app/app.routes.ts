@@ -29,10 +29,12 @@ export const appRoutes: Route[] = [
             loadComponent: () => import('./features/semana/semana').then((m) => m.SemanaPagina),
           },
           {
-            path: 'semana/anteriores',
-            title: 'Semanas',
+            path: 'historico',
+            title: 'Histórico',
             loadComponent: () => import('./features/historico/historico').then((m) => m.HistoricoPagina),
           },
+          // A antiga tela "Semanas" virou o Histórico: links e favoritos antigos continuam funcionando.
+          { path: 'semana/anteriores', redirectTo: '/historico' },
           {
             path: 'semana/:inicio',
             title: 'Fechar a semana',

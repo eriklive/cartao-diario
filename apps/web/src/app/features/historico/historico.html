@@ -1,0 +1,98 @@
+<main class="cd-tela">
+  <cd-cabecalho titulo="Histórico">Suas páginas do diário, da mais recente para a mais antiga.</cd-cabecalho>
+
+  <div class="cd-conteudo cd-conteudo--com-nav">
+    @for (g of grupos(); track g.inicio) {
+      @if (g.tipo === 'semana') {
+        <section class="semana" [attr.aria-labelledby]="'semana-' + g.inicio">
+          <div class="semana__cabecalho">
+            <h2 class="semana__periodo" tabindex="-1" [id]="'semana-' + g.inicio">{{ g.periodo }}</h2>
+            <p class="cd-ajuda">{{ g.contagem }}</p>
+            <div class="semana__acoes">
+              <span class="situacao" [class.situacao--fechada]="g.fechada">{{
+                g.fechada ? 'Fechada' : 'Em aberto'
+              }}</span>
+              <a class="cd-botao cd-botao--texto fechamento" [routerLink]="['/semana', g.inicio]">
+                {{ g.fechada ? 'Ver fechamento' : 'Fechar a semana' }}
+                <cd-icone nome="avancar" [tamanho]="16" />
+              </a>
+            </div>
+          </div>
+          <ul class="cd-lista dias">
+            @for (item of g.itens; track item.tipo === 'dia' ? item.resumo.data : item.inicio) {
+              @if (item.tipo === 'dia') {
+                @let r = item.resumo;
+                <li class="dia" [class.dia--compacto]="r.estado === 'sem-registro'">
+                  <a
+                    class="dia__link"
+                    [routerLink]="['/dia', r.data]"
+                    [queryParams]="{ origem: 'historico' }"
+                    [attr.aria-label]="r.rotuloFalado"
+                  >
+                    <span class="dia__data" aria-hidden="true">
+                      <span class="dia__semana">{{ diaCurto(r.data) }}</span>
+                      <span class="dia__numero">{{ numeroDoDia(r.data) }}</span>
+                    </span>
+                    <span class="dia__texto" aria-hidden="true">
+                      @if (r.ehHoje) {
+                        <span class="dia__principal">Hoje</span>
+                      }
+                      @switch (r.estado) {
+                        @case ('com-registro') {
+                          @for (c of r.comportamentos; track c.id; let primeiro = $first) {
+                            <span class="dia__comportamento">
+                              @if (primeiro && r.maiorImpulso !== null) {
+                                <cd-selo-intensidade [valor]="r.maiorImpulso" />
+                              }
+                              <span>{{ c.texto }}</span>
+                            </span>
+                          }
+                          @if (r.textoOutros) {
+                            <span class="dia__detalhe">{{ r.textoOutros }}</span>
+                          }
+                          @if (textoHabilidades(r); as h) {
+                            <span class="dia__detalhe">{{ h }}</span>
+                          }
+                          @if (r.anotacao) {
+                            <span class="dia__anotacao">“{{ r.anotacao }}”</span>
+                          }
+                        }
+                        @case ('revisado-vazio') {
+                          <span class="dia__revisado">Nada marcado: tudo conta como 0</span>
+                        }
+                        @case ('hoje-vazio') {
+                          <span class="dia__detalhe">Ainda não preenchido</span>
+                          <span class="dia__preencher">Preencher hoje</span>
+                        }
+                        @default {
+                          <span class="dia__sem-registro">Sem registro</span>
+                        }
+                      }
+                    </span>
+                    <cd-icone class="dia__chevron" nome="avancar" [tamanho]="18" aria-hidden="true" />
+                  </a>
+                </li>
+              } @else {
+                <li class="sequencia">{{ item.texto }}</li>
+              }
+            }
+          </ul>
+        </section>
+      } @else {
+        <section class="cd-cartao vazias" [attr.aria-labelledby]="'vazias-' + g.inicio">
+          <h2 class="vazias__titulo" tabindex="-1" [id]="'vazias-' + g.inicio">{{ g.titulo }}</h2>
+          <p class="cd-ajuda">{{ g.periodo }}</p>
+        </section>
+      }
+    }
+
+    @if (inicial()) {
+      <div class="inicial">
+        <p class="cd-ajuda">Seu diário começa hoje. Cada dia que você registrar vira uma página aqui.</p>
+        <a class="cd-botao cd-botao--primario cd-botao--largo" [routerLink]="['/dia', hoje()]">Preencher hoje</a>
+      </div>
+    }
+
+    <cd-apoio-cvv />
+  </div>
+</main>
