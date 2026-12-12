@@ -13,6 +13,10 @@
       <h2 id="titulo-semana" class="cd-rotulo-secao">Semana de {{ rotuloSemana() }}</h2>
       <cd-faixa-semana [dias]="faixa()" />
       <p class="cd-ajuda">{{ resumoSemana() }}</p>
+      <a class="cd-botao cd-botao--texto ver-historico" routerLink="/historico">
+        <cd-icone nome="historico" [tamanho]="18" />
+        Ver histórico
+      </a>
     </section>
 
     @if (store.avisoNomesPendente()) {
@@ -76,19 +80,7 @@
       <cd-icone nome="avancar" [tamanho]="18" />
     </a>
 
-    @if (backupPendente(); as mensagem) {
-      <section class="cd-cartao" aria-labelledby="titulo-backup">
-        <h2 id="titulo-backup" class="cd-lista__titulo">Faça um backup</h2>
-        <p class="cd-ajuda">
-          {{ mensagem }} Seus registros ficam só neste celular: se ele for trocado ou perdido, o backup é o que permite
-          recuperar tudo.
-        </p>
-        <button type="button" class="cd-botao" (click)="fazerBackup()">
-          <cd-icone nome="baixar" [tamanho]="20" />
-          Fazer backup agora
-        </button>
-      </section>
-    }
+    <cd-lembrete-backup />
     @if (mostrarConvite()) {
       <cd-convite-instalar />
     }

@@ -116,3 +116,9 @@
   flex-direction: column;
   gap: 4px;
 }
+
+// "Ver histórico": botão de texto alinhado ao texto do cartão, sem ocupar a largura toda.
+.ver-historico {
+  align-self: flex-start;
+  margin: -4px 0 -4px -8px;
+}

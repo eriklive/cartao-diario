@@ -27,6 +27,7 @@ import { ApoioCvv } from '../../ui/apoio';
 import { Cabecalho } from '../../ui/cabecalho';
 import { Icone } from '../../ui/icone';
 import { SeloIntensidade } from '../../ui/intensidade';
+import { LembreteBackup } from '../../ui/lembrete-backup';
 import { PosicaoHistorico, alvoNoHistorico, idDiaNoHistorico, idGrupo, idSequencia } from './posicao-historico';
 
 export { idGrupo } from './posicao-historico';
@@ -52,7 +53,7 @@ export function anuncioDeCarga(semanas: number, fim: boolean): string {
 @Component({
   selector: 'cd-historico',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ApoioCvv, Cabecalho, Icone, SeloIntensidade],
+  imports: [RouterLink, ApoioCvv, Cabecalho, Icone, LembreteBackup, SeloIntensidade],
   templateUrl: './historico.html',
   styleUrl: './historico.scss',
 })

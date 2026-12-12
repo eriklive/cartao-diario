@@ -26,32 +26,35 @@ import {
   registrosDoDia,
 } from '@cartao/shared/domain';
 import { CartaoStore } from '../../core/dados/cartao-store';
-import { Backups } from '../../core/plataforma/backups';
 import { Instalacao } from '../../core/plataforma/instalacao';
-import { diasDesde, tempoDesde } from '../../core/tempo';
 import { ApoioCvv, ApoioDestaque } from '../../ui/apoio';
-import { Avisos } from '../../ui/avisos';
 import { ConviteInstalar } from '../../ui/convite-instalar';
 import { FaixaSemana } from '../../ui/faixa-semana';
 import { Folha } from '../../ui/folha';
 import { Icone } from '../../ui/icone';
 import { SeloIntensidade } from '../../ui/intensidade';
-
-/** Depois de quantos dias sem backup o lembrete aparece em Hoje. */
-const DIAS_PARA_LEMBRAR_BACKUP = 14;
+import { LembreteBackup } from '../../ui/lembrete-backup';
 
 @Component({
   selector: 'cd-hoje',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ApoioCvv, ApoioDestaque, ConviteInstalar, FaixaSemana, Folha, Icone, SeloIntensidade],
+  imports: [
+    RouterLink,
+    ApoioCvv,
+    ApoioDestaque,
+    ConviteInstalar,
+    FaixaSemana,
+    Folha,
+    Icone,
+    LembreteBackup,
+    SeloIntensidade,
+  ],
   templateUrl: './hoje.html',
   styleUrl: './hoje.scss',
 })
 export class HojePagina {
   protected readonly store = inject(CartaoStore);
   protected readonly instalacao = inject(Instalacao);
-  private readonly backups = inject(Backups);
-  private readonly avisos = inject(Avisos);
   private readonly injector = inject(Injector);
   private readonly titulo = viewChild.required<ElementRef<HTMLElement>>('titulo');
 
@@ -107,23 +110,7 @@ export class HojePagina {
     diaPreenchido(this.store.indice(), this.hoje()) ? 'Continuar o dia' : 'Preencher o dia',
   );
 
-  protected readonly backupPendente = computed(() => {
-    if (!this.store.temRegistros()) return null;
-    const ultimo = this.store.perfil()?.ultimoBackupEm;
-    if (ultimo && diasDesde(ultimo, this.hoje()) < DIAS_PARA_LEMBRAR_BACKUP) return null;
-    return ultimo ? `Último backup ${tempoDesde(ultimo, this.hoje())}.` : 'Você ainda não fez nenhum backup.';
-  });
-
   protected readonly mostrarConvite = computed(() => this.instalacao.convidar() && !this.instalacao.dispensado());
-
-  async fazerBackup(): Promise<void> {
-    try {
-      const r = await this.backups.salvar();
-      if (r !== 'cancelado') this.avisos.info('Backup salvo.');
-    } catch (erro) {
-      this.avisos.falha(erro, 'Não foi possível gerar o backup.');
-    }
-  }
 
   /** ✕ do aviso: some e não volta; o foco vai ao título de Hoje. */
   protected dispensarAvisoNomes(): void {

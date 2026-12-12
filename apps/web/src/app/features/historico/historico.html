@@ -109,6 +109,10 @@
       } @else if (grupos().length && !inicial()) {
         <p class="cd-ajuda comeco">{{ historico().textoComeco }}</p>
       }
+      <!-- No fim da lista, o mesmo lembrete de Hoje (só se o backup estiver pendente). -->
+      @if (!fatia().haMais) {
+        <cd-lembrete-backup />
+      }
 
       @if (inicial()) {
         <div class="inicial">
