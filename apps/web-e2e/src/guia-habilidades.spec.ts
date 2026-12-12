@@ -58,19 +58,51 @@ test('abre e fecha sanfonas, várias ao mesmo tempo; TIP tem aviso de saúde e C
   await expect(page.locator('[aria-expanded="true"]')).toHaveCount(0);
 });
 
-test('o voltar do cabeçalho volta para a tela de onde veio; por link direto, vai para Hoje', async ({ page }) => {
-  await page.getByRole('link', { name: 'Ajustes' }).click();
-  await expect(page).toHaveURL(/\/ajustes$/);
-  // Ainda não há link para o guia (os atalhos são da #32): simula uma navegação
-  // de dentro do app, com o navigationId que o Router grava no histórico.
-  await page.evaluate(() => {
-    history.pushState({ navigationId: 99 }, '', 'habilidades');
-    dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
-  });
+test('pelo Hoje: o atalho abre o guia e o voltar devolve ao Hoje', async ({ page }) => {
+  const atalho = page.getByRole('link', { name: /^Guia de habilidades/ });
+  await expect(atalho).toContainText('O que é cada uma, em poucas palavras');
+  // Logo abaixo de "Fechar a semana".
+  const ordem = await page
+    .locator('a.atalho')
+    .evaluateAll((els) => els.map((e) => e.querySelector('.cd-lista__titulo')?.textContent?.trim()));
+  expect(ordem).toEqual(['Fechar a semana', 'Guia de habilidades']);
+  await verificarAcessibilidade(page);
+
+  await atalho.click();
+  await expect(page).toHaveURL(/\/habilidades$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
+  // A navegação continua com as mesmas abas, e nenhuma fica marcada no guia.
+  const nav = page.getByRole('navigation');
+  await expect(nav.getByRole('link')).toHaveText(['Hoje', 'Semana', 'Exportar', 'Ajustes']);
+  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await expect(page).toHaveURL(/\/hoje$/);
+
+  // O voltar do sistema também devolve ao Hoje.
+  await atalho.click();
+  await expect(page).toHaveURL(/\/habilidades$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/hoje$/);
+});
+
+test('por Ajustes: a seção "Tratamento" vem antes de "Lembrete", e o voltar do guia devolve a Ajustes', async ({
+  page,
+}) => {
+  await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
+  await expect(page).toHaveURL(/\/ajustes$/);
+  await expect(page.getByRole('heading', { level: 2 })).toContainText(['Registro', 'Tratamento', 'Lembrete']);
+  const item = page.getByRole('link', { name: /^Guia de habilidades/ });
+  await expect(item).toContainText('O que é cada habilidade');
+  await verificarAcessibilidade(page);
+
+  await item.click();
+  await expect(page).toHaveURL(/\/habilidades$/);
+  await expect(page.getByRole('navigation').locator('[aria-current="page"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await expect(page).toHaveURL(/\/ajustes$/);
+});
 
+test('por link direto, o voltar do guia vai para Hoje', async ({ page }) => {
   await page.goto('./habilidades');
   await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
