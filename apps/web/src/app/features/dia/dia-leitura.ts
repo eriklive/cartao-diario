@@ -9,7 +9,7 @@ import {
   visiveisNoDia,
 } from '@cartao/shared/domain';
 import { CartaoStore } from '../../core/dados/cartao-store';
-import { ApoioCvv, ApoioDestaque } from '../../ui/apoio';
+import { ApoioCvv, ApoioDestaque, TITULO_APOIO_RELEITURA } from '../../ui/apoio';
 import { SeloIntensidade } from '../../ui/intensidade';
 import { ListaHabilidades } from '../../ui/lista-habilidades';
 
@@ -59,6 +59,8 @@ export class DiaLeitura {
 
   protected readonly editavelAte = computed(() => formatarDiaMes(ultimoDiaEditavel(this.data())));
   protected readonly telefoneTerapeuta = this.store.telefoneTerapeuta;
+  /** Reler um dia difícil pode mexer com a pessoa: o destaque abre com isso. */
+  protected readonly tituloApoio = TITULO_APOIO_RELEITURA;
 
   protected readonly linhas = computed(() => {
     const registros = new Map(registrosDoDia(this.store.indice(), this.data()).map((r) => [r.comportamentoId, r]));

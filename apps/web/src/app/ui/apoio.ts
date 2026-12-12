@@ -30,6 +30,12 @@ import { Icone } from './icone';
 })
 export class ApoioCvv {}
 
+/** Título do destaque no dia de hoje (e nos dias que ainda dá para editar). */
+export const TITULO_APOIO = 'Você não precisa passar por isso sozinho(a).';
+
+/** Título do destaque ao reler um dia em leitura (#17). */
+export const TITULO_APOIO_RELEITURA = 'Reler dias difíceis pode mexer com a gente.';
+
 /** Destaque quando "Me matar" é registrado com intensidade alta. */
 @Component({
   selector: 'cd-apoio-destaque',
@@ -70,7 +76,7 @@ export class ApoioCvv {}
     }
   `,
   template: `
-    <b>Você não precisa passar por isso sozinho(a).</b>
+    <b>{{ titulo() }}</b>
     <span>Ligue para o CVV no 188 (24h, gratuito) ou fale com seu terapeuta.</span>
     <div class="acoes">
       <a href="tel:188">Ligar para o 188</a>
@@ -82,4 +88,6 @@ export class ApoioCvv {}
 })
 export class ApoioDestaque {
   readonly telefoneTerapeuta = input<string | undefined>();
+  /** Abertura do destaque; o texto e os botões são sempre os mesmos. */
+  readonly titulo = input(TITULO_APOIO);
 }

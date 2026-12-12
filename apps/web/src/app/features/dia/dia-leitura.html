@@ -14,7 +14,7 @@
               <span>{{ l.texto }}</span>
             </p>
             @if (l.apoio) {
-              <cd-apoio-destaque class="apoio" [telefoneTerapeuta]="telefoneTerapeuta()" />
+              <cd-apoio-destaque class="apoio" [titulo]="tituloApoio" [telefoneTerapeuta]="telefoneTerapeuta()" />
             }
           </li>
         }
