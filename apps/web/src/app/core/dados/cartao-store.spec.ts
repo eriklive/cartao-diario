@@ -710,3 +710,43 @@ describe('CartaoStore.recarregar', () => {
     expect(repo.leituras).toBe(3);
   });
 });
+
+/** Repositório que emite quando o teste manda (como o canal entre abas faz). */
+class RepositorioManual extends CartaoRepository {
+  observador: { next?: (d: Dados) => void; error?: (e: unknown) => void } = {};
+  observar() {
+    return {
+      subscribe: (o: { next?: (d: Dados) => void; error?: (e: unknown) => void }) => {
+        this.observador = o;
+        queueMicrotask(() => o.next?.(VAZIO));
+        return { unsubscribe: () => undefined };
+      },
+    };
+  }
+  lerTudo(): Promise<Dados> {
+    return Promise.reject(new Error('não usado'));
+  }
+  salvar(): Promise<void> {
+    return Promise.resolve();
+  }
+  substituirTudo(): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
+const VAZIO: Dados = { perfil: null, comportamentos: [], dias: [], registros: [], fechamentos: [] };
+
+describe('CartaoStore (releitura depois de uma falha)', () => {
+  it('uma releitura que dá certo limpa o erro, sem precisar de "Tentar de novo"', async () => {
+    const repo = new RepositorioManual();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { store } = await criarStore(repo as unknown as IndexedDbCartaoRepository);
+    expect(store.carregado()).toBe(true);
+
+    repo.observador.error?.(new Error('IndexedDB indisponível'));
+    expect(store.erro()).toBeInstanceOf(Error);
+
+    repo.observador.next?.(VAZIO);
+    expect(store.erro()).toBeNull();
+  });
+});

@@ -9,6 +9,7 @@ import { Relogio } from '../../core/relogio';
 import { Avisos } from '../../ui/avisos';
 import { PosicaoHistorico } from '../historico/posicao-historico';
 import {
+  AVISO_SAIU_DA_JANELA,
   DURACAO_AVISO_APAGADA_MS,
   DiaPagina,
   LIMITE_ESPERA_SAIDA_MS,
@@ -701,6 +702,35 @@ describe('DiaPagina (modo leitura)', () => {
       'Este dia saiu do período de edição. O que você escreveu foi salvo.',
     );
     expect(document.activeElement).toBe(el.querySelector('h1'));
+  });
+
+  it('a virada com a gravação falhando: nada de "foi salvo", continua em edição com o texto; resolvida a falha, passa a leitura', async () => {
+    const { fixture, el, store } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    const falhar = vi.spyOn(store, 'salvarAnotacao').mockRejectedValue(new Error('cheio'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const campo = el.querySelector<HTMLTextAreaElement>('#campo-anotacao') as HTMLTextAreaElement;
+    campo.focus();
+    campo.value = 'Não pode sumir.';
+    campo.dispatchEvent(new Event('input'));
+    (TestBed.inject(Relogio) as unknown as RelogioFalso).hoje.set('2026-10-25');
+    await esperar(fixture);
+
+    const textos = () => avisos.lista().map((a) => a.texto);
+    expect(textos()).not.toContain(AVISO_SAIU_DA_JANELA);
+    expect(textos()).toContain('Não deu para salvar neste celular. O que você escreveu continua aqui.');
+    expect(el.querySelector('cd-dia-leitura')).toBeNull();
+    expect(el.querySelector<HTMLTextAreaElement>('#campo-anotacao')?.value).toBe('Não pode sumir.');
+
+    falhar.mockRestore();
+    avisos
+      .lista()
+      .find((a) => a.fixo)
+      ?.acoes[0].executar();
+    await esperar(fixture);
+    expect(store.indice().diasPorData.get(DATA)?.anotacao).toBe('Não pode sumir.');
+    expect(el.querySelector('cd-dia-leitura')).not.toBeNull();
+    expect(textos()).toContain(AVISO_SAIU_DA_JANELA);
   });
 
   it('a virada com o dia ainda na janela não muda o modo: continua gravando na data da rota', async () => {

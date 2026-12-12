@@ -335,8 +335,10 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
       });
     });
     // O dia aberto saiu da janela: grava o que estava pendente e só então passa a leitura.
+    // Com falha de gravação, continua em edição (o texto e o "Tentar de novo" seguem na tela);
+    // resolvida a falha, este efeito roda de novo e passa a leitura.
     effect(() => {
-      if (this.modo() !== 'edicao' || this.modoDaData() !== 'leitura') return;
+      if (this.modo() !== 'edicao' || this.modoDaData() !== 'leitura' || this.gravacao.temFalha()) return;
       untracked(() => void this.sairDaJanela());
     });
     // Veio do Histórico: cada dia aberto vira o ponto da lista para onde o voltar leva.
@@ -364,7 +366,8 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     } finally {
       this.saindoDaJanela = false;
     }
-    if (this.data() !== data || this.modoDaData() !== 'leitura') return;
+    // Não gravou: nada de "foi salvo". A página fica em edição até a falha ser resolvida.
+    if (this.data() !== data || this.modoDaData() !== 'leitura' || this.gravacao.temFalha()) return;
     this.folhaNovo.set(false);
     this.desmarcando.set(null);
     this.focoNaAnotacao.set(false);

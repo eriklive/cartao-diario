@@ -262,12 +262,15 @@ describe('HistoricoPagina (voltar ao mesmo ponto)', () => {
 /** Repositório que falha nas primeiras `falhas` leituras e depois funciona, vazio e configurado. */
 class RepositorioInstavel extends CartaoRepository {
   leituras = 0;
+  /** Última assinatura, para o teste emitir de novo (como o canal entre abas faz). */
+  observador: { next?: (d: Dados) => void; error?: (e: unknown) => void } = {};
   constructor(private falhas: number) {
     super();
   }
   observar() {
     return {
       subscribe: (o: { next?: (d: Dados) => void; error?: (e: unknown) => void }) => {
+        this.observador = o;
         const falha = this.leituras++ < this.falhas;
         queueMicrotask(() =>
           falha
@@ -292,11 +295,12 @@ class RepositorioInstavel extends CartaoRepository {
 describe('HistoricoPagina (erro de leitura)', () => {
   async function montarComFalhas(falhas: number) {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const repo = new RepositorioInstavel(falhas);
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        { provide: CartaoRepository, useValue: new RepositorioInstavel(falhas) },
+        { provide: CartaoRepository, useValue: repo },
         { provide: Relogio, useClass: RelogioFalso },
       ],
     });
@@ -310,7 +314,7 @@ describe('HistoricoPagina (erro de leitura)', () => {
       await new Promise((r) => setTimeout(r, 10));
       await fixture.whenStable();
     };
-    return { el, tentar };
+    return { el, tentar, repo, fixture };
   }
 
   it('mostra a mensagem e "Tentar de novo"; quando a próxima leitura dá certo, a lista aparece', async () => {
@@ -335,5 +339,22 @@ describe('HistoricoPagina (erro de leitura)', () => {
       'Se continuar, feche e abra o app de novo.',
     ]);
     expect(el.querySelector('a[href="tel:188"]')).not.toBeNull();
+  });
+
+  it('quando "Tentar de novo" dá certo, o foco vai para a primeira semana e a contagem de falhas recomeça', async () => {
+    const { el, tentar, repo, fixture } = await montarComFalhas(2);
+    await tentar();
+    expect(el.textContent).toContain('Se continuar');
+    await tentar();
+    const primeira = el.querySelector('section.semana h2');
+    expect(primeira).not.toBeNull();
+    expect(document.activeElement).toBe(primeira);
+
+    // Mais tarde, outra releitura falha: é a primeira falha de novo, sem o complemento.
+    repo.observador.error?.(new Error('IndexedDB indisponível'));
+    await fixture.whenStable();
+    expect(texto(el.querySelector('[role="alert"]'))).toBe(
+      'Não deu para abrir o histórico agora. Seus registros continuam guardados neste celular.',
+    );
   });
 });

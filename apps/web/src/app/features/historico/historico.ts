@@ -39,9 +39,6 @@ export function textoHabilidades(r: Pick<ResumoDoDia, 'habilidades' | 'usoHabili
   return partes.join(' · ');
 }
 
-/** "Abrindo seu diário…" só aparece se a carga passar disso (evita piscar). */
-export const ATRASO_CARREGANDO_MS = 300;
-
 /** "Mais 4 semanas carregadas." e, na última carga, "… Este é o começo do seu diário." */
 export function anuncioDeCarga(semanas: number, fim: boolean): string {
   const base = semanas === 1 ? 'Mais 1 semana carregada.' : `Mais ${semanas} semanas carregadas.`;
@@ -97,11 +94,11 @@ export class HistoricoPagina {
   /** Texto da região `aria-live` ("Mais 4 semanas carregadas."). */
   protected readonly anuncio = signal('');
 
-  private readonly passouDoAtraso = signal(false);
-  protected readonly carregando = computed(
-    () => this.passouDoAtraso() && !this.store.carregado() && !this.store.erro(),
-  );
-  /** A lista só aparece com os dados lidos: no erro e na carga, ela mostraria um diário vazio. */
+  /**
+   * A lista só aparece com os dados lidos: no erro ela mostraria um diário vazio.
+   * Não há estado "Abrindo seu diário…": a guarda `exigeConfiguracao` espera a
+   * primeira leitura antes de abrir a tela, então ela nunca nasce sem dados.
+   */
   protected readonly mostrarLista = computed(() => this.store.carregado() && !this.store.erro());
   /** Tentativas de "Tentar de novo" que falharam de novo. */
   protected readonly tentativas = signal(0);
@@ -115,8 +112,6 @@ export class HistoricoPagina {
   protected readonly idSequencia = idSequencia;
 
   constructor() {
-    const atraso = setTimeout(() => this.passouDoAtraso.set(true), ATRASO_CARREGANDO_MS);
-    inject(DestroyRef).onDestroy(() => clearTimeout(atraso));
     // O Router leva a página ao topo depois de cada navegação (`scrollPositionRestoration: 'top'`),
     // um pouco depois de a tela aparecer. O evento chega aqui antes de o Router rolar, por isso o
     // `setTimeout`. Assinado já na criação, para não perder o evento da navegação que abriu a tela.
@@ -182,7 +177,19 @@ export class HistoricoPagina {
     this.tentando.set(true);
     try {
       await this.store.recarregar();
-      if (this.store.erro()) this.tentativas.update((n) => n + 1);
+      if (this.store.erro()) {
+        this.tentativas.update((n) => n + 1);
+        return;
+      }
+      // Deu certo: uma falha mais tarde volta a ser a primeira. O botão sai da tela, e o foco vai para a primeira semana.
+      this.tentativas.set(0);
+      afterNextRender(
+        () => {
+          const grupo = this.grupos()[0];
+          if (grupo) this.documento.getElementById(idGrupo(grupo))?.focus();
+        },
+        { injector: this.injector },
+      );
     } finally {
       this.tentando.set(false);
     }

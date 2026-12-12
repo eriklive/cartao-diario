@@ -164,6 +164,8 @@ export class CartaoStore {
     this.inscricao = this.repo.observar().subscribe({
       next: (dados) => {
         this._dados.set(dados);
+        // Uma releitura que dá certo (outra aba gravou) encerra a falha anterior.
+        this._erro.set(null);
         if (!primeira) return;
         primeira = false;
         if (this.espelhosRecuperados) {
