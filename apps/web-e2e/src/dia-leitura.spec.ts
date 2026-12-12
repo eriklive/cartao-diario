@@ -52,13 +52,14 @@ test('dia antigo sem nada diz "Sem registro neste dia."; ‹ vai até o começo 
 }) => {
   await semear(page, { registros: [{ data: '2026-10-09', nome: 'Me ferir', intensidade: 1, seguiu: false }] });
   await page.goto('./dia/2026-10-10');
+  const seletor = page.getByRole('group', { name: 'Escolher o dia' });
   await expect(page.getByText('Sem registro neste dia.')).toBeVisible();
-  await page.getByRole('button', { name: 'Dia anterior' }).click();
+  await seletor.getByRole('button', { name: 'Dia anterior' }).click();
   await expect(page).toHaveURL(/\/dia\/2026-10-09$/);
   await expect(page.getByText('Me ferir · agiu: Não')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Dia anterior' })).toBeDisabled();
+  await expect(seletor.getByRole('button', { name: 'Dia anterior' })).toBeDisabled();
 
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Próximo dia' }).click();
+  for (let i = 0; i < 3; i++) await seletor.getByRole('button', { name: 'Próximo dia' }).click();
   await expect(page).toHaveURL(/\/dia\/2026-10-12$/);
   await expect(page.getByText('Você está editando um dia anterior.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Concluir' })).toBeVisible();

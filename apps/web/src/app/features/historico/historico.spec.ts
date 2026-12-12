@@ -8,6 +8,7 @@ import { Relogio } from '../../core/relogio';
 import type { Dados } from '@cartao/shared/models';
 import { somarDias } from '@cartao/shared/domain';
 import { HistoricoPagina, anuncioDeCarga, textoHabilidades } from './historico';
+import { PosicaoHistorico } from './posicao-historico';
 
 /** Quinta, 22 de outubro de 2026. */
 const HOJE = '2026-10-22';
@@ -211,6 +212,50 @@ describe('HistoricoPagina (carga por partes)', () => {
     const comeco = el.querySelector('.comeco') as Element;
     const cvv = el.querySelector('cd-apoio-cvv') as Element;
     expect(comeco.compareDocumentPosition(cvv) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('HistoricoPagina (voltar ao mesmo ponto)', () => {
+  const dezSemanas = async (store: CartaoStore, id: (nome: string) => string) => {
+    for (let i = 0; i < 10; i++) {
+      await store.salvarResposta(somarDias('2026-10-19', -7 * i), id('Me ferir'), { intensidade: 1, seguiu: false });
+    }
+  };
+
+  it('dia da 6ª semana: abre 2 lotes, foca o link do dia e limpa o dia em foco', async () => {
+    const titulos = (el: HTMLElement) => el.querySelectorAll('section.semana h2').length;
+    const { el } = await montar(async (store, id) => {
+      await dezSemanas(store, id);
+      TestBed.inject(PosicaoHistorico).lembrarDia('2026-09-14');
+    });
+    await new Promise((r) => setTimeout(r));
+    expect(titulos(el)).toBe(8);
+    expect(document.activeElement?.id).toBe('dia-2026-09-14');
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Segunda, 14 de setembro/);
+    expect(TestBed.inject(PosicaoHistorico).diaEmFoco).toBeNull();
+  });
+
+  it('dia numa sequência recolhida: o foco vai para a linha da sequência', async () => {
+    const { el } = await montar(async (store, id) => {
+      await dezSemanas(store, id);
+      TestBed.inject(PosicaoHistorico).lembrarDia('2026-10-07');
+    });
+    await new Promise((r) => setTimeout(r));
+    const ativo = document.activeElement as HTMLElement;
+    expect(ativo.classList.contains('sequencia')).toBe(true);
+    expect(ativo.getAttribute('tabindex')).toBe('-1');
+    expect(el.contains(ativo)).toBe(true);
+  });
+
+  it('"Mostrar semanas anteriores" guarda os lotes abertos para a próxima visita', async () => {
+    const { el, fixture } = await montar(dezSemanas);
+    [...el.querySelectorAll('button')].find((b) => texto(b) === 'Mostrar semanas anteriores')?.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(PosicaoHistorico).lotes).toBe(2);
+
+    const outra = TestBed.createComponent(HistoricoPagina);
+    await outra.whenStable();
+    expect((outra.nativeElement as HTMLElement).querySelectorAll('section.semana h2').length).toBe(8);
   });
 });
 

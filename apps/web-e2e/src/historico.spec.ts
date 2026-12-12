@@ -222,3 +222,112 @@ test.describe('carga por partes', () => {
     await expect(page.getByText('Não deu para abrir o histórico agora.', { exact: false })).toHaveCount(0);
   });
 });
+
+test.describe('folhear a partir do Histórico e voltar ao mesmo ponto', () => {
+  const anuncio = (page: Page) => page.locator('main > p[aria-live="polite"]');
+  const seletor = (page: Page) => page.getByRole('group', { name: 'Escolher o dia' });
+  const fimDaPagina = (page: Page) => page.getByRole('group', { name: 'Outros dias' });
+
+  test('do 6º dia atrás, "Dia anterior" abre a leitura; "Próximo dia" volta à edição; voltar leva à linha do dia', async ({
+    page,
+  }) => {
+    await semearTresSemanas(page);
+    await page.goto('./historico');
+    await page.getByRole('link', { name: /^Segunda, 12 de outubro/ }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-10-12\?origem=historico$/);
+    await expect(page.getByRole('button', { name: 'Concluir' })).toBeVisible();
+
+    // Seletor do topo: o foco fica no botão tocado, e o anúncio diz a data e o modo.
+    const anterior = seletor(page).getByRole('button', { name: 'Dia anterior' });
+    await anterior.click();
+    await expect(page).toHaveURL(/\/dia\/2026-10-11\?origem=historico$/);
+    await expect(page.getByText('Só para leitura. Dava para editar até 17 out.')).toBeVisible();
+    await expect(anuncio(page)).toHaveText('Domingo, 11 de outubro. Só leitura.');
+    await expect(anterior).toBeFocused();
+    await expect(fimDaPagina(page).getByRole('button', { name: 'Dia anterior' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Voltar ao histórico' })).toHaveCount(2);
+    await verificarAcessibilidade(page);
+
+    // Botões do fim: o foco vai para o título do novo dia.
+    await fimDaPagina(page).getByRole('button', { name: 'Próximo dia' }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-10-12\?origem=historico$/);
+    await expect(page.getByRole('button', { name: 'Concluir' })).toBeVisible();
+    await expect(anuncio(page)).toHaveText('Segunda, 12 de outubro. Dá para editar.');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    // Em edição, os botões do fim ficam acima do rodapé fixo, sem cobrir o "Concluir".
+    await fimDaPagina(page).getByRole('button', { name: 'Próximo dia' }).scrollIntoViewIfNeeded();
+    const caixaFim = await page.getByRole('button', { name: 'Voltar ao histórico' }).last().boundingBox();
+    const caixaRodape = await page.locator('.cd-rodape').boundingBox();
+    expect((caixaFim?.y ?? 0) + (caixaFim?.height ?? 0)).toBeLessThanOrEqual(caixaRodape?.y ?? 0);
+
+    await fimDaPagina(page).getByRole('button', { name: 'Dia anterior' }).click();
+    await fimDaPagina(page).getByRole('button', { name: 'Dia anterior' }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-10-10\?origem=historico$/);
+
+    // Voltar do navegador: uma vez só, de volta ao Histórico, com o foco na linha do último dia aberto.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/historico$/);
+    const linha = page.locator('#sequencia-2026-10-09');
+    await expect(linha).toBeFocused();
+    await expect(linha).toBeInViewport();
+  });
+
+  test('a seta "Voltar ao histórico" leva à linha do dia; aberto direto pela URL, leva a /historico', async ({
+    page,
+  }) => {
+    await semearTresSemanas(page);
+    await page.goto('./historico');
+    await page.getByRole('link', { name: /^Quarta, 14 de outubro/ }).click();
+    for (let i = 0; i < 3; i++) await seletor(page).getByRole('button', { name: 'Dia anterior' }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-10-11\?origem=historico$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Domingo, 11 de outubro' })).toBeVisible();
+    await page.locator('header').getByRole('button', { name: 'Voltar ao histórico' }).click();
+    await expect(page).toHaveURL(/\/historico$/);
+    await expect(page.locator('#sequencia-2026-10-09')).toBeFocused();
+
+    // Abrindo o mesmo dia direto, sem entrada anterior do app, a seta não fecha o app: vai para o Histórico.
+    await page.goto('./dia/2026-10-08?origem=historico');
+    await expect(page.getByRole('heading', { level: 1, name: 'Quinta, 8 de outubro' })).toBeVisible();
+    await page.locator('header').getByRole('button', { name: 'Voltar ao histórico' }).click();
+    await expect(page).toHaveURL(/\/historico$/);
+    await expect(page.locator('#dia-2026-10-08')).toBeFocused();
+  });
+
+  test('dia da 6ª semana, depois de carregar mais: voltar reabre 2 lotes e foca a linha dele, visível', async ({
+    page,
+  }) => {
+    const registros: RegistroSemeado[] = [];
+    for (let i = 0; i < 10; i++) {
+      const data = new Date(Date.UTC(2026, 9, 12) - i * 7 * 86_400_000).toISOString().slice(0, 10);
+      registros.push({ data, nome: 'Me ferir', intensidade: 2, seguiu: false });
+    }
+    await semear(page, { registros });
+    await page.goto('./historico');
+    await page.getByRole('button', { name: 'Mostrar semanas anteriores' }).click();
+    const titulos = page.locator('section.semana h2');
+    await expect(titulos).toHaveCount(8);
+    await page.getByRole('link', { name: /^Segunda, 7 de setembro/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Segunda, 7 de setembro' })).toBeVisible();
+    await fimDaPagina(page).getByRole('button', { name: 'Próximo dia' }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-09-08\?origem=historico$/);
+    await fimDaPagina(page).getByRole('button', { name: 'Dia anterior' }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-09-07\?origem=historico$/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/historico$/);
+    await expect(titulos).toHaveCount(8);
+    const linha = page.locator('#dia-2026-09-07');
+    await expect(linha).toBeFocused();
+    await expect(linha).toBeInViewport();
+  });
+
+  test('primeiro dia: "Dia anterior" desativado; hoje: "Próximo dia" desativado', async ({ page }) => {
+    await semearTresSemanas(page);
+    await page.goto('./dia/2026-09-28?origem=historico');
+    await expect(fimDaPagina(page).getByRole('button', { name: 'Dia anterior' })).toBeDisabled();
+    await expect(seletor(page).getByRole('button', { name: 'Dia anterior' })).toBeDisabled();
+    await page.goto('./dia/2026-10-18?origem=historico');
+    await expect(fimDaPagina(page).getByRole('button', { name: 'Próximo dia' })).toBeDisabled();
+    await expect(seletor(page).getByRole('button', { name: 'Próximo dia' })).toBeDisabled();
+  });
+});

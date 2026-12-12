@@ -1,15 +1,18 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Location } from '@angular/common';
+import { Router, provideRouter } from '@angular/router';
 import { CartaoRepository } from '../../core/dados/cartao-repository';
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from '../../core/dados/indexeddb-cartao-repository';
 import { Relogio } from '../../core/relogio';
 import { Avisos } from '../../ui/avisos';
+import { PosicaoHistorico } from '../historico/posicao-historico';
 import {
   DURACAO_AVISO_APAGADA_MS,
   DiaPagina,
   LIMITE_ESPERA_SAIDA_MS,
+  anuncioDoDia,
   contagemDoRodape,
   mensagemDeConclusao,
   textoDoEstado,
@@ -713,5 +716,153 @@ describe('DiaPagina (modo leitura)', () => {
     await esperar(fixture);
     expect(store.indice().diasPorData.get(DATA)?.anotacao).toBe('Depois da meia-noite.');
     expect(store.indice().diasPorData.get('2026-10-19')).toBeUndefined();
+  });
+});
+
+describe('anuncioDoDia', () => {
+  it('diz a data e o modo; de outro ano, com o ano', () => {
+    expect(anuncioDoDia('2026-11-27', '2026-12-07')).toBe('Sexta, 27 de novembro. Só leitura.');
+    expect(anuncioDoDia('2026-12-06', '2026-12-07')).toBe('Domingo, 6 de dezembro. Dá para editar.');
+    expect(anuncioDoDia('2026-12-01', '2026-12-07')).toBe('Terça, 1 de dezembro. Dá para editar.');
+    expect(anuncioDoDia('2026-11-30', '2026-12-07')).toBe('Segunda, 30 de novembro. Só leitura.');
+    expect(anuncioDoDia('2025-12-31', '2026-01-02')).toBe('Quarta, 31 de dezembro de 2025. Dá para editar.');
+  });
+});
+
+describe('DiaPagina (folhear e voltar ao histórico)', () => {
+  const esperar = async (fixture: { whenStable(): Promise<unknown> }) => {
+    await new Promise((r) => setTimeout(r, 10));
+    await fixture.whenStable();
+  };
+  /** Navegação falsa: troca a data da página como a rota faria. */
+  const simularRota = (fixture: { componentRef: { setInput(n: string, v: unknown): void } }) => {
+    const router = TestBed.inject(Router);
+    return vi.spyOn(router, 'navigate').mockImplementation(async (comandos) => {
+      fixture.componentRef.setInput('data', (comandos as string[])[1]);
+      return true;
+    });
+  };
+  const botoes = (el: HTMLElement, nome: string) =>
+    [...el.querySelectorAll<HTMLButtonElement>('button')].filter(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === nome,
+    );
+
+  it('o seletor troca de dia mantendo a origem, sem empilhar, e anuncia a data e o modo', async () => {
+    const { fixture, el, store } = await montar({ data: '2026-10-12', origem: 'historico' });
+    await store.concluirDia('2026-10-01');
+    await fixture.whenStable();
+    const navegar = simularRota(fixture);
+    const anterior = el.querySelector<HTMLButtonElement>('.seletor [aria-label="Dia anterior"]') as HTMLButtonElement;
+    // 6º dia atrás: "Dia anterior" vai para o 7º, em leitura.
+    expect(anterior.disabled).toBe(false);
+    anterior.focus();
+    anterior.click();
+    await esperar(fixture);
+
+    expect(navegar).toHaveBeenCalledWith(['/dia', '2026-10-11'], {
+      replaceUrl: true,
+      queryParamsHandling: 'preserve',
+    });
+    expect(el.querySelector('cd-dia-leitura')).not.toBeNull();
+    expect(el.querySelector('main > [aria-live="polite"]')?.textContent?.trim()).toBe(
+      'Domingo, 11 de outubro. Só leitura.',
+    );
+    expect(document.activeElement).toBe(anterior);
+
+    el.querySelector<HTMLButtonElement>('.seletor [aria-label="Próximo dia"]')?.click();
+    await esperar(fixture);
+    expect(el.querySelector('main > [aria-live="polite"]')?.textContent?.trim()).toBe(
+      'Segunda, 12 de outubro. Dá para editar.',
+    );
+  });
+
+  it('em leitura, o fim da página tem "Dia anterior", "Próximo dia" e "Voltar ao histórico", antes do CVV', async () => {
+    const { fixture, el, store } = await montar({ data: '2026-10-08' });
+    await store.concluirDia('2026-10-01');
+    await fixture.whenStable();
+    const fim = el.querySelector('.fim-da-pagina') as HTMLElement;
+    expect(fim).not.toBeNull();
+    expect(fim.closest('cd-dia-leitura')).not.toBeNull();
+    expect([...fim.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+      'Dia anterior',
+      'Próximo dia',
+      'Voltar ao histórico',
+    ]);
+    const cvv = el.querySelector('cd-apoio-cvv') as Element;
+    expect(fim.compareDocumentPosition(cvv) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('pelos botões do fim, o foco vai para o título do novo dia; "Dia anterior" desativado no começo, "Próximo dia" em hoje', async () => {
+    const { fixture, el, store } = await montar({ data: '2026-10-02' });
+    await store.concluirDia('2026-10-01');
+    await fixture.whenStable();
+    simularRota(fixture);
+    const fim = (nome: string) =>
+      [...el.querySelectorAll<HTMLButtonElement>('.fim-da-pagina button')].find(
+        (b) => b.textContent?.trim() === nome,
+      ) as HTMLButtonElement;
+
+    fim('Dia anterior').click();
+    await esperar(fixture);
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('Quinta, 1 de outubro');
+    expect(document.activeElement).toBe(el.querySelector('h1'));
+    expect(fim('Dia anterior').disabled).toBe(true);
+    expect(botoes(el, 'Dia anterior').every((b) => b.disabled)).toBe(true);
+
+    fixture.componentRef.setInput('origem', 'historico');
+    fixture.componentRef.setInput('data', DATA);
+    await fixture.whenStable();
+    // Hoje, em edição, aberto pelo Histórico: o fim da página aparece, com "Próximo dia" desativado.
+    expect(el.querySelector('.cd-rodape')).not.toBeNull();
+    expect(fim('Próximo dia').disabled).toBe(true);
+    expect(fim('Dia anterior').disabled).toBe(false);
+  });
+
+  it('em edição aberta por Hoje, não há fim de página e a seta volta ao início', async () => {
+    const { el } = await montar();
+    expect(el.querySelector('.fim-da-pagina')).toBeNull();
+    expect(el.querySelector('a.voltar')?.getAttribute('aria-label')).toBe('Voltar ao início');
+    expect(el.querySelector('a.voltar')?.getAttribute('href')).toBe('/hoje');
+  });
+
+  it('aberta pelo Histórico: a seta diz "Voltar ao histórico" e cada dia aberto vira o ponto da lista', async () => {
+    const { fixture, el } = await montar({ data: '2026-10-15', origem: 'historico' });
+    const posicao = TestBed.inject(PosicaoHistorico);
+    expect(posicao.diaEmFoco).toBe('2026-10-15');
+    simularRota(fixture);
+    el.querySelector<HTMLButtonElement>('.seletor [aria-label="Dia anterior"]')?.click();
+    await esperar(fixture);
+    expect(posicao.diaEmFoco).toBe('2026-10-14');
+    expect(el.querySelector('button.voltar')?.getAttribute('aria-label')).toBe('Voltar ao histórico');
+  });
+
+  it('voltar ao histórico: com entrada anterior do app, volta no navegador; sem ela, navega para /historico', async () => {
+    const { fixture, el } = await montar({ data: '2026-10-15', origem: 'historico' });
+    const router = TestBed.inject(Router);
+    const location = TestBed.inject(Location);
+    const navegar = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const voltar = vi.spyOn(location, 'back').mockImplementation(() => undefined);
+    const seta = el.querySelector<HTMLButtonElement>('button.voltar') as HTMLButtonElement;
+
+    history.replaceState({ navigationId: 1 }, '');
+    seta.click();
+    expect(navegar).toHaveBeenCalledWith('/historico');
+    expect(voltar).not.toHaveBeenCalled();
+
+    history.replaceState({ navigationId: 3 }, '');
+    seta.click();
+    expect(voltar).toHaveBeenCalledTimes(1);
+
+    // Sem a origem (leitura aberta por um link), o botão do fim navega para o Histórico.
+    navegar.mockClear();
+    fixture.componentRef.setInput('origem', undefined);
+    fixture.componentRef.setInput('data', '2026-10-08');
+    await fixture.whenStable();
+    [...el.querySelectorAll<HTMLButtonElement>('.fim-da-pagina button')]
+      .find((b) => b.textContent?.trim() === 'Voltar ao histórico')
+      ?.click();
+    expect(navegar).toHaveBeenCalledWith('/historico');
+    expect(voltar).toHaveBeenCalledTimes(1);
+    history.replaceState(null, '');
   });
 });
