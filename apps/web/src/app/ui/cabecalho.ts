@@ -64,6 +64,7 @@ export class Cabecalho {
   voltar(): void {
     const estado = this.documento.defaultView?.history.state as { navigationId?: number } | null;
     if ((estado?.navigationId ?? 0) > 1) this.location.back();
-    else void this.router.navigateByUrl(this.voltarPara() ?? '/hoje');
+    // Link direto: substitui a entrada, para o voltar do sistema não trazer a pessoa de volta para cá.
+    else void this.router.navigateByUrl(this.voltarPara() ?? '/hoje', { replaceUrl: true });
   }
 }

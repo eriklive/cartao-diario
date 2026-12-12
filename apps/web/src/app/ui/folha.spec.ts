@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, signal, viewChild } from '@angular/core';
+import { ApplicationRef, ChangeDetectionStrategy, Component, ElementRef, signal, viewChild } from '@angular/core';
+import { ViewportScroller } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { CLASSE_ROLAGEM_TRAVADA, Folha } from './folha';
 
 // jsdom não implementa showModal/close do <dialog>.
@@ -10,6 +12,9 @@ proto.showModal ??= function (this: HTMLDialogElement) {
 proto.close ??= function (this: HTMLDialogElement) {
   this.removeAttribute('open');
 };
+
+@Component({ selector: 'cd-raiz-teste', template: '' })
+class Vazio {}
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -36,9 +41,22 @@ class Anfitriao {
   readonly substituir = () => this.substituto().nativeElement;
 }
 
-async function montar() {
+async function montar(comRouter = false) {
   TestBed.resetTestingModule();
-  history.replaceState({ pagina: 1 }, '');
+  if (comRouter) {
+    TestBed.configureTestingModule({
+      providers: [
+        // Como no app: rolar para o topo a cada navegação.
+        provideRouter([{ path: '**', component: Vazio }], withInMemoryScrolling({ scrollPositionRestoration: 'top' })),
+      ],
+    });
+    // Inicializa como o app: o bootstrap liga a navegação inicial e o RouterScroller de verdade.
+    const raiz = document.createElement('cd-raiz-teste');
+    document.body.appendChild(raiz);
+    TestBed.inject(ApplicationRef).bootstrap(Vazio, raiz);
+    await new Promise((r) => setTimeout(r));
+  }
+  history.replaceState({ ...(history.state ?? {}), pagina: 1 }, '');
   const fixture = TestBed.createComponent(Anfitriao);
   document.body.appendChild(fixture.nativeElement);
   await fixture.whenStable();
@@ -47,7 +65,8 @@ async function montar() {
   const push = vi.spyOn(history, 'pushState');
   const back = vi.spyOn(history, 'back').mockImplementation(() => {
     // Simula o navegador: sai da entrada da folha e dispara popstate.
-    history.replaceState({ pagina: 1 }, '');
+    const { cdFolha: _marca, ...semMarca } = (history.state ?? {}) as Record<string, unknown>;
+    history.replaceState(semMarca, '');
     window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
   });
   const abrir = async () => {
@@ -82,7 +101,8 @@ describe('cd-folha', () => {
   it('o voltar do sistema (popstate sem a entrada da folha) emite fechar, sem chamar history.back()', async () => {
     const { host, dialogo, back, abrir, fixture } = await montar();
     await abrir();
-    history.replaceState({ pagina: 1 }, '');
+    const { cdFolha: _marca, ...semMarca } = (history.state ?? {}) as Record<string, unknown>;
+    history.replaceState(semMarca, '');
     window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
     await fixture.whenStable();
     expect(host.fechamentos).toBe(1);
@@ -182,5 +202,36 @@ describe('cd-folha', () => {
     expect(fechar?.closest('.rodape')).not.toBeNull();
     expect(fechar?.closest('.corpo')).toBeNull();
     expect(dialogo.querySelector('.corpo h2')?.textContent).toBe('Título');
+  });
+
+  it('depois do popstate da própria entrada, devolve a rolagem que o Router levou ao topo', async () => {
+    const { abrir, fechar } = await montar(true);
+    const ordem: string[] = [];
+    vi.spyOn(TestBed.inject(ViewportScroller), 'scrollToPosition').mockImplementation((p) => {
+      ordem.push(`router:${p.join(',')}`);
+    });
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(((o: ScrollToOptions) => {
+      ordem.push(`folha:${o.left},${o.top}`);
+    }) as typeof window.scrollTo);
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 300 });
+    try {
+      await abrir();
+      await fechar();
+      await new Promise((r) => setTimeout(r, 50));
+      // O Router rola para o topo (navegação ignorada, mesma URL) e a folha devolve a posição logo depois.
+      expect(ordem).toEqual(['router:0,0', 'folha:0,300']);
+      expect(scrollTo).toHaveBeenCalledWith({ left: 0, top: 300, behavior: 'instant' });
+    } finally {
+      Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+    }
+  });
+
+  it('sem o evento do Router, não mexe na rolagem', async () => {
+    const { abrir, fechar } = await montar();
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    await abrir();
+    await fechar();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });

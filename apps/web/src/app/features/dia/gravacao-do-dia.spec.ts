@@ -194,6 +194,23 @@ describe('GravacaoDoDia', () => {
     expect(gravacao.estado()).toBe('salvo');
   });
 
+  it('o mapa do toque mais novo por chave não cresce: a chave sai quando o mais novo grava', async () => {
+    const { gravacao } = montar();
+    const mapa = (gravacao as unknown as { ultimoToque: Map<string, unknown> }).ultimoToque;
+    for (let i = 0; i < 20; i++) await gravacao.executar(async () => undefined, `2026-12-09|linha-${i}`);
+    expect(mapa.size).toBe(0);
+
+    let falhar = true;
+    const toque = async () => {
+      if (falhar) throw new Error('falhou');
+    };
+    expect(await gravacao.executar(toque, 'linha')).toBe(false);
+    expect(mapa.size).toBe(1);
+    falhar = false;
+    expect(await gravacao.tentarDeNovo()).toBe(true);
+    expect(mapa.size).toBe(0);
+  });
+
   it('cada tecla vai para o espelho na hora, antes do intervalo', async () => {
     const { gravacao, store } = montar();
     gravacao.anotar('2026-12-09', 'O');

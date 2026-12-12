@@ -172,6 +172,9 @@ export class GravacaoDoDia {
     try {
       await acao();
       if (falha.anotacao !== undefined) this.removerFalhasDaAnotacao(falha.anotacao);
+      // O toque mais novo da chave gravou: nada mais a proteger, e o mapa não cresce.
+      if (falha.chave !== undefined && this.ultimoToque.get(falha.chave) === falha)
+        this.ultimoToque.delete(falha.chave);
       return true;
     } catch (erro) {
       console.error('Falha ao gravar o dia', erro);

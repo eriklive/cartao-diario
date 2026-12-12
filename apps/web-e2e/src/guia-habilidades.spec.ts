@@ -75,4 +75,7 @@ test('o voltar do cabeçalho volta para a tela de onde veio; por link direto, va
   await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await expect(page).toHaveURL(/\/hoje$/);
+  // Hoje substituiu o guia no histórico: o voltar do sistema não traz o guia de novo.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/\/habilidades$/);
 });

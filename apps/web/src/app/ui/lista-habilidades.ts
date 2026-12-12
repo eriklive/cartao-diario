@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,7 +27,6 @@ import {
 import { buscarHabilidades, naOrdemDoCatalogo, normalizarBusca, type ResultadoBusca } from '@cartao/shared/domain';
 import { ExplicacaoHabilidadeBloco, idTituloExplicacao } from './explicacao-habilidade';
 import { Folha } from './folha';
-import { NgTemplateOutlet } from '@angular/common';
 import { Icone } from './icone';
 
 export interface AlternarHabilidade {
