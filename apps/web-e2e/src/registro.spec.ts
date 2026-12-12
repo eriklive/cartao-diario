@@ -26,7 +26,7 @@ const nota = (page: Page, nome: string, v: number) =>
   impulso(page, nome).getByRole('button', { name: String(v), exact: true });
 
 test('responde impulso e "agiu?" na própria linha, sem sair da página, e continua ao recarregar', async ({ page }) => {
-  await page.getByRole('link', { name: 'Abrir registro do dia' }).click();
+  await page.getByRole('link', { name: 'Preencher o dia' }).click();
   await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
   await expect(page.getByRole('heading', { name: 'Como foi hoje?' })).toBeVisible();
   await expect(page.getByText('Marque o que aconteceu. O que ficar desmarcado conta como 0.')).toBeVisible();
@@ -236,6 +236,57 @@ test('dá para voltar até 6 dias, não para o futuro, e Concluir conta o dia', 
   await expect(page.getByRole('link', { name: /Sábado, 17 out: preenchido/ })).toBeVisible();
 });
 
+test.describe('concluir o dia', () => {
+  test('dia bom: Concluir sem nada marcado registra hoje, volta a Hoje e o dia conta como preenchido', async ({
+    page,
+  }) => {
+    await expect(page.getByRole('link', { name: 'Preencher o dia' })).toBeVisible();
+    await page.getByRole('link', { name: 'Preencher o dia' }).click();
+    await expect(page).toHaveTitle(/Página do dia/);
+    await page.getByRole('button', { name: 'Concluir' }).click();
+    await expect(page.getByText('Dia registrado.', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/hoje$/);
+    await expect(page.getByRole('link', { name: 'Domingo, 18 out, hoje: preenchido' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continuar o dia' })).toBeVisible();
+  });
+
+  test('com 2 linhas incompletas num dia de 2 dias atrás, diz quantas faltam e até quando, sem tom de erro', async ({
+    page,
+  }) => {
+    await page.goto('./dia/2026-10-16');
+    await expect(page.getByText('Você está editando um dia anterior. Dá para editar até qui, 22 out.')).toBeVisible();
+    await page.getByRole('button', { name: 'Marcar Me ferir', exact: true }).click();
+    await page.getByRole('button', { name: 'Marcar Gastar demais', exact: true }).click();
+    await nota(page, 'Gastar demais', 3).click();
+    await expect(page.getByText('Falta dizer se agiu.')).toBeVisible();
+    await page.getByRole('button', { name: 'Concluir' }).click();
+
+    const aviso = page.getByText(
+      'Dia registrado. Falta a nota de 2 comportamentos, dá para completar até qui, 22 out.',
+    );
+    await expect(aviso).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Dia registrado' })).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: 'Dia registrado' })).toHaveCount(1);
+    await expect(page).toHaveURL(/\/hoje$/);
+  });
+
+  test('num dia de 3 dias atrás, o aviso mostra a data limite real', async ({ page }) => {
+    await page.goto('./dia/2026-10-15');
+    await expect(page.getByText('Você está editando um dia anterior. Dá para editar até qua, 21 out.')).toBeVisible();
+  });
+
+  test('em Hoje, o botão diz "Preencher o dia" e, depois de marcar uma habilidade, "Continuar o dia"', async ({
+    page,
+  }) => {
+    await expect(page.getByRole('link', { name: 'Preencher o dia' })).toBeVisible();
+    await page.getByRole('link', { name: 'Preencher o dia' }).click();
+    await marcarNoDia(page, { habilidades: [['Tolerância ao Mal-estar', 'TIP']] });
+    await page.getByRole('link', { name: 'Voltar ao início' }).click();
+    await expect(page.getByRole('link', { name: 'Continuar o dia' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Preencher o dia' })).toHaveCount(0);
+  });
+});
+
 test.describe('novo comportamento-alvo', () => {
   const folha = (page: Page) => page.getByRole('dialog', { name: 'Novo comportamento-alvo' });
   const abrir = (page: Page) => page.getByRole('button', { name: 'Novo comportamento-alvo' }).click();
@@ -331,7 +382,7 @@ test('Hoje resume o dia e a semana', async ({ page }) => {
   await expect(page.getByText('1 marcado')).toBeVisible();
   // O resumo de Hoje não cita habilidades por comportamento.
   await expect(page.getByText('1 habilidade')).toBeHidden();
-  await expect(page.getByRole('link', { name: 'Revisar registro do dia' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Continuar o dia' })).toBeVisible();
 });
 
 test.describe('habilidades e H do dia', () => {
