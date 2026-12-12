@@ -24,9 +24,12 @@ export class Avisos {
   private seq = 0;
   readonly lista = signal<Aviso[]>([]);
 
-  /** Devolve o id, para fechar o aviso antes do tempo. */
-  info(texto: string, acao?: AcaoDoAviso, duracaoMs = 5000): number {
-    return this.mostrar({ texto, tipo: 'info', acoes: acao ? [acao] : [] }, acao ? 0 : duracaoMs);
+  /**
+   * Devolve o id, para fechar o aviso antes do tempo. Sem duração, some em 5 s;
+   * com ação, fica até ser tocado ou fechado (a não ser que venha uma duração).
+   */
+  info(texto: string, acao?: AcaoDoAviso, duracaoMs?: number): number {
+    return this.mostrar({ texto, tipo: 'info', acoes: acao ? [acao] : [] }, duracaoMs ?? (acao ? 0 : 5000));
   }
 
   erro(texto: string): number {
@@ -43,6 +46,16 @@ export class Avisos {
     const deValidacao = erro instanceof Error && erro.name === 'ErroDeValidacao';
     if (!deValidacao) console.error(erro);
     this.erro(deValidacao ? erro.message : generico);
+  }
+
+  /** O aviso ainda está na tela. */
+  aberto(id: number): boolean {
+    return this.lista().some((a) => a.id === id);
+  }
+
+  /** Troca as ações de um aviso aberto, sem recriá-lo (o leitor não relê e o foco não se perde). */
+  trocarAcoes(id: number, acoes: AcaoDoAviso[]): void {
+    this.lista.update((l) => l.map((a) => (a.id === id ? { ...a, acoes } : a)));
   }
 
   fechar(id: number): void {

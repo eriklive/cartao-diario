@@ -41,6 +41,9 @@ class Anfitriao {
   readonly substituir = () => this.substituto().nativeElement;
 }
 
+/** Desmontagens pendentes (raiz do app de teste), feitas no `afterEach`. */
+const desmontar: (() => void)[] = [];
+
 async function montar(comRouter = false) {
   TestBed.resetTestingModule();
   if (comRouter) {
@@ -53,7 +56,11 @@ async function montar(comRouter = false) {
     // Inicializa como o app: o bootstrap liga a navegação inicial e o RouterScroller de verdade.
     const raiz = document.createElement('cd-raiz-teste');
     document.body.appendChild(raiz);
-    TestBed.inject(ApplicationRef).bootstrap(Vazio, raiz);
+    const app = TestBed.inject(ApplicationRef).bootstrap(Vazio, raiz);
+    desmontar.push(() => {
+      app.destroy();
+      raiz.remove();
+    });
     await new Promise((r) => setTimeout(r));
   }
   history.replaceState({ ...(history.state ?? {}), pagina: 1 }, '');
@@ -83,6 +90,7 @@ async function montar(comRouter = false) {
 
 describe('cd-folha', () => {
   afterEach(() => {
+    while (desmontar.length) desmontar.pop()?.();
     vi.restoreAllMocks();
     document.documentElement.classList.remove(CLASSE_ROLAGEM_TRAVADA);
   });
@@ -233,5 +241,10 @@ describe('cd-folha', () => {
     await fechar();
     await new Promise((r) => setTimeout(r, 50));
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('a raiz do app de teste é desmontada depois de cada teste', () => {
+    // O teste anterior (com Router) montou a raiz; o afterEach dele a removeu.
+    expect(document.querySelector('cd-raiz-teste')).toBeNull();
   });
 });

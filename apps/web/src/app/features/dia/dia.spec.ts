@@ -6,7 +6,15 @@ import { CartaoStore } from '../../core/dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from '../../core/dados/indexeddb-cartao-repository';
 import { Relogio } from '../../core/relogio';
 import { Avisos } from '../../ui/avisos';
-import { DiaPagina, contagemDoRodape, mensagemDeConclusao, textoDoEstado } from './dia';
+import {
+  DURACAO_AVISO_APAGADA_MS,
+  DiaPagina,
+  LIMITE_ESPERA_SAIDA_MS,
+  contagemDoRodape,
+  mensagemDeConclusao,
+  textoDoEstado,
+} from './dia';
+import { GravacaoDoDia } from './gravacao-do-dia';
 
 // jsdom não implementa showModal/close do <dialog>.
 const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
@@ -508,6 +516,73 @@ describe('DiaPagina (anotação do dia)', () => {
         .find((a) => a.fixo)
         ?.acoes.map((a) => a.rotulo),
     ).toEqual(['Tentar de novo']);
+  });
+
+  it('com a falha continuando, o aviso fixo não é recriado; só ganha "Copiar anotação" quando há texto', async () => {
+    const { fixture, el, store, marca, tocar } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    vi.spyOn(store, 'marcarComportamento').mockRejectedValue(new Error('cheio'));
+    vi.spyOn(store, 'salvarAnotacao').mockRejectedValue(new Error('cheio'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await tocar(marca('Me ferir'));
+    await fixture.whenStable();
+    const fixos = () => avisos.lista().filter((a) => a.fixo);
+    expect(fixos().map((a) => a.acoes.map((x) => x.rotulo))).toEqual([['Tentar de novo']]);
+    const id = fixos()[0].id;
+
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'Primeira pausa');
+    c.blur();
+    await esperar(fixture);
+    expect(fixos().map((a) => a.id)).toEqual([id]);
+    expect(fixos()[0].acoes.map((x) => x.rotulo)).toEqual(['Tentar de novo', 'Copiar anotação']);
+    const acoes = fixos()[0].acoes;
+
+    c.focus();
+    digitar(c, 'Segunda pausa');
+    c.blur();
+    await esperar(fixture);
+    expect(fixos().map((a) => a.id)).toEqual([id]);
+    expect(fixos()[0].acoes).toBe(acoes);
+  });
+
+  it('"Anotação apagada." some sozinho depois de alguns segundos', async () => {
+    const { el } = await montar();
+    const avisos = TestBed.inject(Avisos);
+    const info = vi.spyOn(avisos, 'info');
+    const c = campo(el);
+    c.focus();
+    digitar(c, 'Texto');
+    digitar(c, '');
+    expect(info).toHaveBeenCalledWith('Anotação apagada.', expect.objectContaining({ rotulo: 'Desfazer' }), 10_000);
+    expect(DURACAO_AVISO_APAGADA_MS).toBe(10_000);
+    c.blur();
+  });
+
+  it('se a gravação pendente não termina, sair não trava: passado o limite, pergunta "Sair sem salvar?"', async () => {
+    const { fixture, el } = await montar();
+    const gravacao = fixture.debugElement.injector.get(GravacaoDoDia);
+    vi.spyOn(gravacao, 'descarregar').mockReturnValue(new Promise<void>(() => undefined));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const pagina = fixture.componentInstance;
+      let resposta: boolean | undefined;
+      void pagina.podeSair().then((r) => (resposta = r));
+      await vi.advanceTimersByTimeAsync(LIMITE_ESPERA_SAIDA_MS - 1);
+      expect(fixture.componentInstance['confirmandoSaida']()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fixture.componentInstance['confirmandoSaida']()).toBe(true);
+      vi.useRealTimers();
+      await fixture.whenStable();
+      const dialogo = [...el.querySelectorAll('dialog')].find((d) => d.textContent?.includes('Sair sem salvar?'));
+      expect(dialogo?.hasAttribute('open')).toBe(true);
+      pagina.responderSaida(true);
+      await new Promise((r) => setTimeout(r));
+      expect(resposta).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sair com falha pendente pergunta "Sair sem salvar?"; Ficar mantém, Sair libera', async () => {

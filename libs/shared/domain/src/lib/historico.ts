@@ -12,7 +12,7 @@ import {
   menorData,
   somarDias,
 } from './datas';
-import { diaConsolidado, frequencia, listarSemanas, podeEditarDia, registrosDoDia, type Indice } from './resumos';
+import { diaConsolidado, listarSemanas, podeEditarDia, registrosDoDia, type Indice } from './resumos';
 
 /*
  * Histórico (#17): resumo de cada dia e semanas agrupadas, sem tela.
@@ -297,6 +297,24 @@ function itensDaSemana(resumos: readonly ResumoDoDia[], hoje: DataLocal): ItemDo
  * futuros nem anteriores ao primeiro dia. Semanas seguidas sem nenhum dia com
  * registro, todas fora da janela, viram um bloco `semanas-vazias`.
  */
+/**
+ * "N de M dias com registro" pelo mesmo critério da linha de cada dia: conta o
+ * que o resumo mostra como registrado ou revisado. Assim um dia que só tem
+ * registros de um comportamento removido não aparece como "sem registro" na
+ * linha e como registrado no cabeçalho. Como em `frequencia`, hoje só entra no
+ * total quando já tem registro.
+ */
+function contarSemana(resumos: readonly ResumoDoDia[], hoje: DataLocal): { preenchidos: number; total: number } {
+  let preenchidos = 0;
+  let total = 0;
+  for (const r of resumos) {
+    const registrado = r.estado === 'com-registro' || r.estado === 'revisado-vazio';
+    if (registrado) preenchidos++;
+    if (registrado || r.data < hoje) total++;
+  }
+  return { preenchidos, total };
+}
+
 export function montarHistorico(entrada: EntradaHistorico): Historico {
   const { indice, comportamentos, fechamentos, primeiroDia, hoje } = entrada;
   const grupos: GrupoDoHistorico[] = [];
@@ -318,7 +336,7 @@ export function montarHistorico(entrada: EntradaHistorico): Historico {
     for (let d = ultimo; d >= primeiro; d = somarDias(d, -1)) {
       resumos.push(resumoDoDia(indice, d, comportamentos, hoje));
     }
-    const freq = frequencia(indice, inicio, fim, hoje, primeiroDia);
+    const freq = contarSemana(resumos, hoje);
     const nenhum = freq.preenchidos === 0 && resumos.every((r) => r.estado === 'sem-registro');
     const foraDaJanela = !podeEditarDia(ultimo, hoje);
 

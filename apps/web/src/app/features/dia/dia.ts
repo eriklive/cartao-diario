@@ -76,6 +76,12 @@ export interface LinhaDoDia {
   oculto: boolean;
 }
 
+/** "Anotação apagada." some sozinho depois disso (dá tempo de chegar ao Desfazer pelo teclado). */
+export const DURACAO_AVISO_APAGADA_MS = 10_000;
+
+/** Ao sair da página, espera a gravação pendente no máximo isso antes de perguntar. */
+export const LIMITE_ESPERA_SAIDA_MS = 2_000;
+
 /** O contador de caracteres da anotação aparece a partir daqui. */
 export const CONTADOR_ANOTACAO_A_PARTIR = 3600;
 
@@ -405,10 +411,11 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     this.gravacao.anotar(data, texto);
     if (texto === '' && anterior !== '') {
       this.fecharApagada();
-      this.avisoApagada = this.avisos.info('Anotação apagada.', {
-        rotulo: 'Desfazer',
-        executar: () => this.desfazerApagar(data, anterior),
-      });
+      this.avisoApagada = this.avisos.info(
+        'Anotação apagada.',
+        { rotulo: 'Desfazer', executar: () => this.desfazerApagar(data, anterior) },
+        DURACAO_AVISO_APAGADA_MS,
+      );
     } else if (texto !== '') {
       this.fecharApagada();
     }
@@ -442,12 +449,22 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
 
   /* Falha de gravação */
 
+  /**
+   * Mostra o aviso fixo de falha. Com a falha continuando (cada pausa na
+   * digitação tenta de novo e falha de novo), o aviso aberto fica como está:
+   * o `role="alert"` não relê a frase e o foco em "Tentar de novo" não se
+   * perde. Só ganha "Copiar anotação" se a anotação passou a ter texto.
+   */
   private mostrarFalha(): void {
-    this.fecharFalha();
     const acoes: AcaoDoAviso[] = [{ rotulo: 'Tentar de novo', executar: () => void this.tentarDeNovo() }];
     if (this.anotacao()) {
       // Copiar não resolve a falha: o aviso continua.
       acoes.push({ rotulo: 'Copiar anotação', executar: () => void this.copiarAnotacao(), fechar: false });
+    }
+    if (this.avisoFalha !== null && this.avisos.aberto(this.avisoFalha)) {
+      const atual = this.avisos.lista().find((a) => a.id === this.avisoFalha);
+      if (atual && atual.acoes.length !== acoes.length) this.avisos.trocarAcoes(this.avisoFalha, acoes);
+      return;
     }
     this.avisoFalha = this.avisos.alerta(
       'Não deu para salvar neste celular. O que você escreveu continua aqui.',
@@ -478,8 +495,15 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
 
   /** Guarda de saída: com falha pendente, pergunta antes de sair. */
   async podeSair(): Promise<boolean> {
-    await this.gravacao.descarregar();
-    if (!this.gravacao.temFalha()) return true;
+    // Uma transação do IndexedDB pendurada (já visto no Safari) não pode prender a tela:
+    // passado o limite, o que não terminou conta como falha pendente e a pessoa decide.
+    let limite: ReturnType<typeof setTimeout> | undefined;
+    const terminou = await Promise.race([
+      this.gravacao.descarregar().then(() => true),
+      new Promise<boolean>((r) => (limite = setTimeout(() => r(false), LIMITE_ESPERA_SAIDA_MS))),
+    ]);
+    clearTimeout(limite);
+    if (terminou && !this.gravacao.temFalha()) return true;
     this.respostaSaida?.(false);
     this.confirmandoSaida.set(true);
     return new Promise<boolean>((resolver) => (this.respostaSaida = resolver));

@@ -323,6 +323,36 @@ describe('montarHistorico', () => {
     expect(bloco).toMatchObject({ semanas: 1, titulo: '1 semana sem registro', periodo: '23 a 29 nov' });
   });
 
+  it('dia só com registro de comportamento removido: linha e cabeçalho concordam (sem registro)', () => {
+    const removido = comportamento({ nome: 'Antigo', removidoEm: T });
+    const { grupos: g } = montarHistorico({
+      indice: indexar(
+        [],
+        [
+          registro('2026-11-30', ferir),
+          // Semana de 23 a 29 nov: só um dia, e só com o comportamento removido.
+          registro('2026-11-25', removido, { intensidade: 4 }),
+          registro('2026-11-16', ferir),
+          // Semana de 16 a 22 nov: um dia com registro e outro só com o removido.
+          registro('2026-11-18', removido, { intensidade: 2 }),
+        ],
+      ),
+      comportamentos: [...TODOS, removido],
+      fechamentos: new Map(),
+      primeiroDia: '2026-11-16',
+      hoje: HOJE,
+    });
+    // A semana com só o removido vira bloco de semana vazia, como a linha do dia indicaria.
+    const bloco = g.find((x) => x.tipo === 'semanas-vazias') as SemanasVazias;
+    expect(bloco).toMatchObject({ inicio: '2026-11-23', semanas: 1 });
+    const s = semana(g.find((x) => x.inicio === '2026-11-16'));
+    expect(s.contagem).toBe('1 de 7 dias com registro');
+    const dia18 = s.itens.find((i) => i.tipo === 'dia' && i.resumo.data === '2026-11-18');
+    // 17 a 22 nov viram uma sequência sem registro, inclusive o dia 18.
+    expect(dia18).toBeUndefined();
+    expect(datasDosItens(s)).toEqual(['2026-11-17..2026-11-22', '2026-11-16']);
+  });
+
   it('nenhum texto gerado fala em falta, perda ou porcentagem', () => {
     const json = JSON.stringify(cenario()).toLowerCase();
     expect(json).not.toContain('falt');
