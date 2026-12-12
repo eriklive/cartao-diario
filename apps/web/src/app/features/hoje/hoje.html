@@ -67,6 +67,15 @@
       <cd-icone nome="avancar" [tamanho]="18" />
     </a>
 
+    <a class="cd-cartao atalho" routerLink="/habilidades">
+      <span class="atalho__icone" aria-hidden="true"><cd-icone nome="lista" [tamanho]="22" /></span>
+      <span class="atalho__texto">
+        <span class="cd-lista__titulo">Guia de habilidades</span>
+        <span class="cd-ajuda">O que é cada uma, em poucas palavras</span>
+      </span>
+      <cd-icone nome="avancar" [tamanho]="18" />
+    </a>
+
     @if (backupPendente(); as mensagem) {
       <section class="cd-cartao" aria-labelledby="titulo-backup">
         <h2 id="titulo-backup" class="cd-lista__titulo">Faça um backup</h2>
