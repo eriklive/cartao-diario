@@ -8,3 +8,4 @@ export * from './lib/resumos';
 export * from './lib/periodos';
 export * from './lib/lembrete';
 export * from './lib/backup';
+export * from './lib/historico';
