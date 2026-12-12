@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test';
+import { configurar, semear, verificarAcessibilidade, type RegistroSemeado } from './apoio';
+
+/** Três semanas de uso até domingo, 18 de outubro (hoje nos testes). */
+async function semearTresSemanas(page: Page): Promise<void> {
+  const registros: RegistroSemeado[] = [
+    { data: '2026-10-14', nome: 'Me ferir', intensidade: 4, seguiu: false },
+    { data: '2026-10-14', nome: 'Gastar demais', intensidade: 2, seguiu: null },
+    { data: '2026-10-08', nome: 'Gastar demais', intensidade: 3, seguiu: true },
+    { data: '2026-09-28', nome: 'Me ferir', intensidade: 1, seguiu: false },
+  ];
+  await semear(page, {
+    registros,
+    dias: [
+      {
+        data: '2026-10-14',
+        habilidades: ['tolerancia.tip', 'regulacao.acao-oposta', 'atencao-plena.mente-sabia'],
+        anotacao: 'Dia pesado, mas liguei para a minha irmã.\nSegunda linha.',
+      },
+      { data: '2026-10-17', concluido: true },
+    ],
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await configurar(page, ['Gastar demais']);
+});
+
+test('3 semanas de uso: dias agrupados por semana, do mais recente ao mais antigo, com a aba Semana ativa', async ({
+  page,
+}) => {
+  await semearTresSemanas(page);
+  await page.goto('./historico');
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
+  await expect(page.getByText('Suas páginas do diário, da mais recente para a mais antiga.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Semana', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    '12–18 out · esta semana',
+    '5–11 out',
+    '28 set–4 out',
+  ]);
+
+  // Hoje no topo; nada de amanhã.
+  const semana = page.getByRole('region', { name: '12–18 out · esta semana' });
+  const dias = semana.getByRole('link', { name: /^(Domingo|Sábado|Sexta|Quinta|Quarta|Terça|Segunda),/ });
+  await expect(dias).toHaveCount(7);
+  await expect(dias.first()).toHaveAccessibleName('Domingo, 18 de outubro, hoje: ainda não preenchido');
+  await expect(dias.first()).toHaveAttribute('href', /\/dia\/2026-10-18\?origem=historico$/);
+
+  const quarta = semana.getByRole('link', { name: /^Quarta, 14 de outubro/ });
+  await expect(quarta).toHaveAccessibleName(
+    'Quarta, 14 de outubro: Me ferir, impulso 4, não agiu; Gastar demais, impulso 2; 3 habilidades; anotação: Dia pesado, mas liguei para a minha irmã.',
+  );
+  await expect(quarta.locator('cd-selo-intensidade')).toHaveText('4');
+  await expect(quarta).toContainText('Me ferir 4 · não agiu');
+  await expect(quarta).toContainText('Gastar demais 2');
+  await expect(quarta).toContainText('3 habilidades');
+  await expect(semana.getByRole('link', { name: /^Sábado, 17 de outubro/ })).toContainText(
+    'Nada marcado: tudo conta como 0',
+  );
+
+  // Sem registro: texto neutro, sem cor de alerta nem borda tracejada.
+  const semRegistro = semana.getByRole('link', { name: 'Sexta, 16 de outubro: sem registro' });
+  await expect(semRegistro).toContainText('Sem registro');
+  const estilo = await semRegistro.evaluate((a) => {
+    const li = a.closest('li') as HTMLElement;
+    return { borda: getComputedStyle(li).borderTopStyle, fundo: getComputedStyle(li).backgroundColor };
+  });
+  expect(estilo.borda).not.toBe('dashed');
+
+  // 3 dias seguidos sem registro fora da janela: uma linha só, sem link.
+  const anterior = page.getByRole('region', { name: '5–11 out' });
+  await expect(anterior.getByRole('listitem').filter({ hasText: '9 a 11 out · sem registro' })).toBeVisible();
+  await expect(anterior.getByRole('link', { name: /sem registro/ })).toHaveCount(0);
+
+  await expect(page.getByRole('link', { name: /CVV 188/ })).toBeVisible();
+  await verificarAcessibilidade(page);
+});
+
+test('semana em aberto leva a "Fechar a semana"; fechada, a "Ver fechamento"; e o fechamento volta ao Histórico', async ({
+  page,
+}) => {
+  await semearTresSemanas(page);
+  await page.goto('./historico');
+  const atual = page.getByRole('region', { name: '12–18 out · esta semana' });
+  await expect(atual.getByText('Em aberto', { exact: true })).toBeVisible();
+  await atual.getByRole('link', { name: 'Fechar a semana' }).click();
+  await expect(page).toHaveURL(/\/semana\/2026-10-12$/);
+  await page.getByRole('button', { name: 'Salvar semana' }).click();
+  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
+  await expect(page).toHaveURL(/\/historico$/);
+  await page
+    .getByRole('region', { name: '12–18 out · esta semana' })
+    .getByRole('link', { name: 'Ver fechamento' })
+    .click();
+  await expect(page).toHaveURL(/\/semana\/2026-10-12$/);
+
+  await page.goto('./semana/anteriores');
+  await expect(page).toHaveURL(/\/historico$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
+});
+
+test('renomear um comportamento mostra o nome novo no dia antigo; tocar no dia antigo abre a leitura', async ({
+  page,
+}) => {
+  await semearTresSemanas(page);
+  await page.goto('./ajustes/comportamentos');
+  await page.getByRole('button', { name: 'Renomear Gastar demais' }).click();
+  await page.getByLabel('Novo nome').fill('Comprar por impulso');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Nome atualizado.')).toBeVisible();
+
+  await page.goto('./historico');
+  const dia = page.getByRole('link', { name: /^Quinta, 8 de outubro/ });
+  await expect(dia).toContainText('Comprar por impulso 3 · agiu');
+  await dia.click();
+  await expect(page).toHaveURL(/\/dia\/2026-10-08\?origem=historico$/);
+  await expect(page.getByText('Só para leitura. Dava para editar até 14 out.')).toBeVisible();
+  await expect(page.getByText('Comprar por impulso · agiu: Sim')).toBeVisible();
+});
+
+test('só hoje, sem nada: "Seu diário começa hoje…" e "Preencher hoje", também a 320 px', async ({ page }) => {
+  await page.goto('./historico');
+  await expect(
+    page.getByText('Seu diário começa hoje. Cada dia que você registrar vira uma página aqui.'),
+  ).toBeVisible();
+  await verificarAcessibilidade(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await verificarAcessibilidade(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('link', { name: 'Preencher hoje', exact: true }).click();
+  await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
+});
+
+test('com dados, a 320 px, sem rolagem horizontal e sem violações de acessibilidade', async ({ page }) => {
+  await semearTresSemanas(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('./historico');
+  await expect(page.getByRole('heading', { level: 2, name: '5–11 out' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await verificarAcessibilidade(page);
+});

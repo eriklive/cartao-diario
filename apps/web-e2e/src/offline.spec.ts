@@ -40,4 +40,9 @@ test('depois da primeira visita o app abre e exporta sem internet', async ({ pag
   await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
   await page.getByRole('button', { name: 'TIP', exact: true }).click();
   await expect(page.getByText('Cuide da sua saúde')).toBeVisible();
+
+  // O Histórico só lê o que está no aparelho.
+  await page.goto('./historico');
+  await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
+  await expect(page.getByText('Seu diário começa hoje.', { exact: false })).toBeVisible();
 });

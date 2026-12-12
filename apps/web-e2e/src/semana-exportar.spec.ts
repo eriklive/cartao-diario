@@ -54,9 +54,10 @@ test('fechamento semanal salva sozinho e depois fecha a semana', async ({ page }
 
   await page.getByRole('button', { name: 'Salvar semana' }).click();
   await expect(page.getByText('Semana salva. Já entra na próxima exportação.')).toBeVisible();
-  await page.getByRole('link', { name: 'Semanas' }).click();
-  await expect(page).toHaveURL(/\/semana\/anteriores$/);
+  await page.getByRole('link', { name: 'Histórico', exact: true }).click();
+  await expect(page).toHaveURL(/\/historico$/);
   await expect(page.getByText('Fechada', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ver fechamento' })).toHaveAttribute('href', /\/semana\/2026-10-12$/);
   await expect(page.getByRole('link', { name: 'Semana', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
