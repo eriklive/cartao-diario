@@ -223,9 +223,9 @@ test('dá para voltar até 6 dias, não para o futuro, e Concluir conta o dia', 
   await expect(page.getByText('Você está editando um dia anterior.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Dia anterior' })).toBeDisabled();
 
-  // Antes do começo do diário (fora da janela) e futuro vão para Hoje.
+  // Antes do começo do diário (fora da janela) vai para o Histórico; futuro, para Hoje.
   await page.goto('./dia/2026-10-11');
-  await expect(page).toHaveURL(/\/hoje$/);
+  await expect(page).toHaveURL(/\/historico$/);
   await page.goto('./dia/2026-10-19');
   await expect(page).toHaveURL(/\/hoje$/);
 

@@ -4,7 +4,8 @@ import { ActivatedRouteSnapshot, Router, UrlTree, convertToParamMap, provideRout
 import { CartaoRepository } from './dados/cartao-repository';
 import { CartaoStore } from './dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from './dados/indexeddb-cartao-repository';
-import { diaPodeAbrir, exigeDiaValido } from './guardas';
+import { Avisos } from '../ui/avisos';
+import { desvioDoDia, diaPodeAbrir, exigeDiaValido } from './guardas';
 import { Relogio } from './relogio';
 
 const HOJE = '2026-10-18';
@@ -39,6 +40,18 @@ describe('diaPodeAbrir', () => {
   });
 });
 
+describe('desvioDoDia', () => {
+  it('dá o destino e o aviso de cada caso, e null para o que abre', () => {
+    expect(desvioDoDia('2026-10-19', HOJE, '2026-09-01')?.destino).toBe('/hoje');
+    expect(desvioDoDia('abc', HOJE, '2026-09-01')?.aviso).toBe('Não encontramos esse dia. Abrimos hoje.');
+    expect(desvioDoDia('2026-08-31', HOJE, '2026-09-01')).toEqual({
+      destino: '/historico',
+      aviso: 'Seu diário começa em 1 set. Abrimos o histórico.',
+    });
+    expect(desvioDoDia('2026-10-12', HOJE, HOJE)).toBeNull();
+  });
+});
+
 describe('exigeDiaValido', () => {
   let sequencia = 0;
 
@@ -62,18 +75,41 @@ describe('exigeDiaValido', () => {
     const rota = { paramMap: convertToParamMap({ data }) } as ActivatedRouteSnapshot;
     const resultado = await TestBed.runInInjectionContext(() => exigeDiaValido(rota, {} as never));
     const router = TestBed.inject(Router);
-    return resultado instanceof UrlTree ? router.serializeUrl(resultado) : resultado;
+    const avisos = TestBed.inject(Avisos)
+      .lista()
+      .map((a) => a.texto);
+    return { destino: resultado instanceof UrlTree ? router.serializeUrl(resultado) : resultado, avisos };
   }
 
-  it('edição e leitura abrem a página', async () => {
-    expect(await guarda('2026-10-15')).toBe(true);
-    expect(await guarda('2026-10-05')).toBe(true);
-    expect(await guarda('2026-10-01')).toBe(true);
+  it('edição abre a página, sem aviso', async () => {
+    expect(await guarda('2026-10-15')).toEqual({ destino: true, avisos: [] });
   });
 
-  it('inválida, futura e antes do começo do diário vão para Hoje', async () => {
-    expect(await guarda('xx')).toBe('/hoje');
-    expect(await guarda('2026-10-19')).toBe('/hoje');
-    expect(await guarda('2026-09-30')).toBe('/hoje');
+  it('leitura (dia antigo, até o começo do diário) abre a página, sem aviso', async () => {
+    expect(await guarda('2026-10-05')).toEqual({ destino: true, avisos: [] });
+    expect(await guarda('2026-10-01')).toEqual({ destino: true, avisos: [] });
+  });
+
+  it('futura vai para Hoje com "Esse dia ainda não chegou. Abrimos hoje."', async () => {
+    expect(await guarda('2026-10-19')).toEqual({
+      destino: '/hoje',
+      avisos: ['Esse dia ainda não chegou. Abrimos hoje.'],
+    });
+  });
+
+  it('inválida vai para Hoje com "Não encontramos esse dia. Abrimos hoje."', async () => {
+    for (const data of ['xx', '2026-13-40', '2026-02-30']) {
+      expect(await guarda(data)).toEqual({
+        destino: '/hoje',
+        avisos: ['Não encontramos esse dia. Abrimos hoje.'],
+      });
+    }
+  });
+
+  it('antes do começo do diário vai para o Histórico com a data do começo', async () => {
+    expect(await guarda('2026-09-30')).toEqual({
+      destino: '/historico',
+      avisos: ['Seu diário começa em 1 out. Abrimos o histórico.'],
+    });
   });
 });

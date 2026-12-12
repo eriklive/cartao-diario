@@ -66,11 +66,32 @@ test('dia antigo sem nada diz "Sem registro neste dia."; ‹ vai até o começo 
   await verificarAcessibilidade(page);
 });
 
-test('data futura, inválida ou anterior ao começo do diário vai para Hoje', async ({ page }) => {
-  for (const data of ['2026-10-19', 'ontem', '2026-02-30', '2026-10-01']) {
+test('com o app recém-aberto pela URL: futura e inválida abrem Hoje com aviso; antes do começo, o Histórico', async ({
+  page,
+}) => {
+  for (const data of ['2026-10-19']) {
     await page.goto(`./dia/${data}`);
     await expect(page).toHaveURL(/\/hoje$/);
+    await expect(page.getByText('Esse dia ainda não chegou. Abrimos hoje.')).toBeVisible();
   }
+  for (const data of ['ontem', '2026-13-40', 'abc', '2026-02-30']) {
+    await page.goto(`./dia/${data}`);
+    await expect(page).toHaveURL(/\/hoje$/);
+    await expect(page.getByText('Não encontramos esse dia. Abrimos hoje.')).toBeVisible();
+  }
+  // O começo do diário é hoje (18 out), conhecido só depois da carga: 1 out fica antes dele.
+  await page.goto('./dia/2026-10-01');
+  await expect(page).toHaveURL(/\/historico$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
+  await expect(page.getByText('Seu diário começa em 18 out. Abrimos o histórico.')).toBeVisible();
+  await verificarAcessibilidade(page);
+});
+
+test('dia antigo válido abre em leitura, sem aviso de desvio', async ({ page }) => {
+  await semear(page, { registros: [{ data: '2026-10-02', nome: 'Me ferir', intensidade: 1, seguiu: false }] });
+  await page.goto('./dia/2026-10-05');
+  await expect(page.getByRole('heading', { level: 1, name: 'Segunda, 5 de outubro' })).toBeVisible();
+  await expect(page.getByText(/Abrimos (hoje|o histórico)\./)).toHaveCount(0);
 });
 
 test('a virada do dia tira o último dia da janela: o texto digitado é salvo e a página passa a leitura', async ({
