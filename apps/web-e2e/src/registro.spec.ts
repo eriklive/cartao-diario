@@ -236,24 +236,88 @@ test('dá para voltar até 6 dias, não para o futuro, e Concluir conta o dia', 
   await expect(page.getByRole('link', { name: /Sábado, 17 out: preenchido/ })).toBeVisible();
 });
 
-test('novo comportamento-alvo criado no dia aparece a partir daquele dia', async ({ page }) => {
-  await page.goto('./dia/2026-10-17');
-  await page.getByRole('link', { name: 'Novo comportamento-alvo' }).click();
-  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
-  await page.getByLabel('Novo comportamento-alvo').fill('Gastar demais');
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await expect(page.getByText('Já existe um comportamento com esse nome')).toBeVisible();
-  await page.getByLabel('Novo comportamento-alvo').fill('Isolar-me');
-  await page.getByRole('button', { name: '2', exact: true }).click();
-  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+test.describe('novo comportamento-alvo', () => {
+  const folha = (page: Page) => page.getByRole('dialog', { name: 'Novo comportamento-alvo' });
+  const abrir = (page: Page) => page.getByRole('button', { name: 'Novo comportamento-alvo' }).click();
 
-  await expect(page).toHaveURL(/\/dia\/2026-10-17$/);
-  await expect(page.getByRole('button', { name: 'Desmarcar Isolar-me' })).toBeVisible();
-  await page.getByRole('button', { name: 'Dia anterior' }).click();
-  await expect(page.getByText('Isolar-me')).toBeHidden();
-  await page.getByRole('button', { name: 'Próximo dia' }).click();
-  await page.getByRole('button', { name: 'Próximo dia' }).click();
-  await expect(page.getByRole('button', { name: 'Marcar Isolar-me' })).toBeVisible();
+  test('criado pela folha num dia anterior, fica marcado e aberto, recebe o foco e aparece a partir daquele dia', async ({
+    page,
+  }) => {
+    await page.goto('./dia/2026-10-17');
+    await abrir(page);
+    await expect(folha(page)).toBeVisible();
+    await expect(folha(page).getByText('Ele aparece a partir deste dia.')).toBeVisible();
+    await verificarAcessibilidade(page);
+
+    await folha(page).getByRole('textbox', { name: 'Novo comportamento-alvo' }).fill('Isolar-me');
+    await folha(page).getByRole('button', { name: 'Adicionar' }).click();
+
+    await expect(folha(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/dia\/2026-10-17$/);
+    await expect(page.getByRole('button', { name: 'Desmarcar Isolar-me' })).toBeVisible();
+    await expect(impulso(page, 'Isolar-me')).toBeFocused();
+    await expect(page.getByText('Falta a nota do impulso. Pode completar depois.')).toBeVisible();
+    await nota(page, 'Isolar-me', 2).click();
+    await agiu(page, 'Isolar-me').getByRole('button', { name: 'Sim', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Desmarcar Isolar-me' })).toHaveAccessibleDescription(
+      'Impulso 2 · agiu: Sim',
+    );
+
+    await page.getByRole('button', { name: 'Dia anterior' }).click();
+    await expect(page.getByText('Isolar-me')).toBeHidden();
+    await page.getByRole('button', { name: 'Próximo dia' }).click();
+    await page.getByRole('button', { name: 'Próximo dia' }).click();
+    await expect(page.getByRole('button', { name: 'Marcar Isolar-me' })).toBeVisible();
+  });
+
+  test('nome vazio ou repetido: erro abaixo do campo e a folha continua aberta', async ({ page }) => {
+    await page.goto('./dia/2026-10-18');
+    await abrir(page);
+    const campo = folha(page).getByRole('textbox', { name: 'Novo comportamento-alvo' });
+    await folha(page).getByRole('button', { name: 'Adicionar' }).click();
+    await expect(campo).toHaveAttribute('aria-invalid', 'true');
+    await expect(folha(page)).toBeVisible();
+
+    await campo.fill('Gastar demais');
+    await campo.press('Enter');
+    await expect(campo).toHaveAccessibleDescription(/Já existe um comportamento com esse nome/);
+    await expect(folha(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Marcar Gastar demais|Desmarcar Gastar demais/ })).toHaveCount(1);
+  });
+
+  test('Esc e o voltar do sistema fecham só a folha e devolvem o foco ao botão', async ({ page }) => {
+    await page.goto('./dia/2026-10-18');
+    await abrir(page);
+    await expect(folha(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(folha(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
+    await expect(page.getByRole('button', { name: 'Novo comportamento-alvo' })).toBeFocused();
+
+    await abrir(page);
+    await expect(folha(page)).toBeVisible();
+    await page.goBack();
+    await expect(folha(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
+    await expect(page.getByRole('heading', { name: 'Como foi hoje?' })).toBeVisible();
+
+    await abrir(page);
+    await folha(page).getByRole('button', { name: 'Cancelar' }).click();
+    await expect(folha(page)).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Novo comportamento-alvo' })).toBeFocused();
+  });
+
+  test('o link antigo /dia/<data>/novo abre a página com a folha aberta; não há mais rota de formulário', async ({
+    page,
+  }) => {
+    await page.goto('./dia/2026-10-17/novo');
+    await expect(page).toHaveURL(/\/dia\/2026-10-17$/);
+    await expect(page.getByRole('heading', { name: 'Como foi ontem?' })).toBeVisible();
+    await expect(folha(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(folha(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/dia\/2026-10-17$/);
+  });
 });
 
 test('Hoje resume o dia e a semana', async ({ page }) => {

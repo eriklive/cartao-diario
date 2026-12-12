@@ -38,7 +38,12 @@ test('limite de 7 comportamentos-alvo ativos', async ({ page }) => {
   await expect(page.getByText('Você chegou ao limite de 7')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Adicionar comportamento-alvo' })).toBeHidden();
   await page.goto('./dia/2026-10-18');
-  await expect(page.getByRole('link', { name: 'Novo comportamento-alvo' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Novo comportamento-alvo' })).toBeHidden();
+  await expect(page.getByText('Você já tem 7 comportamentos-alvo. Para trocar, use Gerenciar.')).toBeVisible();
+  // O link antigo também não abre a folha no limite.
+  await page.goto('./dia/2026-10-18/novo');
+  await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
+  await expect(page.getByRole('dialog', { name: 'Novo comportamento-alvo' })).toBeHidden();
 });
 
 test('ocultar e mostrar “Usar drogas” sem perder registros', async ({ page }) => {
