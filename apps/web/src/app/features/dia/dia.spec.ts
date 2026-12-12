@@ -296,6 +296,11 @@ describe('DiaPagina (novo comportamento-alvo)', () => {
     await fixture.whenStable();
     expect(botaoNovo(el)).toBeUndefined();
     expect(el.textContent).toContain('Você já tem 7 comportamentos-alvo. Para trocar, use Gerenciar.');
+    // Sem o botão, o foco de volta da folha cai no texto do limite, que aceita foco.
+    const alvo = fixture.componentInstance['focoDeVoltaNovo']();
+    expect(alvo?.id).toBe('limite-alvos');
+    alvo?.focus();
+    expect(document.activeElement).toBe(alvo);
   });
 
   it('?novo=1 abre a folha ao entrar na página', async () => {
@@ -307,9 +312,9 @@ describe('DiaPagina (novo comportamento-alvo)', () => {
 });
 
 describe('conclusão do dia', () => {
-  it('sem incompletas: "Dia registrado." hoje e o nome do dia num dia anterior', () => {
+  it('sem incompletas: "Dia registrado." hoje e o dia abreviado num dia anterior', () => {
     expect(mensagemDeConclusao('2026-10-18', '2026-10-18', 0)).toBe('Dia registrado.');
-    expect(mensagemDeConclusao('2026-10-17', '2026-10-18', 0)).toBe('Sábado, 17 out registrado.');
+    expect(mensagemDeConclusao('2026-10-17', '2026-10-18', 0)).toBe('Sáb, 17 out registrado.');
   });
 
   it('com incompletas: quantas faltam e até quando dá para completar (data + 6 dias)', () => {
@@ -579,6 +584,29 @@ describe('DiaPagina (anotação do dia)', () => {
       expect(dialogo?.hasAttribute('open')).toBe(true);
       pagina.responderSaida(true);
       await new Promise((r) => setTimeout(r));
+      expect(resposta).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('se a gravação pendurada termina bem depois do limite, o diálogo fecha e a saída segue', async () => {
+    const { fixture } = await montar();
+    const gravacao = fixture.debugElement.injector.get(GravacaoDoDia);
+    let terminar!: () => void;
+    vi.spyOn(gravacao, 'descarregar').mockReturnValue(new Promise<void>((r) => (terminar = r)));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const pagina = fixture.componentInstance;
+      let resposta: boolean | undefined;
+      void pagina.podeSair().then((r) => (resposta = r));
+      await vi.advanceTimersByTimeAsync(LIMITE_ESPERA_SAIDA_MS);
+      expect(pagina['confirmandoSaida']()).toBe(true);
+      expect(resposta).toBeUndefined();
+
+      terminar();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(pagina['confirmandoSaida']()).toBe(false);
       expect(resposta).toBe(true);
     } finally {
       vi.useRealTimers();

@@ -293,11 +293,6 @@ function itensDaSemana(resumos: readonly ResumoDoDia[], hoje: DataLocal): ItemDo
 }
 
 /**
- * Semanas do histórico (seg–dom), da mais recente para a mais antiga, sem dias
- * futuros nem anteriores ao primeiro dia. Semanas seguidas sem nenhum dia com
- * registro, todas fora da janela, viram um bloco `semanas-vazias`.
- */
-/**
  * "N de M dias com registro" pelo mesmo critério da linha de cada dia: conta o
  * que o resumo mostra como registrado ou revisado. Assim um dia que só tem
  * registros de um comportamento removido não aparece como "sem registro" na
@@ -315,6 +310,11 @@ function contarSemana(resumos: readonly ResumoDoDia[], hoje: DataLocal): { preen
   return { preenchidos, total };
 }
 
+/**
+ * Semanas do histórico (seg–dom), da mais recente para a mais antiga, sem dias
+ * futuros nem anteriores ao primeiro dia. Semanas seguidas sem nenhum dia com
+ * registro, todas fora da janela, viram um bloco `semanas-vazias`.
+ */
 export function montarHistorico(entrada: EntradaHistorico): Historico {
   const { indice, comportamentos, fechamentos, primeiroDia, hoje } = entrada;
   const grupos: GrupoDoHistorico[] = [];

@@ -20,6 +20,7 @@ import { Router, RouterLink } from '@angular/router';
 import { ANOTACAO_MAX, INTENSIDADE_MAX, type Comportamento, type Registro } from '@cartao/shared/models';
 import {
   NOMES_DIAS,
+  NOMES_DIAS_CURTOS,
   diaDaSemana,
   diferencaEmDias,
   estaOculto,
@@ -118,7 +119,9 @@ export function mensagemDeConclusao(data: string, hoje: string, incompletas: num
     const quantas = incompletas === 1 ? '1 comportamento' : `${incompletas} comportamentos`;
     return `Dia registrado. Falta a nota de ${quantas}, dá para completar até ${formatarDiaCurto(ultimoDiaEditavel(data))}.`;
   }
-  return data === hoje ? 'Dia registrado.' : `${NOMES_DIAS[diaDaSemana(data)]}, ${formatarDiaMes(data)} registrado.`;
+  return data === hoje
+    ? 'Dia registrado.'
+    : `${NOMES_DIAS_CURTOS[diaDaSemana(data)]}, ${formatarDiaMes(data)} registrado.`;
 }
 
 /** Id do botão de marcar da linha (alvo do `?c=` e do foco). */
@@ -249,9 +252,9 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
   protected readonly erroNovo = signal('');
   protected readonly criandoAlvo = signal(false);
   private readonly botaoNovo = viewChild<ElementRef<HTMLButtonElement>>('botaoNovo');
-  /** Ao fechar a folha, o foco volta ao botão que a abriu (ou ao título da seção, no limite). */
+  /** Ao fechar a folha, o foco volta ao botão que a abriu (ou, no limite de alvos, ao texto que o substitui). */
   protected readonly focoDeVoltaNovo = (): HTMLElement | null =>
-    this.botaoNovo()?.nativeElement ?? this.documento.getElementById('grupo-1');
+    this.botaoNovo()?.nativeElement ?? this.documento.getElementById('limite-alvos');
 
   protected readonly desmarcando = signal<Comportamento | null>(null);
   protected readonly concluindo = signal(false);
@@ -565,15 +568,24 @@ export class DiaPagina implements AfterViewInit, SaidaConfirmavel {
     // Uma transação do IndexedDB pendurada (já visto no Safari) não pode prender a tela:
     // passado o limite, o que não terminou conta como falha pendente e a pessoa decide.
     let limite: ReturnType<typeof setTimeout> | undefined;
+    const descarga = this.gravacao.descarregar();
     const terminou = await Promise.race([
-      this.gravacao.descarregar().then(() => true),
+      descarga.then(() => true),
       new Promise<boolean>((r) => (limite = setTimeout(() => r(false), LIMITE_ESPERA_SAIDA_MS))),
     ]);
     clearTimeout(limite);
     if (terminou && !this.gravacao.temFalha()) return true;
     this.respostaSaida?.(false);
     this.confirmandoSaida.set(true);
-    return new Promise<boolean>((resolver) => (this.respostaSaida = resolver));
+    const resposta = new Promise<boolean>((resolver) => (this.respostaSaida = resolver));
+    if (!terminou) {
+      // A gravação pendurada ainda pode terminar bem: aí não há mais nada sem salvar, e a saída segue.
+      const pergunta = this.respostaSaida;
+      void descarga.then(() => {
+        if (this.respostaSaida === pergunta && !this.gravacao.temFalha()) this.responderSaida(true);
+      });
+    }
+    return resposta;
   }
 
   responderSaida(sair: boolean): void {

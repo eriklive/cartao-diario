@@ -232,7 +232,7 @@ test('dá para voltar até 6 dias, não para o futuro, e Concluir conta o dia', 
   // Dia sem nada marcado também conta, se a pessoa concluir.
   await page.goto('./dia/2026-10-17');
   await page.getByRole('button', { name: 'Concluir' }).click();
-  await expect(page.getByText('Sábado, 17 out registrado.')).toBeVisible();
+  await expect(page.getByText('Sáb, 17 out registrado.')).toBeVisible();
   await expect(page.getByText('1 de 1 dia preenchido')).toBeVisible();
   await expect(page.getByRole('link', { name: /Sábado, 17 out: preenchido/ })).toBeVisible();
 });
