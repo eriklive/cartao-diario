@@ -167,6 +167,10 @@ describe('DiaPagina (linhas do dia)', () => {
     await tocar(notas('Me matar')[4]);
     expect(linha('Me matar').querySelector('cd-apoio-destaque')).not.toBeNull();
     expect(el.querySelectorAll('cd-apoio-destaque')).toHaveLength(1);
+    // Dia editável: o título é o de hoje, não o de releitura.
+    expect(el.querySelector('cd-apoio-destaque b')?.textContent?.trim()).toBe(
+      'Você não precisa passar por isso sozinho(a).',
+    );
     expect(el.querySelector('[aria-live="polite"].cd-visualmente-oculto')?.textContent).toBe(
       'Apoio disponível logo abaixo de Me matar.',
     );

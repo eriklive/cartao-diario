@@ -331,3 +331,40 @@ test.describe('folhear a partir do Histórico e voltar ao mesmo ponto', () => {
     await expect(seletor(page).getByRole('button', { name: 'Próximo dia' })).toBeDisabled();
   });
 });
+
+test('reler pelo Histórico um dia antigo com "Me matar" 4 mostra o apoio com o texto de releitura e o CVV no fim', async ({
+  page,
+}) => {
+  await semear(page, {
+    registros: [
+      { data: '2026-10-06', nome: 'Me matar', intensidade: 4, seguiu: false },
+      { data: '2026-10-06', nome: 'Me ferir', intensidade: 1, seguiu: false },
+    ],
+  });
+  await page.goto('./historico');
+  await page.getByRole('link', { name: /^Terça, 6 de outubro/ }).click();
+  await expect(page).toHaveURL(/\/dia\/2026-10-06\?origem=historico$/);
+
+  const destaque = page.locator('cd-apoio-destaque');
+  await expect(destaque).toBeVisible();
+  await expect(destaque).toContainText('Reler dias difíceis pode mexer com a gente.');
+  await expect(destaque).toContainText('Ligue para o CVV no 188 (24h, gratuito) ou fale com seu terapeuta.');
+  await expect(destaque.getByRole('link', { name: 'Ligar para o 188' })).toBeVisible();
+  // Logo abaixo da linha "Me matar", antes da próxima linha.
+  const meMatar = await page.getByText('Me matar · agiu: Não').boundingBox();
+  const caixa = await destaque.boundingBox();
+  const meFerir = await page.getByText('Me ferir · agiu: Não').boundingBox();
+  expect(caixa?.y ?? 0).toBeGreaterThan(meMatar?.y ?? Infinity);
+  expect(caixa?.y ?? Infinity).toBeLessThan(meFerir?.y ?? 0);
+
+  const cvv = page.getByRole('link', { name: 'Precisa de apoio agora? CVV 188' });
+  await cvv.scrollIntoViewIfNeeded();
+  await expect(cvv).toBeVisible();
+  await verificarAcessibilidade(page);
+
+  // Um dia sem registro, em leitura, também termina com o CVV.
+  await page.getByRole('group', { name: 'Outros dias' }).getByRole('button', { name: 'Próximo dia' }).click();
+  await expect(page.getByText('Sem registro neste dia.')).toBeVisible();
+  await expect(page.locator('cd-apoio-destaque')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Precisa de apoio agora? CVV 188' })).toBeVisible();
+});

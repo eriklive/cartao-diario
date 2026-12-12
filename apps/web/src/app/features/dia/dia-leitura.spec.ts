@@ -84,12 +84,32 @@ describe('DiaLeitura', () => {
     expect(linha?.querySelector('cd-selo-intensidade')?.getAttribute('aria-label')).toBe('Sem nota ainda');
   });
 
-  it('"Me matar" 4 mostra o destaque do CVV logo abaixo da linha', async () => {
+  it('"Me matar" 4 mostra o destaque do CVV logo abaixo da linha, com o título de releitura', async () => {
     const { el } = await montar(async (store, id) => {
       await store.salvarResposta(ANTIGO, id('Me matar'), { intensidade: 4, seguiu: false });
     });
     const item = el.querySelector('.linhas li');
-    expect(item?.querySelector('cd-apoio-destaque')).not.toBeNull();
+    const destaque = item?.querySelector('cd-apoio-destaque');
+    expect(destaque).not.toBeNull();
+    expect(destaque?.querySelector('b')?.textContent?.trim()).toBe('Reler dias difíceis pode mexer com a gente.');
+    expect(destaque?.textContent).toContain('Ligue para o CVV no 188 (24h, gratuito) ou fale com seu terapeuta.');
+    expect(destaque?.querySelector('a[href="tel:188"]')?.textContent?.trim()).toBe('Ligar para o 188');
+  });
+
+  it('"Me matar" 3 não mostra o destaque; o CVV continua no fim', async () => {
+    const { el } = await montar(async (store, id) => {
+      await store.salvarResposta(ANTIGO, id('Me matar'), { intensidade: 3, seguiu: false });
+    });
+    expect(el.querySelector('cd-apoio-destaque')).toBeNull();
+    expect(el.lastElementChild?.tagName).toBe('CD-APOIO-CVV');
+  });
+
+  it('o CVV fica no fim da página também sem registro e no dia revisado sem marcação', async () => {
+    const vazio = await montar();
+    expect(vazio.el.lastElementChild?.tagName).toBe('CD-APOIO-CVV');
+    expect(vazio.el.lastElementChild?.textContent).toContain('Precisa de apoio agora? CVV 188');
+    const concluido = await montar((store) => store.concluirDia(ANTIGO));
+    expect(concluido.el.lastElementChild?.tagName).toBe('CD-APOIO-CVV');
   });
 
   it('dia sem nada: "Sem registro neste dia."; concluído sem nada: "Nada marcado neste dia."', async () => {
