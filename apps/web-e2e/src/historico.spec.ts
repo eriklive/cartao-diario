@@ -35,7 +35,8 @@ test('3 semanas de uso: dias agrupados por semana, do mais recente ao mais antig
   await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
   await expect(page.getByText('Suas páginas do diário, da mais recente para a mais antiga.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Semana', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+  // As semanas (o lembrete de backup, no fim, também tem um h2).
+  await expect(page.locator('section.semana').getByRole('heading', { level: 2 })).toHaveText([
     '12–18 out · esta semana',
     '5–11 out',
     '28 set–4 out',
@@ -367,4 +368,80 @@ test('reler pelo Histórico um dia antigo com "Me matar" 4 mostra o apoio com o 
   await expect(page.getByText('Sem registro neste dia.')).toBeVisible();
   await expect(page.locator('cd-apoio-destaque')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Precisa de apoio agora? CVV 188' })).toBeVisible();
+});
+
+test.describe('Hoje e o lembrete de backup', () => {
+  test('Hoje → "Ver histórico" abre o Histórico com a semana atual no topo e a aba Semana ativa (1 toque)', async ({
+    page,
+  }) => {
+    await semearTresSemanas(page);
+    await page.goto('./hoje');
+    const ver = page.getByRole('link', { name: 'Ver histórico' });
+    await expect(ver).toBeVisible();
+    // Dentro do cartão da semana, abaixo do resumo.
+    await expect(
+      page.getByRole('region', { name: /^Semana de / }).getByRole('link', { name: 'Ver histórico' }),
+    ).toBeVisible();
+    await verificarAcessibilidade(page);
+
+    await ver.click();
+    await expect(page).toHaveURL(/\/historico$/);
+    await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('12–18 out · esta semana');
+    await expect(page.getByRole('link', { name: 'Semana', exact: true })).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('backup pendente: o cartão aparece no fim do Histórico, igual ao de Hoje, e "Fazer backup agora" baixa o arquivo', async ({
+    page,
+  }) => {
+    await semearTresSemanas(page);
+    await page.goto('./hoje');
+    const cartaoHoje = page.getByRole('region', { name: 'Faça um backup' });
+    await expect(cartaoHoje).toBeVisible();
+    const textoCartao =
+      'Faça um backup Você ainda não fez nenhum backup. Seus registros ficam só neste celular: se ele for trocado ou perdido, o backup é o que permite recuperar tudo. Fazer backup agora';
+    await expect(cartaoHoje).toHaveText(textoCartao);
+
+    await page.goto('./historico');
+    const cartao = page.getByRole('region', { name: 'Faça um backup' });
+    await expect(cartao).toBeVisible();
+    await expect(cartao).toHaveText(textoCartao);
+    // Depois de "Começo do seu diário" e antes do CVV.
+    const comeco = await page.getByText('Começo do seu diário: 28 set 2026.').boundingBox();
+    const caixa = await cartao.boundingBox();
+    const cvv = await page
+      .getByRole('link', { name: /CVV 188/ })
+      .last()
+      .boundingBox();
+    expect(caixa?.y ?? 0).toBeGreaterThan(comeco?.y ?? Infinity);
+    expect(caixa?.y ?? Infinity).toBeLessThan(cvv?.y ?? 0);
+    await verificarAcessibilidade(page);
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      cartao.getByRole('button', { name: 'Fazer backup agora' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('cartao-diario-backup-2026-10-18.json');
+    await expect(page.getByText('Backup salvo.')).toBeVisible();
+
+    // Em dia: some das duas telas.
+    await expect(page.getByRole('region', { name: 'Faça um backup' })).toHaveCount(0);
+    await page.goto('./hoje');
+    await expect(page.getByRole('heading', { name: 'Olá, Ana' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Faça um backup' })).toHaveCount(0);
+  });
+
+  test('com mais semanas para carregar, o lembrete só aparece ao chegar ao fim', async ({ page }) => {
+    const registros: RegistroSemeado[] = [];
+    for (let i = 0; i < 6; i++) {
+      const data = new Date(Date.UTC(2026, 9, 12) - i * 7 * 86_400_000).toISOString().slice(0, 10);
+      registros.push({ data, nome: 'Me ferir', intensidade: 1, seguiu: false });
+    }
+    await semear(page, { registros });
+    await page.goto('./historico');
+    await expect(page.locator('section.semana h2')).toHaveCount(4);
+    await expect(page.getByRole('region', { name: 'Faça um backup' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Mostrar semanas anteriores' }).click();
+    await expect(page.getByText(/^Começo do seu diário:/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Faça um backup' })).toBeVisible();
+  });
 });
