@@ -1,0 +1,49 @@
+<p class="cd-aviso aviso">Só para leitura. Dava para editar até {{ editavelAte() }}.</p>
+
+@if (semRegistro()) {
+  <p class="cd-ajuda vazio">Sem registro neste dia.</p>
+} @else {
+  <section class="bloco" aria-labelledby="leitura-comportamentos">
+    <h2 class="cd-rotulo-secao" id="leitura-comportamentos">Impulsos e comportamentos</h2>
+    @if (linhas().length) {
+      <ul class="linhas">
+        @for (l of linhas(); track l.id) {
+          <li>
+            <p class="linha">
+              <cd-selo-intensidade [valor]="l.intensidade" />
+              <span>{{ l.texto }}</span>
+            </p>
+            @if (l.apoio) {
+              <cd-apoio-destaque class="apoio" [titulo]="tituloApoio" [telefoneTerapeuta]="telefoneTerapeuta()" />
+            }
+          </li>
+        }
+      </ul>
+      <p class="cd-ajuda">Os demais contam como 0.</p>
+    } @else {
+      <p class="cd-ajuda">Nada marcado neste dia.</p>
+    }
+  </section>
+
+  <section class="bloco" aria-labelledby="leitura-habilidades">
+    <h2 class="cd-rotulo-secao" id="leitura-habilidades">Habilidades usadas</h2>
+    <cd-lista-habilidades [marcadas]="habilidades()" [editavel]="false" rotuloDia="neste dia" [data]="data()" />
+  </section>
+
+  <section class="bloco" aria-labelledby="leitura-uso">
+    <h2 class="cd-rotulo-secao" id="leitura-uso">Uso de habilidades</h2>
+    <p class="uso">{{ uso() }}</p>
+  </section>
+
+  @if (anotacao()) {
+    <section class="bloco" aria-labelledby="leitura-anotacao">
+      <h2 class="cd-rotulo-secao" id="leitura-anotacao">Anotação do dia</h2>
+      <p class="anotacao">{{ anotacao() }}</p>
+    </section>
+  }
+}
+
+<!-- Navegação entre os dias (da página que usa a leitura), antes do CVV. -->
+<ng-content />
+
+<cd-apoio-cvv class="cvv" />

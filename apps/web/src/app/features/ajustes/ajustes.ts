@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HorarioSchema, PerfilSchema, type Backup } from '@cartao/shared/models';
+import { resumoComportamentos } from '@cartao/shared/domain';
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { Armazenamento } from '../../core/plataforma/armazenamento';
 import { Backups } from '../../core/plataforma/backups';
@@ -30,10 +31,7 @@ export class AjustesPagina {
   private readonly avisos = inject(Avisos);
 
   protected readonly perfil = this.store.perfil;
-  protected readonly resumoComportamentos = computed(() => {
-    const n = this.store.alvosAtivos().length;
-    return `${this.store.impulsos().length} impulsos · ${n} ${n === 1 ? 'comportamento-alvo' : 'comportamentos-alvo'}`;
-  });
+  protected readonly resumoComportamentos = computed(() => resumoComportamentos(this.store.comportamentos()));
   protected readonly ultimoBackup = computed(() => {
     const em = this.perfil()?.ultimoBackupEm;
     return em ? `${tempoDesde(em, this.store.hoje())} (${formatarInstante(em)})` : 'nunca';

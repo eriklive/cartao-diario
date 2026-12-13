@@ -17,6 +17,8 @@ export interface Mudancas {
   fechamentos?: Fechamento[];
 }
 
+export type MotivoDesatualizado = 'desatualizado' | 'bloqueado';
+
 /**
  * Onde os dados moram. Hoje: IndexedDB no aparelho. Na fase com servidor,
  * outra implementação (local + sincronização) entra no lugar e as telas não mudam.
@@ -32,4 +34,13 @@ export abstract class CartaoRepository {
   abstract salvar(mudancas: Mudancas): Promise<void>;
   /** Restauração de backup: apaga tudo e grava `dados`, atomicamente. */
   abstract substituirTudo(dados: Dados): Promise<void>;
+  /**
+   * Avisa quando o banco não pode ser usado por causa de outra janela:
+   * `desatualizado` = outra janela abriu uma versão mais nova (esta precisa
+   * recarregar); `bloqueado` = esta quer subir a versão e outra, antiga, não
+   * fechou o banco. Padrão: nunca acontece.
+   */
+  escutarDesatualizado(_fn: (motivo: MotivoDesatualizado) => void): Inscricao {
+    return { unsubscribe: () => undefined };
+  }
 }

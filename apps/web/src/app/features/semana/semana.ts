@@ -79,7 +79,7 @@ export class SemanaPagina {
         `maior impulso: ${maior.comportamento.nome}, ${maior.intensidade} (${NOMES_DIAS[diaDaSemana(maior.data)].toLowerCase()})`,
       );
     }
-    const habilidade = habilidadesMaisUsadas(registros)[0];
+    const habilidade = habilidadesMaisUsadas(indice, inicio, fim)[0];
     if (habilidade) partes.push(`habilidade mais usada: ${habilidade.nome}`);
     return partes.join(' · ');
   });

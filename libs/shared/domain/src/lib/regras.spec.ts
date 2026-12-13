@@ -2,22 +2,21 @@ import type { Comportamento, Dia, Registro } from '@cartao/shared/models';
 import {
   alvosAtivos,
   comportamentosDoPeriodo,
+  impulsosVisiveis,
   podeAdicionarAlvo,
+  podeOcultar,
+  resumoComportamentos,
   proximaOrdem,
   validarNomeComportamento,
   visiveisNoDia,
 } from './comportamentos';
+import { estadoDaLinha, exigeApoio, normalizarResposta, podeResponderSeguiu, resumirResposta } from './registro';
 import {
-  exigeApoio,
-  normalizarResposta,
-  podeEscolherHabilidades,
-  podeResponderSeguiu,
-  resumirResposta,
-} from './registro';
-import {
+  diaConsolidado,
   diaPreenchido,
   diasPendentes,
   faixaDaSemana,
+  incompletasDoDia,
   frequencia,
   habilidadesMaisUsadas,
   indexar,
@@ -48,24 +47,40 @@ function registro(p: Partial<Registro> & Pick<Registro, 'data' | 'comportamentoI
 }
 
 describe('regras do formulário', () => {
-  it('intensidade 0 zera o resto', () => {
+  it('intensidade 0 zera "seguiu" e não apaga H nem habilidades legados', () => {
     expect(
       normalizarResposta({ intensidade: 0, seguiu: true, usoHabilidade: 7, habilidades: ['tolerancia.tip'] }),
-    ).toEqual({ intensidade: 0, seguiu: false, usoHabilidade: 0, habilidades: [] });
+    ).toEqual({ intensidade: 0, seguiu: false, usoHabilidade: 7, habilidades: ['tolerancia.tip'] });
+    expect(normalizarResposta({ intensidade: 0, seguiu: true })).toEqual({ intensidade: 0, seguiu: false });
   });
 
-  it('H abaixo de 4 limpa as habilidades; a partir de 4 mantém sem repetir', () => {
-    const r = { intensidade: 3, seguiu: true, habilidades: ['tolerancia.tip', 'tolerancia.tip'] };
-    expect(normalizarResposta({ ...r, usoHabilidade: 3 }).habilidades).toEqual([]);
-    expect(normalizarResposta({ ...r, usoHabilidade: 4 }).habilidades).toEqual(['tolerancia.tip']);
+  it('não corta habilidades por H (H não bloqueia mais a lista)', () => {
+    const r = { intensidade: 3, seguiu: true, habilidades: ['interpessoal.dear', 'interpessoal.man'] };
+    expect(normalizarResposta({ ...r, usoHabilidade: 2 })).toEqual({ ...r, usoHabilidade: 2 });
+    expect(normalizarResposta({ ...r, usoHabilidade: 0 }).habilidades).toEqual(r.habilidades);
   });
 
-  it('libera as perguntas conforme as respostas', () => {
+  it('libera "seguiu" só com impulso', () => {
     expect(podeResponderSeguiu({ intensidade: 0 })).toBe(false);
+    expect(podeResponderSeguiu({ intensidade: null })).toBe(false);
     expect(podeResponderSeguiu({ intensidade: 1 })).toBe(true);
-    expect(podeEscolherHabilidades({ intensidade: 1, usoHabilidade: 3 })).toBe(false);
-    expect(podeEscolherHabilidades({ intensidade: 1, usoHabilidade: 4 })).toBe(true);
-    expect(podeEscolherHabilidades({ intensidade: 0, usoHabilidade: 7 })).toBe(false);
+  });
+
+  it('sem nota força "agiu?" sem resposta; com nota > 0 o "agiu?" pode ficar sem resposta', () => {
+    expect(normalizarResposta({ intensidade: null, seguiu: true })).toEqual({ intensidade: null, seguiu: null });
+    expect(normalizarResposta({ intensidade: null, seguiu: false })).toEqual({ intensidade: null, seguiu: null });
+    expect(normalizarResposta({ intensidade: 0, seguiu: null })).toEqual({ intensidade: 0, seguiu: false });
+    expect(normalizarResposta({ intensidade: 3, seguiu: null })).toEqual({ intensidade: 3, seguiu: null });
+    const legado = { intensidade: null, seguiu: true, usoHabilidade: 5, habilidades: ['tolerancia.tip'] };
+    expect(normalizarResposta(legado)).toEqual({ ...legado, seguiu: null });
+  });
+
+  it('classifica a linha marcada: sem nota, sem ação ou completa', () => {
+    expect(estadoDaLinha({ intensidade: null, seguiu: null })).toBe('sem-nota');
+    expect(estadoDaLinha({ intensidade: 3, seguiu: null })).toBe('sem-acao');
+    expect(estadoDaLinha({ intensidade: 3, seguiu: true })).toBe('completa');
+    expect(estadoDaLinha({ intensidade: 3, seguiu: false })).toBe('completa');
+    expect(estadoDaLinha({ intensidade: 0, seguiu: false })).toBe('completa');
   });
 
   it('mostra apoio só para "Me matar" com intensidade 4 ou mais', () => {
@@ -73,19 +88,31 @@ describe('regras do formulário', () => {
     expect(exigeApoio({ intensidade: 3 }, { chave: 'me-matar' })).toBe(false);
     expect(exigeApoio({ intensidade: 5 }, { chave: 'me-ferir' })).toBe(false);
     expect(exigeApoio({ intensidade: 5 }, {})).toBe(false);
+    expect(exigeApoio({ intensidade: null }, { chave: 'me-matar' })).toBe(false);
   });
 
-  it('resume a resposta para a lista do dia', () => {
+  it('resume a resposta para a lista do dia, sem citar H nem habilidades (são do dia)', () => {
     expect(resumirResposta(undefined)).toBe('Não registrado · conta como 0');
-    expect(resumirResposta({ intensidade: 0, seguiu: false, usoHabilidade: 0, habilidades: [] })).toBe(
-      'Impulso 0 · sem impulso',
-    );
-    expect(resumirResposta({ intensidade: 3, seguiu: false, usoHabilidade: 5, habilidades: ['a.b', 'c.d'] })).toBe(
-      'Impulso 3 · não seguiu · 2 habilidades',
-    );
-    expect(resumirResposta({ intensidade: 1, seguiu: true, usoHabilidade: 2, habilidades: [] })).toBe(
-      'Impulso 1 · seguiu · Pensei, não usei, mas gostaria',
-    );
+    expect(resumirResposta({ intensidade: null, seguiu: null })).toBe('Sem nota ainda');
+    expect(resumirResposta({ intensidade: 0, seguiu: false })).toBe('Impulso 0');
+    expect(resumirResposta({ intensidade: 4, seguiu: null })).toBe('Impulso 4');
+    const legado = registro({
+      data: '2026-10-15',
+      comportamentoId: 'c1',
+      intensidade: 3,
+      usoHabilidade: 5,
+      habilidades: ['a.b', 'c.d'],
+    });
+    expect(resumirResposta(legado)).toBe('Impulso 3 · agiu: Não');
+    const comH = registro({
+      data: '2026-10-15',
+      comportamentoId: 'c1',
+      intensidade: 1,
+      seguiu: true,
+      usoHabilidade: 2,
+    });
+    expect(resumirResposta(comH)).toBe('Impulso 1 · agiu: Sim');
+    expect(resumirResposta({ intensidade: 2, seguiu: false })).toBe('Impulso 2 · agiu: Não');
   });
 });
 
@@ -129,6 +156,53 @@ describe('comportamentos', () => {
     expect(comportamentosDoPeriodo(todos, [], '2026-10-05', '2026-10-11').map((c) => c.nome)).toContain('Brigar');
   });
 
+  describe('"Usar drogas" oculto', () => {
+    const drogas = comportamento({ nome: 'Usar drogas', tipo: 'impulso', chave: 'usar-drogas', ordem: 2 });
+    const oculto = { ...drogas, ocultoEm: T };
+    const lista = [matar, ferir, oculto, alvo1];
+
+    it('só "Usar drogas" pode ser ocultado', () => {
+      expect(podeOcultar(drogas)).toBe(true);
+      expect(podeOcultar(matar)).toBe(false);
+      expect(podeOcultar(ferir)).toBe(false);
+      expect(podeOcultar(alvo1)).toBe(false);
+    });
+
+    it('some do dia sem registro dele e aparece no dia que já tem', () => {
+      expect(visiveisNoDia(lista, '2026-10-15').map((c) => c.nome)).toEqual(['Me matar', 'Me ferir', 'Gastar demais']);
+      expect(visiveisNoDia(lista, '2026-10-15', new Set([oculto.id])).map((c) => c.nome)).toContain('Usar drogas');
+      expect(visiveisNoDia([matar, ferir, drogas], '2026-10-15').map((c) => c.nome)).toContain('Usar drogas');
+    });
+
+    it('ocultoEm em Me matar ou Me ferir não esconde nada (segurança clínica)', () => {
+      const forcado = [
+        { ...matar, ocultoEm: T },
+        { ...ferir, ocultoEm: T },
+      ];
+      expect(visiveisNoDia(forcado, '2026-10-15').map((c) => c.nome)).toEqual(['Me matar', 'Me ferir']);
+      expect(comportamentosDoPeriodo(forcado, [], '2026-10-12', '2026-10-18')).toHaveLength(2);
+    });
+
+    it('na exportação, a coluna só aparece na semana com registro dele', () => {
+      const registros = [registro({ data: '2026-10-07', comportamentoId: oculto.id })];
+      const comRegistro = comportamentosDoPeriodo(lista, registros, '2026-10-05', '2026-10-11').map((c) => c.nome);
+      const semRegistro = comportamentosDoPeriodo(lista, registros, '2026-10-12', '2026-10-18').map((c) => c.nome);
+      expect(comRegistro).toContain('Usar drogas');
+      expect(semRegistro).not.toContain('Usar drogas');
+      // Registro removido não conta.
+      const removidoReg = [{ ...registros[0], removidoEm: T }];
+      expect(comportamentosDoPeriodo(lista, removidoReg, '2026-10-05', '2026-10-11').map((c) => c.nome)).not.toContain(
+        'Usar drogas',
+      );
+    });
+
+    it('impulsos visíveis e resumo de Ajustes', () => {
+      expect(impulsosVisiveis(lista).map((c) => c.nome)).toEqual(['Me matar', 'Me ferir']);
+      expect(resumoComportamentos(lista)).toBe('2 impulsos · 1 comportamento-alvo · 1 oculto');
+      expect(resumoComportamentos([matar, ferir, drogas, alvo1, alvoNovo])).toBe('3 impulsos · 2 comportamentos-alvo');
+    });
+  });
+
   it('valida nomes vazios e repetidos', () => {
     expect(validarNomeComportamento('  ', todos)).toBe('Dê um nome');
     expect(validarNomeComportamento('gastar DEMAIS', todos)).toBe('Já existe um comportamento com esse nome');
@@ -170,6 +244,30 @@ describe('resumos', () => {
     expect(ultimoDiaPreenchido(indice)).toBe('2026-10-17');
   });
 
+  it('linha marcada sem nota conta como dia preenchido, entra nas incompletas e fica fora do maior impulso', () => {
+    const semNota = registro({ data: '2026-10-13', comportamentoId: ferir.id, intensidade: null, seguiu: null });
+    const semAcao = registro({ data: '2026-10-13', comportamentoId: drogas.id, intensidade: 5, seguiu: null });
+    const comLegado = registro({
+      data: '2026-10-13',
+      comportamentoId: 'c3',
+      intensidade: null,
+      seguiu: null,
+      usoHabilidade: 7,
+      habilidades: ['tolerancia.tip'],
+    });
+    const i = indexar([], [semNota]);
+    expect(diaPreenchido(i, '2026-10-13')).toBe(true);
+    expect(incompletasDoDia(i, '2026-10-13')).toBe(1);
+    expect(maiorImpulso([semNota], [ferir])).toBeNull();
+
+    const i2 = indexar([], [semNota, semAcao, ...registros]);
+    expect(incompletasDoDia(i2, '2026-10-13')).toBe(2);
+    expect(incompletasDoDia(i2, '2026-10-12')).toBe(0);
+    expect(maiorImpulso([semNota, semAcao], [ferir, drogas])).toMatchObject({ intensidade: 5 });
+    // H legado de linha sem nota não entra no maior H do dia antigo (como impulso 0).
+    expect(diaConsolidado(indexar([], [comLegado]), '2026-10-13').usoHabilidade).toBeNull();
+  });
+
   it('conta a frequência sem punir hoje nem os dias antes do início', () => {
     expect(frequencia(indice, '2026-10-12', '2026-10-18', '2026-10-18', '2026-10-01')).toEqual({
       preenchidos: 4,
@@ -194,10 +292,66 @@ describe('resumos', () => {
 
   it('acha o maior impulso (o primeiro em caso de empate) e as habilidades mais usadas', () => {
     expect(maiorImpulso(registros, [ferir, drogas])).toMatchObject({ intensidade: 4, data: '2026-10-14' });
-    expect(habilidadesMaisUsadas(registros)).toEqual([
+    expect(habilidadesMaisUsadas(indice, '2026-10-12', '2026-10-18')).toEqual([
       { id: 'atencao-plena.mente-sabia', nome: 'Mente Sábia', dias: 2 },
       { id: 'tolerancia.tip', nome: 'TIP', dias: 1 },
     ]);
+    expect(habilidadesMaisUsadas(indice, '2026-10-13', '2026-10-18')).toHaveLength(2);
+    expect(habilidadesMaisUsadas(indice, '2026-10-15', '2026-10-18')).toEqual([]);
+  });
+
+  it('conta habilidades do dia (modelo novo) e dos dias antigos, uma vez por dia', () => {
+    const doDia = indexar(
+      [
+        ...dias,
+        // Modelo novo: vale o dia, mesmo com legado nos registros.
+        { data: '2026-10-14', habilidades: ['tolerancia.tip'], usoHabilidade: 5, criadoEm: T, atualizadoEm: T },
+        { data: '2026-10-15', habilidades: ['interpessoal.dear', 'tolerancia.tip'], criadoEm: T, atualizadoEm: T },
+      ],
+      registros,
+    );
+    expect(habilidadesMaisUsadas(doDia, '2026-10-12', '2026-10-18')).toEqual([
+      { id: 'tolerancia.tip', nome: 'TIP', dias: 2 },
+      { id: 'interpessoal.dear-man', nome: 'DEAR MAN', dias: 1 },
+      { id: 'atencao-plena.mente-sabia', nome: 'Mente Sábia', dias: 1 },
+    ]);
+  });
+
+  it('canoniza ids legados: DEAR e MAN no mesmo dia contam um dia de DEAR MAN', () => {
+    const a = comportamento({ nome: 'A' });
+    const b = comportamento({ nome: 'B' });
+    const i = indexar(
+      [],
+      [
+        registro({ data: '2026-10-20', comportamentoId: a.id, habilidades: ['interpessoal.dear'] }),
+        registro({ data: '2026-10-20', comportamentoId: b.id, habilidades: ['interpessoal.man', 'tolerancia.tip'] }),
+        registro({ data: '2026-10-21', comportamentoId: a.id, habilidades: ['interpessoal.man'] }),
+      ],
+    );
+    expect(habilidadesMaisUsadas(i, '2026-10-19', '2026-10-25')).toEqual([
+      { id: 'interpessoal.dear-man', nome: 'DEAR MAN', dias: 2 },
+      { id: 'tolerancia.tip', nome: 'TIP', dias: 1 },
+    ]);
+  });
+
+  it('considera preenchido o dia só com anotação, só com habilidade ou só com H', () => {
+    const base = { criadoEm: T, atualizadoEm: T };
+    const i = indexar(
+      [
+        { ...base, data: '2026-10-20', anotacao: 'Dia difícil' },
+        { ...base, data: '2026-10-21', habilidades: ['tolerancia.tip'] },
+        { ...base, data: '2026-10-22', usoHabilidade: 0, habilidades: [] },
+        { ...base, data: '2026-10-23', anotacao: '   ', usoHabilidade: null, habilidades: [] },
+        { ...base, data: '2026-10-24', anotacao: 'apagado', removidoEm: T },
+      ],
+      [],
+    );
+    expect(diaPreenchido(i, '2026-10-20')).toBe(true);
+    expect(diaPreenchido(i, '2026-10-21')).toBe(true);
+    expect(diaPreenchido(i, '2026-10-22')).toBe(true);
+    expect(diaPreenchido(i, '2026-10-23')).toBe(false);
+    expect(diaPreenchido(i, '2026-10-24')).toBe(false);
+    expect(ultimoDiaPreenchido(i)).toBe('2026-10-22');
   });
 
   it('limita a edição a 6 dias para trás e nada no futuro', () => {

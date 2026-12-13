@@ -1,0 +1,57 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.aviso {
+  font-size: 14px;
+  padding: 10px 12px;
+}
+
+.vazio {
+  padding: 8px 0;
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linhas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.apoio {
+  margin-top: 4px;
+}
+
+.uso {
+  font-size: 16px;
+}
+
+.anotacao {
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cvv {
+  margin-top: 8px;
+}

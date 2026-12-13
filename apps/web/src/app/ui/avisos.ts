@@ -1,11 +1,21 @@
-import { ChangeDetectionStrategy, Component, Injectable, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, Injectable, computed, inject, signal } from '@angular/core';
 import { Icone } from './icone';
+
+export interface AcaoDoAviso {
+  rotulo: string;
+  executar: () => void;
+  /** Tocar na ação fecha o aviso (padrão). */
+  fechar?: boolean;
+}
 
 export interface Aviso {
   id: number;
   texto: string;
   tipo: 'info' | 'erro';
-  acao?: { rotulo: string; executar: () => void };
+  acoes: AcaoDoAviso[];
+  /** Erro que não some sozinho (`role="alert"`), fora do limite de avisos na pilha. */
+  fixo?: boolean;
 }
 
 /** Mensagens curtas (toasts), lidas por leitores de tela. */
@@ -14,12 +24,21 @@ export class Avisos {
   private seq = 0;
   readonly lista = signal<Aviso[]>([]);
 
-  info(texto: string, acao?: Aviso['acao'], duracaoMs = 5000): void {
-    this.mostrar({ texto, tipo: 'info', acao }, acao ? 0 : duracaoMs);
+  /**
+   * Devolve o id, para fechar o aviso antes do tempo. Sem duração, some em 5 s;
+   * com ação, fica até ser tocado ou fechado (a não ser que venha uma duração).
+   */
+  info(texto: string, acao?: AcaoDoAviso, duracaoMs?: number): number {
+    return this.mostrar({ texto, tipo: 'info', acoes: acao ? [acao] : [] }, duracaoMs ?? (acao ? 0 : 5000));
   }
 
-  erro(texto: string): void {
-    this.mostrar({ texto, tipo: 'erro' }, 8000);
+  erro(texto: string): number {
+    return this.mostrar({ texto, tipo: 'erro', acoes: [] }, 8000);
+  }
+
+  /** Erro que fica até ser resolvido ou fechado: lido na hora (`role="alert"`). */
+  alerta(texto: string, acoes: AcaoDoAviso[] = []): number {
+    return this.mostrar({ texto, tipo: 'erro', acoes, fixo: true }, 0);
   }
 
   /** Mostra a mensagem de um erro de validação, ou uma genérica para falhas inesperadas. */
@@ -29,21 +48,36 @@ export class Avisos {
     this.erro(deValidacao ? erro.message : generico);
   }
 
+  /** O aviso ainda está na tela. */
+  aberto(id: number): boolean {
+    return this.lista().some((a) => a.id === id);
+  }
+
+  /** Troca as ações de um aviso aberto, sem recriá-lo (o leitor não relê e o foco não se perde). */
+  trocarAcoes(id: number, acoes: AcaoDoAviso[]): void {
+    this.lista.update((l) => l.map((a) => (a.id === id ? { ...a, acoes } : a)));
+  }
+
   fechar(id: number): void {
     this.lista.update((l) => l.filter((a) => a.id !== id));
   }
 
-  private mostrar(aviso: Omit<Aviso, 'id'>, duracaoMs: number): void {
+  private mostrar(aviso: Omit<Aviso, 'id'>, duracaoMs: number): number {
     const id = ++this.seq;
-    this.lista.update((l) => [...l.slice(-2), { ...aviso, id }]);
+    this.lista.update((l) => {
+      const fixos = l.filter((a) => a.fixo);
+      const outros = l.filter((a) => !a.fixo);
+      return [...fixos, ...outros.slice(aviso.fixo ? -3 : -2), { ...aviso, id }];
+    });
     if (duracaoMs > 0) setTimeout(() => this.fechar(id), duracaoMs);
+    return id;
   }
 }
 
 @Component({
   selector: 'cd-avisos',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icone],
+  imports: [Icone, NgTemplateOutlet],
   styles: `
     :host {
       position: fixed;
@@ -61,6 +95,14 @@ export class Avisos {
       flex-direction: column;
       gap: 8px;
     }
+    .grupo {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .grupo:empty {
+      display: none;
+    }
     .aviso {
       pointer-events: auto;
       display: flex;
@@ -77,8 +119,24 @@ export class Avisos {
     .aviso--erro {
       background: var(--cd-perigo);
     }
+    .aviso--fixo {
+      flex-wrap: wrap;
+    }
     .texto {
       flex: 1;
+    }
+    .aviso--fixo .texto {
+      flex-basis: calc(100% - 52px);
+    }
+    .acoes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .aviso--fixo .acoes {
+      order: 3;
+      flex-basis: 100%;
+      padding-bottom: 4px;
     }
     .acao {
       min-height: 44px;
@@ -94,28 +152,42 @@ export class Avisos {
     }
   `,
   template: `
-    <div class="pilha" role="status" aria-live="polite">
-      @for (aviso of avisos.lista(); track aviso.id) {
-        <div class="aviso" [class.aviso--erro]="aviso.tipo === 'erro'">
-          <span class="texto">{{ aviso.texto }}</span>
-          @if (aviso.acao; as acao) {
-            <button type="button" class="acao" (click)="acao.executar(); avisos.fechar(aviso.id)">
-              {{ acao.rotulo }}
-            </button>
-          }
-          <button
-            type="button"
-            class="cd-botao-icone fechar"
-            aria-label="Fechar aviso"
-            (click)="avisos.fechar(aviso.id)"
-          >
-            <cd-icone nome="fechar" [tamanho]="18" />
-          </button>
-        </div>
-      }
+    <div class="pilha">
+      <div class="grupo" role="alert">
+        @for (aviso of fixos(); track aviso.id) {
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: aviso }" />
+        }
+      </div>
+      <div class="grupo" role="status" aria-live="polite">
+        @for (aviso of passageiros(); track aviso.id) {
+          <ng-container *ngTemplateOutlet="item; context: { $implicit: aviso }" />
+        }
+      </div>
     </div>
+    <ng-template #item let-aviso>
+      <div class="aviso" [class.aviso--erro]="aviso.tipo === 'erro'" [class.aviso--fixo]="aviso.fixo">
+        <span class="texto">{{ aviso.texto }}</span>
+        @if (aviso.acoes.length) {
+          <div class="acoes">
+            @for (acao of aviso.acoes; track acao.rotulo) {
+              <button type="button" class="acao" (click)="tocar(aviso, acao)">{{ acao.rotulo }}</button>
+            }
+          </div>
+        }
+        <button type="button" class="cd-botao-icone fechar" aria-label="Fechar aviso" (click)="avisos.fechar(aviso.id)">
+          <cd-icone nome="fechar" [tamanho]="18" />
+        </button>
+      </div>
+    </ng-template>
   `,
 })
 export class AvisosRegiao {
   protected readonly avisos = inject(Avisos);
+  protected readonly fixos = computed(() => this.avisos.lista().filter((a) => a.fixo));
+  protected readonly passageiros = computed(() => this.avisos.lista().filter((a) => !a.fixo));
+
+  protected tocar(aviso: Aviso, acao: AcaoDoAviso): void {
+    acao.executar();
+    if (acao.fechar ?? true) this.avisos.fechar(aviso.id);
+  }
 }

@@ -13,7 +13,11 @@ test('primeiro acesso leva a Hoje e fica guardado no aparelho', async ({ page })
 
   await expect(page.getByText('Comportamentos-alvo · 0 de 7')).toBeVisible();
   await page.getByLabel('Novo comportamento-alvo').fill('Gastar demais');
+  // O Enter só envia o formulário com "Adicionar" habilitado (envio implícito do HTML), e a tela
+  // habilita o botão na próxima renderização depois de digitar: espera por ela, como a pessoa veria.
+  await expect(page.getByRole('button', { name: 'Adicionar' })).toBeEnabled();
   await page.keyboard.press('Enter');
+  await expect(page.getByText('Comportamentos-alvo · 1 de 7')).toBeVisible();
   await page.getByLabel('Novo comportamento-alvo').fill('gastar DEMAIS');
   await page.getByRole('button', { name: 'Adicionar' }).click();
   await expect(page.getByText('Esse comportamento já está na lista.')).toBeVisible();

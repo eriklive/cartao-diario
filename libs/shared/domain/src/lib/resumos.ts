@@ -17,10 +17,13 @@ import {
   menorData,
   somarDias,
 } from './datas';
+import { consolidarDia, type DiaConsolidado } from './dia';
+import { estadoDaLinha } from './registro';
 
-/** Registros e dias concluídos indexados por data, já sem lápides. */
+/** Registros e dias indexados por data, já sem lápides. */
 export interface Indice {
   registrosPorData: ReadonlyMap<DataLocal, readonly Registro[]>;
+  diasPorData: ReadonlyMap<DataLocal, Dia>;
   diasConcluidos: ReadonlySet<DataLocal>;
 }
 
@@ -32,21 +35,50 @@ export function indexar(dias: readonly Dia[], registros: readonly Registro[]): I
     if (lista) lista.push(r);
     else registrosPorData.set(r.data, [r]);
   }
-  const diasConcluidos = new Set(dias.filter((d) => !d.removidoEm && d.concluidoEm).map((d) => d.data));
-  return { registrosPorData, diasConcluidos };
+  const vivos = dias.filter((d) => !d.removidoEm);
+  const diasPorData = new Map(vivos.map((d) => [d.data, d] as const));
+  const diasConcluidos = new Set(vivos.filter((d) => d.concluidoEm).map((d) => d.data));
+  return { registrosPorData, diasPorData, diasConcluidos };
 }
 
 export function registrosDoDia(indice: Indice, data: DataLocal): readonly Registro[] {
   return indice.registrosPorData.get(data) ?? [];
 }
 
+/** H e habilidades do dia, do `Dia` ou derivados dos registros antigos. */
+export function diaConsolidado(indice: Indice, data: DataLocal): DiaConsolidado {
+  return consolidarDia(indice.diasPorData.get(data), registrosDoDia(indice, data));
+}
+
+/** O próprio `Dia` tem conteúdo: habilidade, H respondido ou anotação. */
+function diaTemConteudo(dia: Dia | undefined): boolean {
+  if (!dia) return false;
+  return (
+    (dia.habilidades?.length ?? 0) > 0 ||
+    (dia.usoHabilidade !== undefined && dia.usoHabilidade !== null) ||
+    !!dia.anotacao?.trim()
+  );
+}
+
 export function registrosDoPeriodo(indice: Indice, inicio: DataLocal, fim: DataLocal): Registro[] {
   return intervalo(inicio, fim).flatMap((d) => registrosDoDia(indice, d));
 }
 
-/** Preenchido = a pessoa tocou "Concluir" ou respondeu pelo menos um item. */
+/**
+ * Preenchido = a pessoa tocou "Concluir", marcou pelo menos um item (mesmo
+ * sem nota ainda), marcou uma habilidade, respondeu H ou escreveu uma anotação.
+ */
 export function diaPreenchido(indice: Indice, data: DataLocal): boolean {
-  return indice.diasConcluidos.has(data) || registrosDoDia(indice, data).length > 0;
+  return (
+    indice.diasConcluidos.has(data) ||
+    registrosDoDia(indice, data).length > 0 ||
+    diaTemConteudo(indice.diasPorData.get(data))
+  );
+}
+
+/** Linhas marcadas do dia ainda sem nota ou, com impulso > 0, sem "agiu?". */
+export function incompletasDoDia(indice: Indice, data: DataLocal): number {
+  return registrosDoDia(indice, data).filter((r) => estadoDaLinha(r) !== 'completa').length;
 }
 
 export function podeEditarDia(data: DataLocal, hoje: DataLocal): boolean {
@@ -120,7 +152,8 @@ export function diasPendentes(indice: Indice, hoje: DataLocal, primeiroDia: Data
 }
 
 export function ultimoDiaPreenchido(indice: Indice): DataLocal | null {
-  const datas = [...indice.diasConcluidos, ...indice.registrosPorData.keys()];
+  const comConteudo = [...indice.diasPorData.values()].filter(diaTemConteudo).map((d) => d.data);
+  const datas = [...indice.diasConcluidos, ...indice.registrosPorData.keys(), ...comConteudo];
   return datas.length ? datas.reduce(maiorData) : null;
 }
 
@@ -131,18 +164,14 @@ export interface UsoDeHabilidade {
   dias: number;
 }
 
-export function habilidadesMaisUsadas(registros: readonly Registro[]): UsoDeHabilidade[] {
-  const dias = new Map<string, Set<DataLocal>>();
-  for (const r of registros) {
-    if (r.removidoEm) continue;
-    for (const h of r.habilidades) {
-      const conjunto = dias.get(h) ?? new Set<DataLocal>();
-      conjunto.add(r.data);
-      dias.set(h, conjunto);
-    }
+/** Habilidades do período por número de dias, com H e habilidades do dia (`consolidarDia`). */
+export function habilidadesMaisUsadas(indice: Indice, inicio: DataLocal, fim: DataLocal): UsoDeHabilidade[] {
+  const dias = new Map<string, number>();
+  for (const data of intervalo(inicio, fim)) {
+    for (const h of diaConsolidado(indice, data).habilidades) dias.set(h, (dias.get(h) ?? 0) + 1);
   }
   return [...dias.entries()]
-    .map(([id, d]) => ({ id, nome: nomeHabilidade(id), dias: d.size }))
+    .map(([id, d]) => ({ id, nome: nomeHabilidade(id), dias: d }))
     .sort((a, b) => b.dias - a.dias || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
@@ -160,7 +189,8 @@ export function maiorImpulso(
   let maior: MaiorImpulso | null = null;
   for (const r of registros) {
     const c = porId.get(r.comportamentoId);
-    if (!c || r.removidoEm || r.intensidade === 0) continue;
+    // Sem nota (`null`) não conta: o app nunca inventa um número.
+    if (!c || r.removidoEm || r.intensidade === null || r.intensidade === 0) continue;
     if (!maior || r.intensidade > maior.intensidade || (r.intensidade === maior.intensidade && r.data < maior.data)) {
       maior = { comportamento: c, intensidade: r.intensidade, data: r.data };
     }

@@ -1,11 +1,28 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { Icone, type NomeIcone } from './icone';
+
+/** A aba casa com a URL: a rota exata ou, sem `exata`, qualquer subrota dos prefixos. */
+export function abaCasa(aba: { prefixos: readonly string[]; exata: boolean }, url: string): boolean {
+  const caminho = url.split(/[?#]/)[0];
+  return aba.prefixos.some((p) => caminho === p || (!aba.exata && caminho.startsWith(`${p}/`)));
+}
+
+interface Aba {
+  rota: string;
+  rotulo: string;
+  icone: NomeIcone;
+  exata: boolean;
+  /** Rotas em que a aba fica ativa (o Histórico vive sob a aba Semana). */
+  prefixos: readonly string[];
+}
 
 @Component({
   selector: 'cd-nav-inferior',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, Icone],
+  imports: [RouterLink, Icone],
   styles: `
     nav {
       position: fixed;
@@ -49,9 +66,8 @@ import { Icone, type NomeIcone } from './icone';
           <li>
             <a
               [routerLink]="aba.rota"
-              routerLinkActive="ativo"
-              [routerLinkActiveOptions]="{ exact: aba.exata }"
-              ariaCurrentWhenActive="page"
+              [class.ativo]="aba === ativa()"
+              [attr.aria-current]="aba === ativa() ? 'page' : null"
             >
               <cd-icone [nome]="aba.icone" />
               {{ aba.rotulo }}
@@ -63,10 +79,21 @@ import { Icone, type NomeIcone } from './icone';
   `,
 })
 export class NavInferior {
-  protected readonly abas: { rota: string; rotulo: string; icone: NomeIcone; exata: boolean }[] = [
-    { rota: '/hoje', rotulo: 'Hoje', icone: 'hoje', exata: true },
-    { rota: '/semana', rotulo: 'Semana', icone: 'semana', exata: false },
-    { rota: '/exportar', rotulo: 'Exportar', icone: 'exportar', exata: true },
-    { rota: '/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: false },
+  private readonly router = inject(Router);
+
+  protected readonly abas: Aba[] = [
+    { rota: '/hoje', rotulo: 'Hoje', icone: 'hoje', exata: true, prefixos: ['/hoje'] },
+    { rota: '/semana', rotulo: 'Semana', icone: 'semana', exata: false, prefixos: ['/semana', '/historico'] },
+    { rota: '/exportar', rotulo: 'Exportar', icone: 'exportar', exata: true, prefixos: ['/exportar'] },
+    { rota: '/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: false, prefixos: ['/ajustes'] },
   ];
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map((e) => e.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
+  protected readonly ativa = computed(() => this.abas.find((a) => abaCasa(a, this.url())));
 }
