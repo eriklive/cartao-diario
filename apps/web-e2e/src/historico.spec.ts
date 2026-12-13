@@ -322,6 +322,33 @@ test.describe('folhear a partir do Histórico e voltar ao mesmo ponto', () => {
     await expect(linha).toBeInViewport();
   });
 
+  test('saindo do dia por "Concluir", o Histórico seguinte abre do topo, sem voltar ao dia nem aos lotes abertos', async ({
+    page,
+  }) => {
+    const registros: RegistroSemeado[] = [];
+    for (let i = 0; i < 10; i++) {
+      const data = new Date(Date.UTC(2026, 9, 12) - i * 7 * 86_400_000).toISOString().slice(0, 10);
+      registros.push({ data, nome: 'Me ferir', intensidade: 2, seguiu: false });
+    }
+    await semear(page, { registros });
+    await page.goto('./historico');
+    const titulos = page.locator('section.semana h2');
+    await page.getByRole('button', { name: 'Mostrar semanas anteriores' }).click();
+    await expect(titulos).toHaveCount(8);
+    await page.getByRole('link', { name: /^Segunda, 12 de outubro/ }).click();
+    await expect(page).toHaveURL(/\/dia\/2026-10-12\?origem=historico$/);
+    await page.getByRole('button', { name: 'Concluir' }).click();
+    await expect(page).toHaveURL(/\/hoje$/);
+
+    await page.getByRole('link', { name: 'Ver histórico' }).click();
+    await expect(page).toHaveURL(/\/historico$/);
+    await expect(titulos).toHaveCount(4);
+    await expect(titulos.first()).toHaveText('12–18 out · esta semana');
+    await expect(titulos.first()).toBeInViewport();
+    await expect(page.locator('#dia-2026-10-12')).not.toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   test('primeiro dia: "Dia anterior" desativado; hoje: "Próximo dia" desativado', async ({ page }) => {
     await semearTresSemanas(page);
     await page.goto('./dia/2026-09-28?origem=historico');

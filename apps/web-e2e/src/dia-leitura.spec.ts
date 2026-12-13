@@ -69,11 +69,9 @@ test('dia antigo sem nada diz "Sem registro neste dia."; ‹ vai até o começo 
 test('com o app recém-aberto pela URL: futura e inválida abrem Hoje com aviso; antes do começo, o Histórico', async ({
   page,
 }) => {
-  for (const data of ['2026-10-19']) {
-    await page.goto(`./dia/${data}`);
-    await expect(page).toHaveURL(/\/hoje$/);
-    await expect(page.getByText('Esse dia ainda não chegou. Abrimos hoje.')).toBeVisible();
-  }
+  await page.goto('./dia/2026-10-19');
+  await expect(page).toHaveURL(/\/hoje$/);
+  await expect(page.getByText('Esse dia ainda não chegou. Abrimos hoje.')).toBeVisible();
   for (const data of ['ontem', '2026-13-40', 'abc', '2026-02-30']) {
     await page.goto(`./dia/${data}`);
     await expect(page).toHaveURL(/\/hoje$/);

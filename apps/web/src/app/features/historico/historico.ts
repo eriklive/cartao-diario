@@ -12,7 +12,7 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink, Scroll } from '@angular/router';
+import { Router, RouterLink, Scroll, type UrlTree } from '@angular/router';
 import { filter, take } from 'rxjs';
 import {
   NOMES_DIAS_CURTOS,
@@ -30,8 +30,6 @@ import { SeloIntensidade } from '../../ui/intensidade';
 import { LembreteBackup } from '../../ui/lembrete-backup';
 import { PosicaoHistorico, alvoNoHistorico, idDiaNoHistorico, idGrupo, idSequencia } from './posicao-historico';
 
-export { idGrupo } from './posicao-historico';
-
 /** "3 habilidades · H 5", "1 habilidade", "H 2"; vazio sem nenhum dos dois. */
 export function textoHabilidades(r: Pick<ResumoDoDia, 'habilidades' | 'usoHabilidade'>): string {
   const partes: string[] = [];
@@ -44,6 +42,12 @@ export function textoHabilidades(r: Pick<ResumoDoDia, 'habilidades' | 'usoHabili
 export function anuncioDeCarga(semanas: number, fim: boolean): string {
   const base = semanas === 1 ? 'Mais 1 semana carregada.' : `Mais ${semanas} semanas carregadas.`;
   return fim ? `${base} Este é o começo do seu diário.` : base;
+}
+
+/** A navegação anterior mostrava a página do dia aberta pelo Histórico (`/dia/…?origem=historico`). */
+export function veioDaPaginaDoDia(url: UrlTree | null | undefined): boolean {
+  const segmentos = url?.root.children['primary']?.segments ?? [];
+  return segmentos[0]?.path === 'dia' && url?.queryParams['origem'] === 'historico';
 }
 
 /**
@@ -80,7 +84,7 @@ export class HistoricoPagina {
     }),
   );
   /** Lotes de 4 grupos abertos (um bloco de semanas vazias conta como um grupo). */
-  protected readonly lotes = signal(this.posicao.lotes);
+  protected readonly lotes = signal(1);
   protected readonly fatia = computed(() => fatiarHistorico(this.historico().grupos, this.lotes()));
   protected readonly grupos = computed(() => this.fatia().visiveis);
 
@@ -130,17 +134,24 @@ export class HistoricoPagina {
         });
         this.destroyRef.onDestroy(() => clearTimeout(espera));
       });
-    // Voltando da página do dia: abre os lotes até o dia que estava aberto e devolve o foco à linha dele.
+    // Só a volta da página do dia aberta pelo Histórico restaura o ponto da lista. Por qualquer outro
+    // caminho (Hoje, aba Semana, fechamento, ou depois de sair do dia por "Concluir"), a lista abre do topo.
+    // A navegação que abriu a tela: em curso (se ainda não terminou) ou a última concluída.
+    const navegacao = this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation();
+    const voltouDoDia = veioDaPaginaDoDia(navegacao?.previousNavigation?.finalUrl);
     const restaurar = effect(() => {
       if (!this.mostrarLista()) return;
       restaurar.destroy();
-      untracked(() => this.voltarAoDia());
+      untracked(() => {
+        // O dia guardado vale para uma volta só: é limpo mesmo quando não é usado.
+        const data = this.posicao.usarDiaEmFoco();
+        if (voltouDoDia && data) this.voltarAoDia(data);
+      });
     });
   }
 
-  private voltarAoDia(): void {
-    const data = this.posicao.usarDiaEmFoco();
-    if (!data) return;
+  /** Abre os lotes até o dia que estava aberto e devolve o foco à linha dele. */
+  private voltarAoDia(data: string): void {
     const grupos = this.historico().grupos;
     const alvo = alvoNoHistorico(grupos, data);
     if (!alvo) return;

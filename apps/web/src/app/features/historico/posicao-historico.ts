@@ -50,7 +50,7 @@ export class PosicaoHistorico {
   private _lotes = 1;
   private _diaEmFoco: string | null = null;
 
-  /** Lotes abertos na última visita ao Histórico. */
+  /** Lotes abertos na última visita ao Histórico (reabertos só na volta da página do dia). */
   get lotes(): number {
     return this._lotes;
   }

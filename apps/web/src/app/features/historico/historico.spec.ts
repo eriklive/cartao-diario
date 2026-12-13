@@ -1,6 +1,7 @@
-import { signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { CartaoRepository } from '../../core/dados/cartao-repository';
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from '../../core/dados/indexeddb-cartao-repository';
@@ -215,47 +216,94 @@ describe('HistoricoPagina (carga por partes)', () => {
   });
 });
 
-describe('HistoricoPagina (voltar ao mesmo ponto)', () => {
-  const dezSemanas = async (store: CartaoStore, id: (nome: string) => string) => {
-    for (let i = 0; i < 10; i++) {
-      await store.salvarResposta(somarDias('2026-10-19', -7 * i), id('Me ferir'), { intensidade: 1, seguiu: false });
-    }
-  };
+@Component({ template: '' })
+class TelaVazia {}
 
-  it('dia da 6ª semana: abre 2 lotes, foca o link do dia e limpa o dia em foco', async () => {
-    const titulos = (el: HTMLElement) => el.querySelectorAll('section.semana h2').length;
-    const { el } = await montar(async (store, id) => {
-      await dezSemanas(store, id);
-      TestBed.inject(PosicaoHistorico).lembrarDia('2026-09-14');
+describe('HistoricoPagina (voltar ao mesmo ponto)', () => {
+  /** Uma segunda-feira com registro em cada uma das 10 semanas, com as rotas do dia, de Hoje e do Histórico. */
+  async function montarComRotas() {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          { path: 'dia/:data', component: TelaVazia },
+          { path: 'hoje', component: TelaVazia },
+          { path: 'historico', component: HistoricoPagina },
+        ]),
+        {
+          provide: CartaoRepository,
+          useValue: new IndexedDbCartaoRepository(new BancoCartao(`historico-${++sequencia}`)),
+        },
+        { provide: Relogio, useClass: RelogioFalso },
+      ],
     });
-    await new Promise((r) => setTimeout(r));
+    const store = TestBed.inject(CartaoStore);
+    await store.aguardarCarga();
+    await store.concluirOnboarding({ nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } });
+    const id = store.comportamentos().find((c) => c.nome === 'Me ferir')?.id ?? '';
+    for (let i = 0; i < 10; i++) {
+      await store.salvarResposta(somarDias('2026-10-19', -7 * i), id, { intensidade: 1, seguiu: false });
+    }
+    const harness = await RouterTestingHarness.create();
+    const posicao = TestBed.inject(PosicaoHistorico);
+    /** Abre o Histórico vindo de `url` e espera o foco ser levado. */
+    const abrirHistoricoVindoDe = async (url: string) => {
+      await harness.navigateByUrl(url);
+      await harness.navigateByUrl('/historico', HistoricoPagina);
+      await new Promise((r) => setTimeout(r));
+      await harness.fixture.whenStable();
+      return harness.routeNativeElement as HTMLElement;
+    };
+    return { posicao, abrirHistoricoVindoDe };
+  }
+  const titulos = (el: HTMLElement) => el.querySelectorAll('section.semana h2').length;
+
+  it('voltando do dia da 6ª semana aberto pelo Histórico: abre 2 lotes, foca o link do dia e limpa o dia em foco', async () => {
+    const { posicao, abrirHistoricoVindoDe } = await montarComRotas();
+    posicao.lembrarDia('2026-09-14');
+    const el = await abrirHistoricoVindoDe('/dia/2026-09-14?origem=historico');
     expect(titulos(el)).toBe(8);
     expect(document.activeElement?.id).toBe('dia-2026-09-14');
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Segunda, 14 de setembro/);
-    expect(TestBed.inject(PosicaoHistorico).diaEmFoco).toBeNull();
+    expect(posicao.diaEmFoco).toBeNull();
   });
 
   it('dia numa sequência recolhida: o foco vai para a linha da sequência', async () => {
-    const { el } = await montar(async (store, id) => {
-      await dezSemanas(store, id);
-      TestBed.inject(PosicaoHistorico).lembrarDia('2026-10-07');
-    });
-    await new Promise((r) => setTimeout(r));
+    const { posicao, abrirHistoricoVindoDe } = await montarComRotas();
+    posicao.lembrarDia('2026-10-07');
+    const el = await abrirHistoricoVindoDe('/dia/2026-10-07?origem=historico');
     const ativo = document.activeElement as HTMLElement;
     expect(ativo.classList.contains('sequencia')).toBe(true);
     expect(ativo.getAttribute('tabindex')).toBe('-1');
     expect(el.contains(ativo)).toBe(true);
   });
 
-  it('"Mostrar semanas anteriores" guarda os lotes abertos para a próxima visita', async () => {
-    const { el, fixture } = await montar(dezSemanas);
-    [...el.querySelectorAll('button')].find((b) => texto(b) === 'Mostrar semanas anteriores')?.click();
-    await fixture.whenStable();
-    expect(TestBed.inject(PosicaoHistorico).lotes).toBe(2);
+  it('por outro caminho (ex.: Concluir levou a Hoje): abre do topo, com 1 lote, e descarta o dia guardado', async () => {
+    const { posicao, abrirHistoricoVindoDe } = await montarComRotas();
+    posicao.lembrarDia('2026-09-14');
+    posicao.lembrarLotes(2);
+    const el = await abrirHistoricoVindoDe('/hoje');
+    expect(titulos(el)).toBe(4);
+    expect(document.activeElement?.id).not.toBe('dia-2026-09-14');
+    expect(posicao.diaEmFoco).toBeNull();
+  });
 
-    const outra = TestBed.createComponent(HistoricoPagina);
-    await outra.whenStable();
-    expect((outra.nativeElement as HTMLElement).querySelectorAll('section.semana h2').length).toBe(8);
+  it('dia aberto sem a origem (por Hoje) também não restaura', async () => {
+    const { posicao, abrirHistoricoVindoDe } = await montarComRotas();
+    posicao.lembrarDia('2026-09-14');
+    const el = await abrirHistoricoVindoDe('/dia/2026-09-14');
+    expect(titulos(el)).toBe(4);
+  });
+
+  it('"Mostrar semanas anteriores" guarda os lotes, reabertos na volta do dia', async () => {
+    const { posicao, abrirHistoricoVindoDe } = await montarComRotas();
+    let el = await abrirHistoricoVindoDe('/hoje');
+    [...el.querySelectorAll('button')].find((b) => texto(b) === 'Mostrar semanas anteriores')?.click();
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(posicao.lotes).toBe(2);
+    posicao.lembrarDia('2026-10-19');
+    el = await abrirHistoricoVindoDe('/dia/2026-10-19?origem=historico');
+    expect(titulos(el)).toBe(8);
   });
 });
 

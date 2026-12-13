@@ -59,11 +59,6 @@ export function desvioDoDia(data: string, hoje: string, primeiroDia: string): De
   };
 }
 
-/** A data da rota abre a página: na janela de edição ou entre o começo do diário e hoje. */
-export function diaPodeAbrir(data: string, hoje: string, primeiroDia: string): boolean {
-  return desvioDoDia(data, hoje, primeiroDia) === null;
-}
-
 /** Tela que pode pedir confirmação antes de sair (ex.: gravação com falha pendente). */
 export interface SaidaConfirmavel {
   podeSair(): boolean | Promise<boolean>;

@@ -5,7 +5,7 @@ import { CartaoRepository } from './dados/cartao-repository';
 import { CartaoStore } from './dados/cartao-store';
 import { BancoCartao, IndexedDbCartaoRepository } from './dados/indexeddb-cartao-repository';
 import { Avisos } from '../ui/avisos';
-import { desvioDoDia, diaPodeAbrir, exigeDiaValido } from './guardas';
+import { desvioDoDia, exigeDiaValido } from './guardas';
 import { Relogio } from './relogio';
 
 const HOJE = '2026-10-18';
@@ -20,23 +20,24 @@ class RelogioFalso {
   }
 }
 
-describe('diaPodeAbrir', () => {
+describe('desvioDoDia (o que abre a página)', () => {
+  const abre = (data: string, hoje: string, primeiro: string) => desvioDoDia(data, hoje, primeiro) === null;
   const PRIMEIRO = '2026-09-01';
 
   it('data inválida, inexistente ou futura não abre', () => {
-    expect(diaPodeAbrir('ontem', HOJE, PRIMEIRO)).toBe(false);
-    expect(diaPodeAbrir('2026-13-01', HOJE, PRIMEIRO)).toBe(false);
-    expect(diaPodeAbrir('2026-02-30', HOJE, PRIMEIRO)).toBe(false);
-    expect(diaPodeAbrir('2026-10-19', HOJE, PRIMEIRO)).toBe(false);
+    expect(abre('ontem', HOJE, PRIMEIRO)).toBe(false);
+    expect(abre('2026-13-01', HOJE, PRIMEIRO)).toBe(false);
+    expect(abre('2026-02-30', HOJE, PRIMEIRO)).toBe(false);
+    expect(abre('2026-10-19', HOJE, PRIMEIRO)).toBe(false);
   });
 
   it('janela de edição abre (mesmo antes do começo); fora dela, só a partir do começo do diário', () => {
-    expect(diaPodeAbrir(HOJE, HOJE, HOJE)).toBe(true);
-    expect(diaPodeAbrir('2026-10-12', HOJE, HOJE)).toBe(true);
-    expect(diaPodeAbrir('2026-10-11', HOJE, HOJE)).toBe(false);
-    expect(diaPodeAbrir('2026-10-11', HOJE, PRIMEIRO)).toBe(true);
-    expect(diaPodeAbrir(PRIMEIRO, HOJE, PRIMEIRO)).toBe(true);
-    expect(diaPodeAbrir('2026-08-31', HOJE, PRIMEIRO)).toBe(false);
+    expect(abre(HOJE, HOJE, HOJE)).toBe(true);
+    expect(abre('2026-10-12', HOJE, HOJE)).toBe(true);
+    expect(abre('2026-10-11', HOJE, HOJE)).toBe(false);
+    expect(abre('2026-10-11', HOJE, PRIMEIRO)).toBe(true);
+    expect(abre(PRIMEIRO, HOJE, PRIMEIRO)).toBe(true);
+    expect(abre('2026-08-31', HOJE, PRIMEIRO)).toBe(false);
   });
 });
 
