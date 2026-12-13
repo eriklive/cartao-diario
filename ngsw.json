@@ -1,0 +1,145 @@
+{
+  "configVersion": 1,
+  "timestamp": 1797177917622,
+  "index": "/cartao-diario/index.html",
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/cartao-diario/chunk-B15mv3hm.js",
+        "/cartao-diario/chunk-B25Kxaqc.js",
+        "/cartao-diario/chunk-B3Vp08c-.js",
+        "/cartao-diario/chunk-B6S_35PD.js",
+        "/cartao-diario/chunk-BUKEWp6T.js",
+        "/cartao-diario/chunk-BfG4-EQ4.js",
+        "/cartao-diario/chunk-BfqTFkV1.js",
+        "/cartao-diario/chunk-BhzK9D5r.js",
+        "/cartao-diario/chunk-Bu3MVqr5.js",
+        "/cartao-diario/chunk-CB6rUooo.js",
+        "/cartao-diario/chunk-CN6crIHU.js",
+        "/cartao-diario/chunk-CUpNsLJA.js",
+        "/cartao-diario/chunk-CscvUQaS.js",
+        "/cartao-diario/chunk-CwuXpnea.js",
+        "/cartao-diario/chunk-DBxXqCmD.js",
+        "/cartao-diario/chunk-DGYDhbvK.js",
+        "/cartao-diario/chunk-DXN82Eqr.js",
+        "/cartao-diario/chunk-D_fBycHG.js",
+        "/cartao-diario/chunk-Dh12CkYh.js",
+        "/cartao-diario/chunk-DmMo1PNh.js",
+        "/cartao-diario/chunk-DxqKAYlM.js",
+        "/cartao-diario/chunk-DzJAawuU.js",
+        "/cartao-diario/chunk-KSxaqyfz.js",
+        "/cartao-diario/chunk-UT2MzwOl.js",
+        "/cartao-diario/chunk-Y1XhqEQm.js",
+        "/cartao-diario/chunk-f9zzvtI3.js",
+        "/cartao-diario/chunk-gVGm08u2.js",
+        "/cartao-diario/chunk-x-vrTif4.js",
+        "/cartao-diario/favicon.ico",
+        "/cartao-diario/icons/apple-touch-icon.png",
+        "/cartao-diario/icons/favicon.svg",
+        "/cartao-diario/icons/icon-192.png",
+        "/cartao-diario/icons/icon-512.png",
+        "/cartao-diario/icons/maskable-192.png",
+        "/cartao-diario/icons/maskable-512.png",
+        "/cartao-diario/index.html",
+        "/cartao-diario/main-H4VGPQEO.js",
+        "/cartao-diario/manifest.webmanifest",
+        "/cartao-diario/media/atkinson-hyperlegible-latin-400-normal-SPAYGEOD.woff2",
+        "/cartao-diario/media/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2",
+        "/cartao-diario/media/instrument-sans-latin-600-normal-4CHHBDS7.woff2",
+        "/cartao-diario/media/instrument-sans-latin-700-normal-5OI6FSZD.woff2",
+        "/cartao-diario/styles-I5XFYD4R.css"
+      ],
+      "patterns": []
+    },
+    {
+      "name": "fontes-reserva",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "cacheQueryOptions": {
+        "ignoreVary": true
+      },
+      "urls": [
+        "/cartao-diario/media/atkinson-hyperlegible-latin-400-normal-4XQA3ZPE.woff",
+        "/cartao-diario/media/atkinson-hyperlegible-latin-700-normal-WK24QXLQ.woff",
+        "/cartao-diario/media/instrument-sans-latin-600-normal-NC3ZZHDN.woff",
+        "/cartao-diario/media/instrument-sans-latin-700-normal-Q6KAFFEN.woff"
+      ],
+      "patterns": []
+    }
+  ],
+  "dataGroups": [],
+  "hashTable": {
+    "/cartao-diario/chunk-B15mv3hm.js": "49e71e8d9309a178020cb28d843508e90372cdd3",
+    "/cartao-diario/chunk-B25Kxaqc.js": "6b0a6480b857beeb671dc8fbc6d5f767cf87f760",
+    "/cartao-diario/chunk-B3Vp08c-.js": "d34c3234a208fef26e96a31a04d1f1a67b36e3fc",
+    "/cartao-diario/chunk-B6S_35PD.js": "020e3c2641e65dc44862e5d38fdd5cec8c3a2579",
+    "/cartao-diario/chunk-BUKEWp6T.js": "de44f2092a470f629bb592dad4fbd3a0e1ee8b37",
+    "/cartao-diario/chunk-BfG4-EQ4.js": "d931c3ecb11d8e8dc354334821f811717a6affc2",
+    "/cartao-diario/chunk-BfqTFkV1.js": "d36ae8058b416d7713bac5eafdb61fedc0af260a",
+    "/cartao-diario/chunk-BhzK9D5r.js": "5b33c32566611857b3f675be012c572c33ac4e3e",
+    "/cartao-diario/chunk-Bu3MVqr5.js": "43b44c0bc6017641c12492a6538aa43cc394e08b",
+    "/cartao-diario/chunk-CB6rUooo.js": "5b066fb4fd5950ea7bb4dea41e9616b06ea0bb48",
+    "/cartao-diario/chunk-CN6crIHU.js": "678aa5bd5e559c8a7c38a6fade71f05ab00a37d8",
+    "/cartao-diario/chunk-CUpNsLJA.js": "e027e4c3c8d83e2094a45092ef25d67f04af944d",
+    "/cartao-diario/chunk-CscvUQaS.js": "27bc448201217fda04162ad28181a109f7530621",
+    "/cartao-diario/chunk-CwuXpnea.js": "cd9475261d101aae66ba0666207fd265af1e0449",
+    "/cartao-diario/chunk-DBxXqCmD.js": "5a999845fbb8f8316ab5052a40ab465efabc8292",
+    "/cartao-diario/chunk-DGYDhbvK.js": "36aa105c4fd729b9196b41cf7093e760f7e2a17a",
+    "/cartao-diario/chunk-DXN82Eqr.js": "902d7bef7d0b4b9cd2fefebc73291b68475691de",
+    "/cartao-diario/chunk-D_fBycHG.js": "59c269ad92a216f2a9f776e0874b6821f5a3ac17",
+    "/cartao-diario/chunk-Dh12CkYh.js": "3e97254ad0fc0d9d63a53c7e738bb5027de74037",
+    "/cartao-diario/chunk-DmMo1PNh.js": "2aa905da6d08238037e2b37d9ded3f8b94a2061a",
+    "/cartao-diario/chunk-DxqKAYlM.js": "629e25636bba2dde8365f3dac2d4d4e974380d25",
+    "/cartao-diario/chunk-DzJAawuU.js": "2a212353dce38edd9844b2485fd0aac773656331",
+    "/cartao-diario/chunk-KSxaqyfz.js": "b7a66bcb1de7eabb93e712075f82da22b11e2fde",
+    "/cartao-diario/chunk-UT2MzwOl.js": "9fc45751b1997af356d5fc2501484a9b5048e30f",
+    "/cartao-diario/chunk-Y1XhqEQm.js": "e45fa4d9d27e494231d5fa13ae3b1a38d196edec",
+    "/cartao-diario/chunk-f9zzvtI3.js": "5c2f5d532520b77ac16bbaf7d0bf58caaccb9630",
+    "/cartao-diario/chunk-gVGm08u2.js": "3543aa053999460c98fbdde7cdaf168b2f6527ac",
+    "/cartao-diario/chunk-x-vrTif4.js": "a05acb912f09553d3f758a8d4587e4c25a75710a",
+    "/cartao-diario/favicon.ico": "ac40c7ea8e3306771ede43aa0e1c1b45802bfe1e",
+    "/cartao-diario/icons/apple-touch-icon.png": "9a9d98cf5eb4e8aa69f9f73838afcc5e336cdefa",
+    "/cartao-diario/icons/favicon.svg": "229c00ce1434e6697c4631bdc2650fac7c57cf01",
+    "/cartao-diario/icons/icon-192.png": "7c771f1c32b9cbbd5bb5da4dfe72266f51490de8",
+    "/cartao-diario/icons/icon-512.png": "bf98c9591e5137fe57f1a2614dd1439ca3f0eddb",
+    "/cartao-diario/icons/maskable-192.png": "284d5f29fb4261cdd6f807246a82945dbf83f7dd",
+    "/cartao-diario/icons/maskable-512.png": "9764e1f6fc39c9bf8dc41ca9ab0d7abccf91fefe",
+    "/cartao-diario/index.html": "ece71a44a576bda258f0782881ca3b39d876ec02",
+    "/cartao-diario/main-H4VGPQEO.js": "0e854fb59dfb2d85faf646e5b0786496c4165414",
+    "/cartao-diario/manifest.webmanifest": "90b4623ff3ec4bf56d08b55d442be4f0cd6642a8",
+    "/cartao-diario/media/atkinson-hyperlegible-latin-400-normal-4XQA3ZPE.woff": "4cd4be9f52198d8e1100f7d262f11462bd38a19e",
+    "/cartao-diario/media/atkinson-hyperlegible-latin-400-normal-SPAYGEOD.woff2": "320109902245098d11af11f6322d30f76df50a36",
+    "/cartao-diario/media/atkinson-hyperlegible-latin-700-normal-FHYJOTYL.woff2": "05dadf003f276beb9db879f4e82d1914eecde416",
+    "/cartao-diario/media/atkinson-hyperlegible-latin-700-normal-WK24QXLQ.woff": "a69fe4e1b93254301987ff828acbf6669e46d87f",
+    "/cartao-diario/media/instrument-sans-latin-600-normal-4CHHBDS7.woff2": "62108f92f6cde4ccedc1082c493cd938c0e58471",
+    "/cartao-diario/media/instrument-sans-latin-600-normal-NC3ZZHDN.woff": "883ddc4157fba231294604bb4672664e161fc995",
+    "/cartao-diario/media/instrument-sans-latin-700-normal-5OI6FSZD.woff2": "2c44b4c6e51dc3fa306967a556705267dd7be7bf",
+    "/cartao-diario/media/instrument-sans-latin-700-normal-Q6KAFFEN.woff": "9a7c9e5b458d352a4934607797bb8a799737fee3",
+    "/cartao-diario/styles-I5XFYD4R.css": "63672878968d1705899c3987b2fab637fac97bfb"
+  },
+  "navigationUrls": [
+    {
+      "positive": true,
+      "regex": "^\\/.*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*\\.[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*$"
+    },
+    {
+      "positive": false,
+      "regex": "^\\/(?:.+\\/)?[^/]*__[^/]*\\/.*$"
+    }
+  ],
+  "navigationRequestStrategy": "performance"
+}

@@ -1,0 +1,1 @@
+import{N as fa,d as J,y as Q}from"./main-H4VGPQEO.js";function s(t,r){let e=J(Q(new Date(t)),r);return e<=0?`hoje`:e===1?`ontem`:`h\xE1 ${e} dias`}function m(t,r){return J(Q(new Date(t)),r)}function c(t){return fa(Q(new Date(t)))}export{m as n,s as r,c as t};
