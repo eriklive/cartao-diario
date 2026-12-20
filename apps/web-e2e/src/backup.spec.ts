@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { AGORA, configurar, responder, verificarAcessibilidade } from './apoio';
+import { irPeloMenu } from './navegacao';
 
 test('backup feito num aparelho é restaurado em outro', async ({ page, browser }) => {
   await configurar(page, ['Gastar demais'], 'Bia');
@@ -65,6 +66,6 @@ test('restaurar em Ajustes pede confirmação e recusa arquivos inválidos', asy
   await expect(dialogo).toBeVisible();
   await dialogo.getByRole('button', { name: 'Restaurar' }).click();
   await expect(page.getByText('Backup restaurado.')).toBeVisible();
-  await page.getByRole('link', { name: 'Hoje' }).click();
+  await irPeloMenu(page, 'Início');
   await expect(page.getByRole('heading', { name: 'Olá, Caio' })).toBeVisible();
 });

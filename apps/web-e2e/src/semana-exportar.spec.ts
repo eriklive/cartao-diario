@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { inflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { configurar, marcarNoDia, responder, verificarAcessibilidade } from './apoio';
+import { irPeloMenu, itemAtualDoMenu } from './navegacao';
 
 /** Lê um arquivo de dentro de um .zip (o .xlsx) pelo diretório central. */
 function lerDoZip(zip: Buffer, nome: string): string {
@@ -58,7 +59,7 @@ test('fechamento semanal salva sozinho e depois fecha a semana', async ({ page }
   await expect(page).toHaveURL(/\/historico$/);
   await expect(page.getByText('Fechada', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ver fechamento' })).toHaveAttribute('href', /\/semana\/2026-10-12$/);
-  await expect(page.getByRole('link', { name: 'Semana', exact: true })).toHaveAttribute('aria-current', 'page');
+  expect(await itemAtualDoMenu(page)).toBe('Histórico');
 });
 
 test('exporta PDF e planilha gerados no aparelho', async ({ page }) => {
@@ -141,7 +142,7 @@ test('anotações do dia só saem na planilha com a opção marcada, que sempre 
   expect(com).toContain('Anotação do dia');
   expect(com).toContain('Diário secreto do domingo');
 
-  await page.getByRole('link', { name: 'Hoje' }).click();
+  await irPeloMenu(page, 'Início');
   await page.waitForURL('**/hoje');
   await page.goBack();
   await expect(opcao).not.toBeChecked();
@@ -166,7 +167,7 @@ test('a folha do Exportar fecha com o voltar, Esc e toque fora, sem entrada fant
   page,
 }) => {
   await configurar(page, ['Gastar demais']);
-  await page.getByRole('link', { name: 'Exportar' }).click();
+  await irPeloMenu(page, 'Exportar');
   await expect(page).toHaveURL(/\/exportar$/);
   const gerar = page.getByRole('button', { name: 'Gerar PDF' });
   const folha = page.getByRole('dialog', { name: 'Arquivo pronto' });
