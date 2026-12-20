@@ -1,5 +1,6 @@
 <main class="cd-tela">
-  <div class="cd-conteudo cd-conteudo--com-nav">
+  <cd-menu-principal class="menu" />
+  <div class="cd-conteudo">
     <header class="saudacao">
       <p class="cd-subtitulo">{{ dataLonga() }}</p>
       <h1 #titulo tabindex="-1">Olá, {{ store.perfil()?.nome }}</h1>

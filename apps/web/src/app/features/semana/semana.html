@@ -1,6 +1,9 @@
 <main class="cd-tela">
   <header class="cabecalho">
-    <h1 class="cd-titulo-tela">Fechar a semana</h1>
+    <div class="topo">
+      <h1 class="cd-titulo-tela" tabindex="-1">Fechar a semana</h1>
+      <cd-menu-principal class="menu" />
+    </div>
     <div class="seletor" role="group" aria-label="Escolher a semana">
       <button
         type="button"
@@ -37,7 +40,7 @@
     </div>
   </header>
 
-  <div class="cd-conteudo cd-conteudo--com-nav">
+  <div class="cd-conteudo">
     <section class="cd-cartao resumo" aria-labelledby="titulo-resumo">
       <h2 id="titulo-resumo" class="cd-rotulo-secao">Resumo da semana</h2>
       <p>{{ resumo() }}</p>

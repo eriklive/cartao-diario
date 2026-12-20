@@ -83,7 +83,8 @@ export class Avisos {
       position: fixed;
       left: 0;
       right: 0;
-      bottom: calc(var(--cd-altura-nav) + var(--cd-seguro-baixo) + 12px);
+      /* Sobe a altura do rodapé fixo quando a tela tem um (--cd-folga-avisos, em styles.scss). */
+      bottom: calc(var(--cd-folga-avisos, 0px) + var(--cd-seguro-baixo) + 12px);
       z-index: 50;
       pointer-events: none;
     }

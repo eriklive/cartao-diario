@@ -41,7 +41,7 @@ describe('Guia de habilidades', () => {
   it('renderiza h2 por módulo, h3 por habilidade, h4 em Caminho do Meio, aviso e fonte, sem "Outra"', async () => {
     const { el } = await montar();
     const guia = montarGuia();
-    expect([...el.querySelectorAll('h2')].map((h) => h.textContent?.trim())).toEqual(guia.map((m) => m.nome));
+    expect([...el.querySelectorAll('.guia h2')].map((h) => h.textContent?.trim())).toEqual(guia.map((m) => m.nome));
     const total = guia.reduce((n, m) => n + m.habilidades.length, 0);
     const doMeio = guia.reduce((n, m) => n + m.subsecoes.reduce((k, s) => k + s.habilidades.length, 0), 0);
     expect(el.querySelectorAll('h3.sanfona__titulo')).toHaveLength(total);

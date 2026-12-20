@@ -35,13 +35,14 @@ import { formatarInstante } from '../../core/tempo';
 import { Avisos } from '../../ui/avisos';
 import { Contador } from '../../ui/contador';
 import { Icone } from '../../ui/icone';
+import { MenuPrincipal } from '../../ui/menu-principal';
 
 const ESPERA_AUTOSALVAR_MS = 700;
 
 @Component({
   selector: 'cd-semana',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Contador, Icone],
+  imports: [RouterLink, Contador, Icone, MenuPrincipal],
   templateUrl: './semana.html',
   styleUrl: './semana.scss',
 })
