@@ -120,6 +120,17 @@ describe('cd-menu-principal', () => {
     expect(dialogo().open).toBe(false);
   });
 
+  it('ao abrir, o foco vai para o título "Menu"', async () => {
+    const { harness, botao } = await montar();
+    botao()?.focus();
+    botao()?.click();
+    await harness.fixture.whenStable();
+
+    expect(document.activeElement?.tagName).toBe('H2');
+    expect(document.activeElement?.textContent?.trim()).toBe('Menu');
+    expect(document.querySelector('dialog h2')?.hasAttribute('autofocus')).toBe(false);
+  });
+
   it('lista os destinos na ordem e marca a tela atual', async () => {
     const { harness, botao, link } = await montar();
     botao()?.click();

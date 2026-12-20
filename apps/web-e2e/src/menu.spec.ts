@@ -22,6 +22,7 @@ test('o menu abre com os 6 destinos, marca a tela atual e passa no axe (Hoje e E
 
   const nav = await abrirMenu(page);
   await expect(botaoMenu(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(folhaMenu(page).getByRole('heading', { level: 2, name: 'Menu' })).toBeFocused();
   await expect(nav.getByRole('link')).toHaveText([
     'Início',
     'Semana',
@@ -39,7 +40,8 @@ test('o menu abre com os 6 destinos, marca a tela atual e passa no axe (Hoje e E
   });
   expect(estilo).toEqual({ barra: '4px', peso: '700' });
   for (const link of await nav.getByRole('link').all()) {
-    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(52);
+    // Arredonda: durante a animação de subida da folha a caixa pode vir com fração de subpixel (51,99997).
+    expect(Math.round((await link.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(52);
   }
   await verificarAcessibilidade(page);
   await page.keyboard.press('Escape');
@@ -112,6 +114,8 @@ test('só com teclado: abre com Enter, prende o foco e fecha com Esc', async ({ 
   await botaoMenu(page).focus();
   await page.keyboard.press('Enter');
   await expect(folhaMenu(page)).toBeVisible();
+  // O foco entra pelo título da folha.
+  await expect(folhaMenu(page).getByRole('heading', { level: 2, name: 'Menu' })).toBeFocused();
   // O Tab percorre só a folha (e, depois do último item, a interface do navegador): a tela por trás é inerte.
   const focados = new Set<string>();
   for (let i = 0; i < 10; i++) {
@@ -133,6 +137,7 @@ test('só com teclado: abre com Enter, prende o foco e fecha com Esc', async ({ 
 
   await page.keyboard.press('Space');
   await expect(folhaMenu(page)).toBeVisible();
+  await expect(folhaMenu(page).getByRole('heading', { level: 2, name: 'Menu' })).toBeFocused();
 });
 
 test('telas principais têm o menu; telas internas só o voltar; não há barra de abas', async ({ page }) => {

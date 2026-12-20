@@ -1,5 +1,15 @@
 import { Location } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -129,8 +139,8 @@ let seq = 0;
 
     <cd-folha [aberta]="aberta()" [rotuladoPor]="idTitulo" (fechar)="fechar()">
       <div class="topo">
-        <!-- O foco entra pelo título da folha. -->
-        <h2 [id]="idTitulo" tabindex="-1" autofocus>Menu</h2>
+        <!-- O foco entra pelo título da folha (por código, em abrir()). -->
+        <h2 #titulo [id]="idTitulo" tabindex="-1">Menu</h2>
         <button type="button" class="cd-botao-icone" aria-label="Fechar menu" (click)="fechar()">
           <cd-icone nome="fechar" [tamanho]="22" />
         </button>
@@ -158,6 +168,8 @@ export class MenuPrincipal {
   private readonly router = inject(Router);
   private readonly location = inject(Location);
   private readonly foco = inject(FocoDaTela);
+  private readonly injector = inject(Injector);
+  private readonly titulo = viewChild.required<ElementRef<HTMLElement>>('titulo');
 
   protected readonly destinos = DESTINOS_MENU;
   protected readonly idTitulo = `menu-principal-titulo-${++seq}`;
@@ -176,9 +188,14 @@ export class MenuPrincipal {
     return this.location.prepareExternalUrl(d.rota);
   }
 
-  /** Toque duplo rápido: a folha já está aberta e nada muda. */
+  /**
+   * Toque duplo rápido: a folha já está aberta e nada muda. Ao abrir, o foco
+   * vai para o título "Menu" depois que o `showModal()` da folha rodou.
+   */
   abrir(): void {
+    if (this.aberta()) return;
     this.aberta.set(true);
+    afterNextRender(() => this.titulo().nativeElement.focus(), { injector: this.injector });
   }
 
   fechar(): void {
