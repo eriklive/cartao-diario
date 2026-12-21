@@ -12,3 +12,4 @@ export * from './lib/historico';
 export * from './lib/terapeuta/pin';
 export * from './lib/terapeuta/tentativas';
 export * from './lib/terapeuta/bloqueio';
+export * from './lib/terapeuta/cripto';
