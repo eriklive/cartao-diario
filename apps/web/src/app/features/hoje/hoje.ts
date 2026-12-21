@@ -34,12 +34,14 @@ import { Folha } from '../../ui/folha';
 import { Icone } from '../../ui/icone';
 import { SeloIntensidade } from '../../ui/intensidade';
 import { LembreteBackup } from '../../ui/lembrete-backup';
+import { MenuPrincipal } from '../../ui/menu-principal';
 
 @Component({
   selector: 'cd-hoje',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    MenuPrincipal,
     ApoioCvv,
     ApoioDestaque,
     ConviteInstalar,

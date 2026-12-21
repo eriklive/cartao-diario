@@ -1,9 +1,7 @@
 <main class="cd-tela">
-  <cd-cabecalho titulo="Guia de habilidades" voltarPara="/hoje" [voltarNoHistorico]="true" rotuloVoltar="Voltar">
-    O que é cada uma, em poucas palavras.
-  </cd-cabecalho>
+  <cd-cabecalho titulo="Guia de habilidades" [menu]="true"> O que é cada uma, em poucas palavras. </cd-cabecalho>
 
-  <div class="cd-conteudo cd-conteudo--com-nav guia">
+  <div class="cd-conteudo guia">
     <p class="cd-ajuda">{{ aviso }}</p>
 
     @for (m of guia; track m.id) {

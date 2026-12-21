@@ -1,7 +1,9 @@
 <main class="cd-tela">
-  <cd-cabecalho titulo="Histórico">Suas páginas do diário, da mais recente para a mais antiga.</cd-cabecalho>
+  <cd-cabecalho titulo="Histórico" [menu]="true"
+    >Suas páginas do diário, da mais recente para a mais antiga.</cd-cabecalho
+  >
 
-  <div class="cd-conteudo cd-conteudo--com-nav">
+  <div class="cd-conteudo">
     @if (erro()) {
       <div class="cd-cartao erro">
         <div role="alert">

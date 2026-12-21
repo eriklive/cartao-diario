@@ -24,7 +24,8 @@ export type NomeIcone =
   | 'busca'
   | 'alerta'
   | 'info'
-  | 'ajuda';
+  | 'ajuda'
+  | 'menu';
 
 /** Ícones de contorno 1,75 px, cantos arredondados. Sempre decorativos: o texto ou `aria-label` vai no botão. */
 @Component({
@@ -132,6 +133,9 @@ export type NomeIcone =
         @case ('ajuda') {
           <circle cx="12" cy="12" r="9" />
           <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01" />
+        }
+        @case ('menu') {
+          <path d="M4 7h16M4 12h16M4 17h16" />
         }
         @case ('info') {
           <circle cx="12" cy="12" r="9" />

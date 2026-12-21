@@ -5,6 +5,25 @@
   gap: 10px;
 }
 
+.topo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+
+  h1 {
+    flex: 1;
+    min-width: 0;
+  }
+
+  h1:focus {
+    outline-offset: 4px;
+  }
+
+  .menu {
+    margin-top: -6px;
+  }
+}
+
 .seletor {
   display: flex;
   align-items: center;
