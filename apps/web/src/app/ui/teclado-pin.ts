@@ -209,7 +209,6 @@ const DURACAO_TREMOR_MS = 280;
         class="cd-botao-icone olho"
         aria-label="Mostrar PIN"
         [attr.aria-pressed]="mostrar()"
-        [attr.title]="mostrar() ? 'Esconder PIN' : 'Mostrar PIN'"
         [disabled]="desabilitado()"
         (click)="alternarMostrar()"
       >

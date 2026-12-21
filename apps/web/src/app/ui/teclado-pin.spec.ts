@@ -129,7 +129,7 @@ describe('cd-teclado-pin', () => {
     olho().click();
     await fixture.whenStable();
     expect(olho().getAttribute('aria-pressed')).toBe('true');
-    expect(olho().getAttribute('title')).toBe('Esconder PIN');
+    expect(olho().hasAttribute('title')).toBe(false);
     expect(campo().getAttribute('type')).toBe('text');
     expect(el.querySelector('.circulo--cheio')?.textContent?.trim()).toBe('4');
 

@@ -22,6 +22,24 @@ describe('cripto do modo terapeuta', () => {
     expect(derivarChave.length).toBe(2); // iterações é parâmetro opcional
   });
 
+  it('derivarChave sem iterações pede 600.000 ao PBKDF2', async () => {
+    const espiao = vi.spyOn(globalThis.crypto.subtle, 'deriveKey').mockResolvedValue({} as CryptoKey);
+    try {
+      await derivarChave('482915', gerarSal());
+      expect(espiao).toHaveBeenCalledTimes(1);
+      expect(espiao.mock.calls[0][0]).toMatchObject({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600_000 });
+    } finally {
+      espiao.mockRestore();
+    }
+  });
+
+  it('AAD vazio é recusado ao cifrar e ao decifrar', async () => {
+    const chave = await gerarChaveDados();
+    await expect(cifrarJson(chave, { a: 1 }, '')).rejects.toThrow('AAD obrigatório');
+    const cifrado = await cifrarJson(chave, { a: 1 }, 'x');
+    await expect(decifrarJson(chave, cifrado, '')).rejects.toThrow('AAD obrigatório');
+  });
+
   it('PIN certo desembrulha e decifra; PIN errado é PinIncorreto', async () => {
     const sal = gerarSal();
     const dados = await gerarChaveDados();

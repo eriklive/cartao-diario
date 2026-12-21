@@ -57,6 +57,12 @@ function texto(valor: string): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(valor);
 }
 
+/** AAD vazio deixaria um cifrado ir para qualquer lugar: é erro de programação. */
+function aadObrigatorio(aad: string): Uint8Array<ArrayBuffer> {
+  if (!aad) throw new TypeError('AAD obrigatório');
+  return texto(aad);
+}
+
 function ehFalhaDeOperacao(erro: unknown): boolean {
   return typeof erro === 'object' && erro !== null && (erro as { name?: unknown }).name === 'OperationError';
 }
@@ -115,24 +121,18 @@ export async function desembrulharChave(embrulhada: Cifrado, kek: CryptoKey, ext
 }
 
 export async function cifrarJson(chave: CryptoKey, valor: unknown, aad: string): Promise<Cifrado> {
+  const additionalData = aadObrigatorio(aad);
   const iv = aleatorio(TAMANHO_IV);
-  const dados = await subtle().encrypt(
-    { name: 'AES-GCM', iv, additionalData: texto(aad) },
-    chave,
-    texto(JSON.stringify(valor)),
-  );
+  const dados = await subtle().encrypt({ name: 'AES-GCM', iv, additionalData }, chave, texto(JSON.stringify(valor)));
   return { iv, dados };
 }
 
 /** Valida só a cifra; quem chama valida o formato (Zod). */
 export async function decifrarJson(chave: CryptoKey, cifrado: Cifrado, aad: string): Promise<unknown> {
+  const additionalData = aadObrigatorio(aad);
   let claro: ArrayBuffer;
   try {
-    claro = await subtle().decrypt(
-      { name: 'AES-GCM', iv: cifrado.iv, additionalData: texto(aad) },
-      chave,
-      cifrado.dados,
-    );
+    claro = await subtle().decrypt({ name: 'AES-GCM', iv: cifrado.iv, additionalData }, chave, cifrado.dados);
   } catch (erro) {
     if (ehFalhaDeOperacao(erro)) throw new FalhaAoDecifrar();
     throw erro;
