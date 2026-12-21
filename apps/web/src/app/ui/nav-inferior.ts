@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -10,7 +10,7 @@ export function abaCasa(aba: { prefixos: readonly string[]; exata: boolean }, ur
   return aba.prefixos.some((p) => caminho === p || (!aba.exata && caminho.startsWith(`${p}/`)));
 }
 
-interface Aba {
+export interface Aba {
   rota: string;
   rotulo: string;
   icone: NomeIcone;
@@ -18,6 +18,14 @@ interface Aba {
   /** Rotas em que a aba fica ativa (o Histórico vive sob a aba Semana). */
   prefixos: readonly string[];
 }
+
+/** As 4 abas do diário (padrão da nav). */
+export const ABAS_DIARIO: readonly Aba[] = [
+  { rota: '/hoje', rotulo: 'Hoje', icone: 'hoje', exata: true, prefixos: ['/hoje'] },
+  { rota: '/semana', rotulo: 'Semana', icone: 'semana', exata: false, prefixos: ['/semana', '/historico'] },
+  { rota: '/exportar', rotulo: 'Exportar', icone: 'exportar', exata: true, prefixos: ['/exportar'] },
+  { rota: '/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: false, prefixos: ['/ajustes'] },
+];
 
 @Component({
   selector: 'cd-nav-inferior',
@@ -41,7 +49,7 @@ interface Aba {
       max-width: var(--cd-largura-max);
       height: var(--cd-altura-nav);
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(var(--cd-nav-colunas, 4), minmax(0, 1fr));
     }
     a {
       height: 100%;
@@ -61,8 +69,8 @@ interface Aba {
   `,
   template: `
     <nav aria-label="Principal">
-      <ul>
-        @for (aba of abas; track aba.rota) {
+      <ul [style.--cd-nav-colunas]="abas().length">
+        @for (aba of abas(); track aba.rota) {
           <li>
             <a
               [routerLink]="aba.rota"
@@ -81,12 +89,7 @@ interface Aba {
 export class NavInferior {
   private readonly router = inject(Router);
 
-  protected readonly abas: Aba[] = [
-    { rota: '/hoje', rotulo: 'Hoje', icone: 'hoje', exata: true, prefixos: ['/hoje'] },
-    { rota: '/semana', rotulo: 'Semana', icone: 'semana', exata: false, prefixos: ['/semana', '/historico'] },
-    { rota: '/exportar', rotulo: 'Exportar', icone: 'exportar', exata: true, prefixos: ['/exportar'] },
-    { rota: '/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: false, prefixos: ['/ajustes'] },
-  ];
+  readonly abas = input<readonly Aba[]>(ABAS_DIARIO);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -95,5 +98,5 @@ export class NavInferior {
     ),
     { initialValue: this.router.url },
   );
-  protected readonly ativa = computed(() => this.abas.find((a) => abaCasa(a, this.url())));
+  protected readonly ativa = computed(() => this.abas().find((a) => abaCasa(a, this.url())));
 }

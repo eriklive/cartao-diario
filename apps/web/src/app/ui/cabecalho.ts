@@ -4,8 +4,10 @@ import { Router, RouterLink } from '@angular/router';
 import { Icone } from './icone';
 
 /**
- * Título da tela com voltar opcional. Conteúdo projetado vira o subtítulo.
+ * Título da tela com voltar opcional. Conteúdo projetado vira o subtítulo;
+ * conteúdo com o atributo `cdAcoes` vai para a direita (botões `cd-botao-icone`).
  *
+ * - `selo`: texto do selo discreto acima do título (ex.: "Modo terapeuta").
  * - `voltarPara`: destino fixo do voltar.
  * - `voltarNoHistorico`: o voltar volta no histórico quando a pessoa veio de
  *   outra tela do app; aberta por link direto, vai para `voltarPara` (ou `/hoje`).
@@ -30,6 +32,28 @@ import { Icone } from './icone';
       flex-direction: column;
       gap: 4px;
       min-width: 0;
+      flex: 1;
+    }
+    .selo {
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--cd-primaria-suave);
+      color: var(--cd-primaria);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .acoes {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+      margin: -6px -10px 0 0;
+    }
+    .acoes:empty {
+      display: none;
     }
   `,
   template: `
@@ -44,9 +68,13 @@ import { Icone } from './icone';
         </a>
       }
       <div class="textos">
+        @if (selo(); as texto) {
+          <span class="selo"><cd-icone nome="cadeado" [tamanho]="14" aria-hidden="true" />{{ texto }}</span>
+        }
         <h1 class="cd-titulo-tela">{{ titulo() }}</h1>
         <div class="cd-subtitulo"><ng-content /></div>
       </div>
+      <div class="acoes"><ng-content select="[cdAcoes]" /></div>
     </header>
   `,
 })
@@ -55,6 +83,7 @@ export class Cabecalho {
   readonly voltarPara = input<string | null>(null);
   readonly rotuloVoltar = input('Voltar');
   readonly voltarNoHistorico = input(false);
+  readonly selo = input<string | null>(null);
 
   private readonly location = inject(Location);
   private readonly router = inject(Router);
