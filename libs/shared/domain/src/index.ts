@@ -9,3 +9,7 @@ export * from './lib/periodos';
 export * from './lib/lembrete';
 export * from './lib/backup';
 export * from './lib/historico';
+export * from './lib/terapeuta/pin';
+export * from './lib/terapeuta/tentativas';
+export * from './lib/terapeuta/bloqueio';
+export * from './lib/terapeuta/cripto';
