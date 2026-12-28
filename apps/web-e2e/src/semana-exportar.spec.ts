@@ -36,7 +36,7 @@ async function preencherSemana(page: Page) {
 test('fechamento semanal salva sozinho e depois fecha a semana', async ({ page }) => {
   await preencherSemana(page);
   await page.getByRole('link', { name: 'Voltar ao início' }).click();
-  await page.getByRole('link', { name: /Fechar a semana/ }).click();
+  await irPeloMenu(page, 'Semana');
   await expect(page.getByText('12 a 18 out · esta semana')).toBeVisible();
   await expect(page.getByText(/2 de 5 dias preenchidos · maior impulso: Me ferir, 4 \(quarta\)/)).toBeVisible();
   await verificarAcessibilidade(page);

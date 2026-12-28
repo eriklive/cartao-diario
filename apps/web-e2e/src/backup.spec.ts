@@ -26,7 +26,9 @@ test('backup feito num aparelho é restaurado em outro', async ({ page, browser 
   await novo.locator('input[type=file]').setInputFiles(caminho);
   await expect(novo).toHaveURL(/\/hoje$/);
   await expect(novo.getByRole('heading', { name: 'Olá, Bia' })).toBeVisible();
-  await expect(novo.getByText('Gastar demais')).toBeVisible();
+  // O registro de hoje veio junto: a página do dia abre com ele marcado.
+  await novo.getByRole('button', { name: 'Novo registro' }).click();
+  await expect(novo.getByRole('button', { name: 'Desmarcar Gastar demais', exact: true })).toBeVisible();
   await outro.close();
 });
 

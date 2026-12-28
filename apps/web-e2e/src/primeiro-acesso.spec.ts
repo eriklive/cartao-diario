@@ -31,9 +31,8 @@ test('primeiro acesso leva a Hoje e fica guardado no aparelho', async ({ page })
   await page.getByRole('button', { name: 'Começar' }).click();
 
   await expect(page).toHaveURL(/\/hoje$/);
-  await expect(page.getByText('Domingo, 18 de outubro')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Olá, Ana' })).toBeVisible();
-  await expect(page.getByText('Comece registrando hoje.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Novo registro' })).toBeVisible();
   await verificarAcessibilidade(page);
 
   await page.reload();

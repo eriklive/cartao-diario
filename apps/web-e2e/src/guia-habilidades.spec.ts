@@ -60,17 +60,12 @@ test('abre e fecha sanfonas, várias ao mesmo tempo; TIP tem aviso de saúde e C
   await expect(page.locator('[aria-expanded="true"]')).toHaveCount(0);
 });
 
-test('pelo Hoje: o atalho abre o guia e o voltar do sistema devolve ao Hoje', async ({ page }) => {
-  const atalho = page.getByRole('link', { name: /^Guia de habilidades/ });
-  await expect(atalho).toContainText('O que é cada uma, em poucas palavras');
-  // Logo abaixo de "Fechar a semana".
-  const ordem = await page
-    .locator('a.atalho')
-    .evaluateAll((els) => els.map((e) => e.querySelector('.cd-lista__titulo')?.textContent?.trim()));
-  expect(ordem).toEqual(['Fechar a semana', 'Guia de habilidades']);
+test('pelo menu do Hoje: o item abre o guia e o voltar do sistema devolve ao Hoje', async ({ page }) => {
+  // A home não tem mais o atalho: o Guia é achado pelo menu.
+  await expect(page.getByRole('link', { name: /^Guia de habilidades/ })).toHaveCount(0);
   await verificarAcessibilidade(page);
 
-  await atalho.click();
+  await irPeloMenu(page, 'Guia de habilidades');
   await expect(page).toHaveURL(/\/habilidades$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
   // No menu, o Guia é a tela atual.
