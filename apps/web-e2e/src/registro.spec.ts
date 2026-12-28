@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { configurar, marcarNoDia, responder, verificarAcessibilidade } from './apoio';
+import { irPeloMenu } from './navegacao';
 
 /** Contraste WCAG entre duas cores (`#rrggbb` ou `rgb(...)`). */
 const rgb = (c: string) =>
@@ -26,7 +27,7 @@ const nota = (page: Page, nome: string, v: number) =>
   impulso(page, nome).getByRole('button', { name: String(v), exact: true });
 
 test('responde impulso e "agiu?" na própria linha, sem sair da página, e continua ao recarregar', async ({ page }) => {
-  await page.getByRole('link', { name: 'Preencher o dia' }).click();
+  await page.getByRole('button', { name: 'Novo registro' }).click();
   await expect(page).toHaveURL(/\/dia\/2026-10-18$/);
   await expect(page.getByRole('heading', { name: 'Como foi hoje?' })).toBeVisible();
   await expect(page.getByText('Marque o que aconteceu. O que ficar desmarcado conta como 0.')).toBeVisible();
@@ -152,6 +153,8 @@ test('"Me matar" com impulso 4 ou 5 mostra o CVV logo abaixo da linha, também a
   await page.getByRole('button', { name: 'Concluir' }).click();
   await expect(page).toHaveURL(/\/hoje$/);
   await expect(page.getByText('Você não precisa passar por isso sozinho(a).')).toBeVisible();
+  // Na home, o destaque já tem o 188: o CVV discreto do pé some.
+  await expect(page.getByRole('link', { name: 'Precisa de apoio agora? CVV 188' })).toHaveCount(0);
 });
 
 test('o link antigo /item/:id abre a página rolada até a linha, com foco no botão dela', async ({ page }) => {
@@ -233,22 +236,24 @@ test('dá para voltar até 6 dias, não para o futuro, e Concluir conta o dia', 
   await page.goto('./dia/2026-10-17');
   await page.getByRole('button', { name: 'Concluir' }).click();
   await expect(page.getByText('Sáb, 17 out registrado.')).toBeVisible();
+  await irPeloMenu(page, 'Semana');
   await expect(page.getByText('1 de 1 dia preenchido')).toBeVisible();
-  await expect(page.getByRole('link', { name: /Sábado, 17 out: preenchido/ })).toBeVisible();
 });
 
 test.describe('concluir o dia', () => {
   test('dia bom: Concluir sem nada marcado registra hoje, volta a Hoje e o dia conta como preenchido', async ({
     page,
   }) => {
-    await expect(page.getByRole('link', { name: 'Preencher o dia' })).toBeVisible();
-    await page.getByRole('link', { name: 'Preencher o dia' }).click();
+    await page.getByRole('button', { name: 'Novo registro' }).click();
     await expect(page).toHaveTitle(/Página do dia/);
     await page.getByRole('button', { name: 'Concluir' }).click();
     await expect(page.getByText('Dia registrado.', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/\/hoje$/);
-    await expect(page.getByRole('link', { name: 'Domingo, 18 out, hoje: preenchido' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Continuar o dia' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Novo registro' })).toBeVisible();
+    await irPeloMenu(page, 'Histórico');
+    await expect(
+      page.getByRole('link', { name: 'Domingo, 18 de outubro, hoje: nada marcado, tudo conta como 0' }),
+    ).toBeVisible();
   });
 
   test('com 2 linhas incompletas num dia de 2 dias atrás, diz quantas faltam e até quando, sem tom de erro', async ({
@@ -274,17 +279,6 @@ test.describe('concluir o dia', () => {
   test('num dia de 3 dias atrás, o aviso mostra a data limite real', async ({ page }) => {
     await page.goto('./dia/2026-10-15');
     await expect(page.getByText('Você está editando um dia anterior. Dá para editar até qua, 21 out.')).toBeVisible();
-  });
-
-  test('em Hoje, o botão diz "Preencher o dia" e, depois de marcar uma habilidade, "Continuar o dia"', async ({
-    page,
-  }) => {
-    await expect(page.getByRole('link', { name: 'Preencher o dia' })).toBeVisible();
-    await page.getByRole('link', { name: 'Preencher o dia' }).click();
-    await marcarNoDia(page, { habilidades: [['Tolerância ao Mal-estar', 'TIP']] });
-    await page.getByRole('link', { name: 'Voltar ao início' }).click();
-    await expect(page.getByRole('link', { name: 'Continuar o dia' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Preencher o dia' })).toHaveCount(0);
   });
 });
 
@@ -372,18 +366,15 @@ test.describe('novo comportamento-alvo', () => {
   });
 });
 
-test('Hoje resume o dia e a semana', async ({ page }) => {
+test('a Semana resume os dias preenchidos', async ({ page }) => {
   await page.goto('./dia/2026-10-16');
   await responder(page, 'Usar drogas', { intensidade: 2, seguiu: true });
   await page.goto('./dia/2026-10-18');
   await responder(page, 'Me ferir', { intensidade: 3 });
   await marcarNoDia(page, { habilidades: [['Atenção Plena', 'Mente Sábia']], uso: 5 });
   await page.getByRole('link', { name: 'Voltar ao início' }).click();
-  await expect(page.getByText('2 de 3 dias preenchidos · faltou sábado')).toBeVisible();
-  await expect(page.getByText('1 marcado')).toBeVisible();
-  // O resumo de Hoje não cita habilidades por comportamento.
-  await expect(page.getByText('1 habilidade')).toBeHidden();
-  await expect(page.getByRole('link', { name: 'Continuar o dia' })).toBeVisible();
+  await irPeloMenu(page, 'Semana');
+  await expect(page.getByText(/^2 de 3 dias preenchidos · maior impulso: Me ferir, 3 \(domingo\)/)).toBeVisible();
 });
 
 test.describe('habilidades e H do dia', () => {

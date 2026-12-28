@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AGORA, configurar, verificarAcessibilidade } from './apoio';
+import { irPeloMenu } from './navegacao';
 
 const DIA = './dia/2026-10-18';
 const campo = (page: Page) => page.getByRole('textbox', { name: 'Anotação do dia' });
@@ -81,12 +82,13 @@ test('apagar tudo mostra "Anotação apagada." e Desfazer devolve o texto e o fo
   await expect(page.getByText('Anotação apagada.')).toBeHidden();
 });
 
-test('dia só com anotação conta como preenchido na faixa da semana', async ({ page }) => {
+test('dia só com anotação conta como preenchido na semana', async ({ page }) => {
   await campo(page).fill('Só escrevi');
   await campo(page).blur();
   await page.getByRole('link', { name: 'Voltar ao início' }).click();
   await page.waitForURL('**/hoje');
-  await expect(page.getByRole('link', { name: /Domingo, 18 out, hoje: preenchido/ })).toBeVisible();
+  await irPeloMenu(page, 'Semana');
+  await expect(page.getByText('1 de 1 dia preenchido')).toBeVisible();
 });
 
 test('rodapé: contagem e "Salvo neste celular"; com foco na anotação, deixa de ser fixo', async ({ page }) => {

@@ -1,100 +1,99 @@
+/*
+ * Primeira tela: um pouco mais baixa que a janela quando há seção abaixo, para
+ * o título dela "espiar" na borda de baixo (sem animação, sem foco). Tudo no
+ * fluxo normal: com janela baixa ou fonte a 200%, a página só rola.
+ */
 .cd-tela {
-  position: relative;
+  --espiada: 0px;
 }
 
-/* Canto superior direito; a saudação deixa o lugar dele livre. */
+.cd-tela.com-avisos {
+  --espiada: 56px;
+}
+
+.inicio {
+  min-height: calc(100vh - var(--cd-seguro-topo) - var(--espiada));
+  min-height: calc(100svh - var(--cd-seguro-topo) - var(--espiada));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px var(--cd-margem) 12px;
+}
+
+.cd-tela:not(.com-avisos) .inicio {
+  padding-bottom: calc(12px + var(--cd-seguro-baixo));
+}
+
+// Canto superior direito, no fluxo (rola com a página).
 .menu {
-  position: absolute;
-  top: calc(var(--cd-seguro-topo) + 14px);
-  right: var(--cd-margem);
-  z-index: 1;
+  align-self: flex-end;
 }
 
 .saudacao {
-  padding-top: 20px;
-  margin-right: 56px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  margin: 32px 56px 0 0;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 
-  h1 {
-    font-size: 30px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    overflow-wrap: anywhere;
+  &:focus {
+    outline-offset: 4px;
   }
 }
 
-.registro__topo {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-
-  h2 {
-    font-size: 20px;
-    font-weight: 600;
-  }
-}
-
-.marcados {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-
-  li {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-  }
-
-  .nome {
-    flex: 1;
-    font-size: 15px;
-  }
-}
-
-.atalho {
-  flex-direction: row;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
-  text-decoration: none;
-  color: var(--cd-texto);
-
-  &:hover {
-    color: var(--cd-texto);
-    border-color: var(--cd-borda-forte);
-  }
-}
-
-.atalho__icone {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--cd-alerta-fundo);
-  color: var(--cd-alerta-icone);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.atalho__texto {
+// Empurra apoio, "Novo registro" e CVV para a metade de baixo.
+.inicio__espaco {
   flex: 1;
+  min-height: 24px;
+}
+
+.novo-registro {
+  min-height: 56px;
+  font-size: 17px;
+}
+
+// Janela baixa (celular deitado): menos espaço na saudação para o apoio e o botão caberem (RN5).
+@media (max-height: 500px) {
+  .inicio {
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .saudacao {
+    margin-top: 0;
+    font-size: 26px;
+  }
+
+  .inicio__espaco {
+    min-height: 0;
+  }
+}
+
+/* Abaixo da dobra (provisório até a lista da #6). */
+.avisos {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 14px;
+  padding: 0 var(--cd-margem) calc(24px + var(--cd-seguro-baixo));
 }
 
-.apoio {
-  margin-top: auto;
+.espiada {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.saudacao h1:focus {
-  outline-offset: 4px;
+.espiada__titulo {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.espiada__chevron {
+  display: inline-flex;
+  color: var(--cd-texto-suave);
+  transform: rotate(90deg);
 }
 
 .aviso-nomes__topo {
@@ -128,10 +127,4 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-// "Ver histórico": botão de texto alinhado ao texto do cartão, sem ocupar a largura toda.
-.ver-historico {
-  align-self: flex-start;
-  margin: -4px 0 -4px -8px;
 }

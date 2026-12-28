@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { configurar, semear, verificarAcessibilidade, type RegistroSemeado } from './apoio';
-import { itemAtualDoMenu } from './navegacao';
+import { irPeloMenu, itemAtualDoMenu } from './navegacao';
 
 /** Três semanas de uso até domingo, 18 de outubro (hoje nos testes). */
 async function semearTresSemanas(page: Page): Promise<void> {
@@ -341,7 +341,7 @@ test.describe('folhear a partir do Histórico e voltar ao mesmo ponto', () => {
     await page.getByRole('button', { name: 'Concluir' }).click();
     await expect(page).toHaveURL(/\/hoje$/);
 
-    await page.getByRole('link', { name: 'Ver histórico' }).click();
+    await irPeloMenu(page, 'Histórico');
     await expect(page).toHaveURL(/\/historico$/);
     await expect(titulos).toHaveCount(4);
     await expect(titulos.first()).toHaveText('12–18 out · esta semana');
@@ -399,20 +399,15 @@ test('reler pelo Histórico um dia antigo com "Me matar" 4 mostra o apoio com o 
 });
 
 test.describe('Hoje e o lembrete de backup', () => {
-  test('Hoje → "Ver histórico" abre o Histórico com a semana atual no topo e o item Histórico atual no menu (1 toque)', async ({
+  test('Hoje → menu → Histórico abre o Histórico com a semana atual no topo e o item Histórico atual no menu', async ({
     page,
   }) => {
     await semearTresSemanas(page);
     await page.goto('./hoje');
-    const ver = page.getByRole('link', { name: 'Ver histórico' });
-    await expect(ver).toBeVisible();
-    // Dentro do cartão da semana, abaixo do resumo.
-    await expect(
-      page.getByRole('region', { name: /^Semana de / }).getByRole('link', { name: 'Ver histórico' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Olá, Ana' })).toBeVisible();
     await verificarAcessibilidade(page);
 
-    await ver.click();
+    await irPeloMenu(page, 'Histórico');
     await expect(page).toHaveURL(/\/historico$/);
     await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('12–18 out · esta semana');
     expect(await itemAtualDoMenu(page)).toBe('Histórico');
