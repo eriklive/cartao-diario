@@ -27,6 +27,8 @@
       {{ abrindo() ? 'Abrindo…' : 'Desbloquear' }}
     </button>
 
+    <a class="cd-botao cd-botao--texto" routerLink="/terapeuta/esqueci-pin">Esqueci o PIN</a>
+
     <div class="saidas">
       @if (temDiario()) {
         <a class="cd-botao cd-botao--texto" routerLink="/hoje" (click)="irParaDiario()">

@@ -14,6 +14,16 @@ export const rotasTerapeuta: Route[] = [
     loadComponent: () => import('./desbloquear/desbloquear').then((m) => m.DesbloquearPagina),
   },
   {
+    path: 'esqueci-pin',
+    canActivate: [exigeModoAtivo],
+    loadComponent: () => import('./esqueci-pin/esqueci-pin').then((m) => m.EsqueciPinPagina),
+  },
+  {
+    path: 'recomecar',
+    canActivate: [exigeModoAtivo],
+    loadComponent: () => import('./recomecar/recomecar').then((m) => m.RecomecarPagina),
+  },
+  {
     path: '',
     canActivateChild: [exigeModoDesbloqueado],
     loadComponent: () => import('./layout-terapeuta').then((m) => m.LayoutTerapeuta),
