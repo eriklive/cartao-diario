@@ -95,6 +95,11 @@ export const rotasTerapeuta: Route[] = [
         title: 'Fazer backup cifrado',
         loadComponent: () => import('./backup/fazer-backup').then((m) => m.FazerBackupPagina),
       },
+      {
+        path: 'ajustes/desativar',
+        title: 'Desativar modo terapeuta',
+        loadComponent: () => import('./desativar/desativar').then((m) => m.DesativarModoPagina),
+      },
       { path: 'restaurar', title: 'Restaurar backup', loadComponent: restaurar },
       {
         path: 'ajustes/bloqueio',

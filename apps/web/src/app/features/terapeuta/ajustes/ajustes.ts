@@ -43,6 +43,9 @@ import { resumoBloqueio } from './textos';
     .cd-lista > * + * {
       border-top: 1px solid var(--cd-divisor);
     }
+    a.cd-lista__item.perigo {
+      color: var(--cd-perigo);
+    }
     form.cd-lista__item {
       flex-wrap: wrap;
     }
@@ -136,6 +139,9 @@ import { resumoBloqueio } from './textos';
             <a class="cd-lista__item" routerLink="/terapeuta/sobre">
               <span class="cd-lista__texto"><span class="cd-lista__titulo">Sobre o modo terapeuta</span></span>
               <cd-icone nome="avancar" [tamanho]="18" />
+            </a>
+            <a class="cd-lista__item perigo" routerLink="/terapeuta/ajustes/desativar">
+              <span class="cd-lista__texto"><span class="cd-lista__titulo">Desativar modo terapeuta</span></span>
             </a>
           </div>
         </section>

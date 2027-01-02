@@ -267,8 +267,16 @@ export class SessaoTerapeuta {
 
   /** Apaga o banco do modo. O diário pessoal não muda. */
   async apagarModo(): Promise<void> {
-    this.bloquear('outra-aba');
-    await this.cofre.apagarTudo();
+    // Sem passar por "bloqueado": quem apaga com o modo aberto não pode ser levado à tela do PIN no meio.
+    this.geracao++;
+    this.#chave = null;
+    this.store.limpar();
+    try {
+      await this.cofre.apagarTudo();
+    } catch (erro) {
+      this.bloquear('outra-aba');
+      throw erro;
+    }
     this._estado.set('inexistente');
     this.cofre.avisar('bloquear');
   }
