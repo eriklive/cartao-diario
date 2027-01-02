@@ -12,12 +12,14 @@ import {
 import { exigeModoAtivo, exigeModoDesbloqueado, exigeModoInexistente, voltaValida } from './guardas-terapeuta';
 import { SessaoTerapeuta, type EstadoSessao } from './sessao-terapeuta';
 
+const bloquear = vi.fn();
+
 async function rodar(guarda: CanActivateFn, estado: EstadoSessao, url = '/terapeuta') {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: SessaoTerapeuta, useValue: { estado: signal(estado), carregar: () => Promise.resolve() } },
+      { provide: SessaoTerapeuta, useValue: { estado: signal(estado), carregar: () => Promise.resolve(), bloquear } },
     ],
   });
   const router = TestBed.inject(Router);
@@ -40,6 +42,14 @@ describe('guardas do modo terapeuta', () => {
     expect(await rodar(exigeModoDesbloqueado, 'inexistente')).toEqual({ para: '/hoje' });
     expect(await rodar(exigeModoInexistente, 'inexistente')).toBe(true);
     expect(await rodar(exigeModoInexistente, 'bloqueado')).toEqual({ para: '/terapeuta' });
+  });
+
+  it('entrar numa porta com o modo aberto bloqueia; bloqueado, não há o que fazer', async () => {
+    bloquear.mockClear();
+    expect(await rodar(exigeModoAtivo, 'bloqueado')).toBe(true);
+    expect(bloquear).not.toHaveBeenCalled();
+    expect(await rodar(exigeModoAtivo, 'desbloqueado')).toBe(true);
+    expect(bloquear).toHaveBeenCalledExactlyOnceWith('ausencia');
   });
 
   it('bloqueado vai para a tela do PIN, substituindo a entrada e lembrando a volta', async () => {

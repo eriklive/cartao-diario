@@ -16,7 +16,7 @@ const documento = {
   nome: 'Ana Paula',
 };
 
-function montar(resultado: ResultadoEnvio) {
+function montar(resultado: ResultadoEnvio, documentos = [documento]) {
   const registrar = vi.fn(() => Promise.resolve());
   const arquivos = { compartilharOuBaixar: vi.fn((_a: File, _t: string) => Promise.resolve(resultado)) };
   TestBed.configureTestingModule({
@@ -26,7 +26,11 @@ function montar(resultado: ResultadoEnvio) {
       { provide: Relogio, useValue: { agora: () => AGORA } },
       {
         provide: TerapeutaStore,
-        useValue: { documentos: signal([documento]), prepararRegistroDeBackup: () => registrar },
+        useValue: {
+          documentos: signal(documentos),
+          perfil: signal(documentos.length ? { id: 'perfil' } : null),
+          prepararRegistroDeBackup: () => registrar,
+        },
       },
     ],
   });
@@ -44,6 +48,19 @@ describe('BackupTerapeuta', () => {
     expect(texto).not.toContain('Ana Paula');
     await expect(abrirBackupCifrado(texto, SENHA, 1000)).resolves.toMatchObject({ ok: true });
     expect(t.registrar).toHaveBeenCalledWith(AGORA.toISOString());
+  });
+
+  it('com o modo bloqueado (sem documentos), não gera arquivo', async () => {
+    const t = montar('baixado', []);
+    await expect(t.servico.fazer(SENHA)).rejects.toThrow();
+    expect(t.arquivos.compartilharOuBaixar).not.toHaveBeenCalled();
+  });
+
+  it('quem desistiu durante a cifragem não recebe o arquivo', async () => {
+    const t = montar('baixado');
+    await expect(t.servico.fazer(SENHA, () => true)).resolves.toBe('cancelado');
+    expect(t.arquivos.compartilharOuBaixar).not.toHaveBeenCalled();
+    expect(t.registrar).not.toHaveBeenCalled();
   });
 
   it('cancelar o compartilhar não muda a data', async () => {

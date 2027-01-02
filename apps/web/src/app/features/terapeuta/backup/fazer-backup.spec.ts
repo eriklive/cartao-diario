@@ -14,7 +14,9 @@ async function montar() {
     estado: signal<EstadoSessao>('desbloqueado'),
     senhaAbreCofre: vi.fn<(s: string) => Promise<boolean>>().mockResolvedValue(false),
   };
-  const backup = { fazer: vi.fn<(s: string) => Promise<ResultadoEnvio>>().mockResolvedValue('baixado') };
+  const backup = {
+    fazer: vi.fn<(s: string, desistiu: () => boolean) => Promise<ResultadoEnvio>>().mockResolvedValue('baixado'),
+  };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
@@ -51,7 +53,7 @@ async function montar() {
     TestBed.inject(Avisos)
       .lista()
       .map((a) => a.texto);
-  return { sessao, backup, navegar, preencher, guardei, botao, gerar, dica, erros, avisos };
+  return { fixture, sessao, backup, navegar, preencher, guardei, botao, gerar, dica, erros, avisos };
 }
 
 describe('fazer backup cifrado', () => {
@@ -83,6 +85,20 @@ describe('fazer backup cifrado', () => {
     expect(t.backup.fazer).not.toHaveBeenCalled();
   });
 
+  it('tela que saiu (cancelar ou bloqueio) durante a conferência do PIN não gera nada', async () => {
+    const t = await montar();
+    let responder: (ehPin: boolean) => void = () => undefined;
+    t.sessao.senhaAbreCofre.mockReturnValue(new Promise((r) => (responder = r)));
+    await t.preencher('482915730264');
+    await t.guardei();
+    t.botao().click();
+    t.fixture.destroy();
+    responder(false);
+    await new Promise((r) => setTimeout(r));
+    expect(t.backup.fazer).not.toHaveBeenCalled();
+    expect(t.avisos()).toEqual([]);
+  });
+
   it('gera, avisa e volta; cancelando o compartilhar, fica sem erro', async () => {
     const t = await montar();
     await t.preencher(SENHA);
@@ -94,7 +110,7 @@ describe('fazer backup cifrado', () => {
     expect(t.botao().disabled).toBe(false);
 
     await t.gerar();
-    expect(t.backup.fazer).toHaveBeenLastCalledWith(SENHA);
+    expect(t.backup.fazer).toHaveBeenLastCalledWith(SENHA, expect.any(Function));
     expect(t.avisos()).toEqual(['Backup salvo em Downloads.']);
     expect(t.navegar).toHaveBeenCalledWith('/terapeuta/ajustes/backup', { replaceUrl: true });
   });

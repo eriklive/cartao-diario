@@ -18,12 +18,19 @@ export class BackupTerapeuta {
   private readonly arquivos = inject(Arquivos);
   private readonly iteracoes = inject(ITERACOES_BACKUP);
 
-  /** Chame direto de um toque (compartilhar exige). Cancelar não muda a data do último backup. */
-  async fazer(senha: string): Promise<ResultadoEnvio> {
+  /**
+   * Chame direto de um toque (compartilhar exige). Cancelar não muda a data do
+   * último backup. `desistiu` é perguntado antes de entregar o arquivo. Com o
+   * modo bloqueado, recusa: sairia um backup sem nada.
+   */
+  async fazer(senha: string, desistiu: () => boolean = () => false): Promise<ResultadoEnvio> {
+    if (!this.store.perfil()) throw new Error('Sem dados abertos para o backup');
+    const documentos = this.store.documentos();
     // Preso aos dados abertos agora: o menu de compartilhar pode tirar a pessoa do app e bloquear o modo.
     const registrar = this.store.prepararRegistroDeBackup();
     const agora = this.relogio.agora();
-    const texto = await gerarBackupCifrado(this.store.documentos(), senha, agora, this.iteracoes);
+    const texto = await gerarBackupCifrado(documentos, senha, agora, this.iteracoes);
+    if (desistiu()) return 'cancelado';
     const arquivo = new File([texto], nomeArquivoBackupTerapeuta(paraDataLocal(agora)), {
       type: 'application/octet-stream',
     });

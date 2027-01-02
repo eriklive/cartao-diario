@@ -97,3 +97,18 @@ test('Ajustes: "Imediatamente" vale na hora; sair e voltar pede o PIN', async ({
   await page.getByRole('link', { name: 'Voltar' }).click();
   await expect(page.getByText('Ao sair: imediatamente · Sem uso: 5 min')).toBeVisible();
 });
+
+test('voltar no histórico até uma porta bloqueia: avançar pede o PIN', async ({ page }) => {
+  await configurar(page);
+  await criarModo(page);
+  await page.getByRole('button', { name: 'Bloquear agora' }).click();
+  await page.getByRole('link', { name: 'Esqueci o PIN' }).click();
+  await page.getByRole('link', { name: 'Tentar o PIN de novo' }).click();
+  await desbloquear(page);
+  await expect(tituloDe(page, 'Olá')).toBeVisible();
+
+  await page.goBack();
+  await expect(tituloDe(page, 'Esqueci o PIN')).toBeVisible();
+  await page.goForward();
+  await expect(tituloDe(page, 'Digite seu PIN')).toBeVisible();
+});

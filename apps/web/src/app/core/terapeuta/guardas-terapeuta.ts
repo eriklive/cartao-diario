@@ -22,10 +22,16 @@ async function sessaoCarregada(): Promise<SessaoTerapeuta> {
   return sessao;
 }
 
-/** Sem o modo, as rotas dele levam a Hoje, sem mensagem que revele que ele existe em algum lugar. */
+/**
+ * Portas com o modo já criado. Sem o modo, levam a Hoje, sem mensagem que
+ * revele que ele existe em algum lugar. Entrar numa porta bloqueia: nelas o
+ * bloqueio automático não roda, então a sessão não pode ficar aberta (ex.:
+ * voltar no histórico até "Esqueci o PIN" depois de desbloquear).
+ */
 export const exigeModoAtivo: CanActivateFn = async () => {
   const router = inject(Router);
   const sessao = await sessaoCarregada();
+  if (sessao.estado() === 'desbloqueado') sessao.bloquear('ausencia');
   return sessao.estado() === 'inexistente' ? router.parseUrl('/hoje') : true;
 };
 

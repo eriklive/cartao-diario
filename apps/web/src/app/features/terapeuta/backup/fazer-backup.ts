@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { validarSenhaBackup } from '@cartao/shared/domain';
 import { BackupTerapeuta } from '../../../core/terapeuta/backup-terapeuta';
@@ -120,6 +120,13 @@ export class FazerBackupPagina {
   protected readonly erroSenha = signal<string | null>(null);
   protected readonly saiuDaRepeticao = signal(false);
 
+  /** A tela já saiu (Cancelar, voltar ou o modo bloqueou): nada mais é gerado nem entregue. */
+  private saiu = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.saiu = true));
+  }
+
   private readonly problema = computed(() => validarSenhaBackup(this.senha(), this.repeticao()));
   protected readonly dica = computed(() => {
     if (!this.senha()) return '';
@@ -153,7 +160,8 @@ export class FazerBackupPagina {
         this.cifrando.set(false);
         return;
       }
-      const resultado = await this.backup.fazer(senha);
+      if (this.saiu) return;
+      const resultado = await this.backup.fazer(senha, () => this.saiu);
       // Cancelou o compartilhar: fica aqui, com as senhas preenchidas.
       if (resultado === 'cancelado') {
         this.cifrando.set(false);
@@ -161,6 +169,7 @@ export class FazerBackupPagina {
       }
       this.avisos.info(resultado === 'baixado' ? 'Backup salvo em Downloads.' : 'Backup salvo.');
     } catch (erro) {
+      if (this.saiu) return;
       console.error('Falha ao gerar o backup', erro);
       this.avisos.erro(TEXTO_BACKUP_FALHOU);
       this.cifrando.set(false);
