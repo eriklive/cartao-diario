@@ -259,8 +259,10 @@ export class CofreTerapeuta {
     const db = this.db;
     return db.transaction('rw', db.meta, async () => {
       const lido = TentativasSchema.safeParse(await db.meta.get(TENTATIVAS));
-      const nova = mudar(lido.success ? lido.data : semTentativas());
-      await db.meta.put(nova, TENTATIVAS);
+      const atual = lido.success ? lido.data : semTentativas();
+      const nova = mudar(atual);
+      // Sem mudança, não grava: com o armazenamento cheio, o PIN ainda precisa ser testado.
+      if (JSON.stringify(nova) !== JSON.stringify(atual)) await db.meta.put(nova, TENTATIVAS);
       return nova;
     });
   }

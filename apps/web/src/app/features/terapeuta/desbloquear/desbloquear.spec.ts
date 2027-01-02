@@ -142,4 +142,12 @@ describe('tela do PIN', () => {
     expect(t.navegar).not.toHaveBeenCalled();
     visibilidade.mockRestore();
   });
+
+  it('sair da tela durante "Abrindo…" (voltar) descarta a tentativa', async () => {
+    const t = await montar();
+    t.sessao.desbloquear.mockReturnValueOnce(new Promise(() => undefined));
+    await t.enviar();
+    t.fixture.destroy();
+    expect(t.sessao.bloquear).toHaveBeenCalledWith('ausencia');
+  });
 });

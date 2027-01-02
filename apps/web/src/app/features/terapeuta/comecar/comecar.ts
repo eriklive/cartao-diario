@@ -13,6 +13,7 @@ import {
 import { Router } from '@angular/router';
 import { TEXTO_PIN_OBVIO, validarPin } from '@cartao/shared/domain';
 import { PIN_MIN } from '@cartao/shared/models';
+import { ModoJaExiste } from '../../../core/terapeuta/cofre-terapeuta';
 import { FocoDaTela } from '../../../core/foco-da-tela';
 import { SessaoTerapeuta, type Suporte } from '../../../core/terapeuta/sessao-terapeuta';
 import { Icone } from '../../../ui/icone';
@@ -102,6 +103,11 @@ export class ComecarPagina {
     try {
       await this.sessao.criar(this.pin());
     } catch (erro) {
+      // Criado em outra aba enquanto esta preenchia: o caminho é digitar o PIN.
+      if (erro instanceof ModoJaExiste) {
+        await this.router.navigateByUrl('/terapeuta/desbloquear', { replaceUrl: true });
+        return;
+      }
       this.criando.set(false);
       this.erro.set(erro instanceof Error ? erro.message : 'Não foi possível criar o PIN. Tente de novo.');
       afterNextRender(() => this.teclado()?.focar(), { injector: this.injector });

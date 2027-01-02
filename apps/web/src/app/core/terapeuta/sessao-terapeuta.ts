@@ -15,6 +15,7 @@ import {
   type Tentativas,
 } from '@cartao/shared/models';
 import { ErroDeValidacao } from '../dados/cartao-store';
+import { Armazenamento } from '../plataforma/armazenamento';
 import { Relogio } from '../relogio';
 import { CofreMudou, CofreTerapeuta, ModoJaExiste, type MensagemDoModo } from './cofre-terapeuta';
 import { MENSAGEM_SEM_ESPACO, TerapeutaStore } from './terapeuta-store';
@@ -47,6 +48,7 @@ export class SessaoTerapeuta {
   private readonly cofre = inject(COFRE_TERAPEUTA);
   private readonly store = inject(TerapeutaStore);
   private readonly relogio = inject(Relogio);
+  private readonly armazenamento = inject(Armazenamento);
 
   private readonly _estado = signal<EstadoSessao>('carregando');
   readonly estado = this._estado.asReadonly();
@@ -100,13 +102,18 @@ export class SessaoTerapeuta {
     try {
       chave = await this.cofre.criar(pin, [perfil]);
     } catch (erro) {
-      if (erro instanceof ModoJaExiste) await this.verificarExistencia();
+      if (erro instanceof ModoJaExiste) {
+        await this.verificarExistencia();
+        throw erro;
+      }
       console.error('Falha ao criar o modo', erro);
       throw new ErroDeValidacao(MENSAGEM_SEM_ESPACO);
     }
     this.carga = Promise.resolve();
     this._bloqueio.set(ConfigBloqueioSchema.parse({}));
     this.abrir(chave, [perfil]);
+    // Quem só usa o modo não passa pelo primeiro acesso do diário, que também pede.
+    void this.armazenamento.pedirPersistencia();
   }
 
   /** Contador de erros, já corrigido se o relógio do aparelho voltou. */
@@ -130,7 +137,7 @@ export class SessaoTerapeuta {
     const documentos = await this.cofre.lerTudo(chave);
     const bloqueio = await this.cofre.lerBloqueio();
     if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };
-    await this.cofre.atualizarTentativas(registrarAcerto);
+    await this.zerarTentativas();
     if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };
     this._bloqueio.set(bloqueio);
     this.abrir(chave, documentos);
@@ -149,7 +156,7 @@ export class SessaoTerapeuta {
       console.error('Falha ao trocar o PIN', erro);
       throw new ErroDeValidacao('Não deu para trocar o PIN. O PIN antigo continua valendo.');
     }
-    await this.cofre.atualizarTentativas(registrarAcerto);
+    await this.zerarTentativas();
     return { ok: true };
   }
 
@@ -182,6 +189,15 @@ export class SessaoTerapeuta {
     if (validarPin(pin)) throw new ErroDeValidacao('Escolha um PIN de 6 a 12 números, difícil de adivinhar.');
   }
 
+  /** Com o PIN certo, não conseguir gravar o contador (disco cheio) não pode trancar os dados. */
+  private async zerarTentativas(): Promise<void> {
+    try {
+      await this.cofre.atualizarTentativas(registrarAcerto);
+    } catch (erro) {
+      console.error('Falha ao zerar as tentativas', erro);
+    }
+  }
+
   private async contarErro(): Promise<ResultadoPin> {
     const agora = this.relogio.agora();
     const tentativas = await this.cofre.atualizarTentativas((t) => registrarErro(t, agora));
@@ -208,6 +224,8 @@ export class SessaoTerapeuta {
       existe = await this.cofre.existe();
     } catch (erro) {
       console.error('Falha ao abrir o modo terapeuta', erro);
+      // Falha passageira não fica guardada: a próxima rota tenta de novo.
+      this.carga = null;
     }
     if (!existe) {
       this.#chave = null;

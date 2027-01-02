@@ -60,6 +60,7 @@ export class DesbloquearPagina {
   private readonly pausa = signal<Tentativas | null>(null);
   private readonly agora = signal(0);
   private intervalo: ReturnType<typeof setInterval> | undefined;
+  private abriu = false;
 
   protected readonly restanteMs = computed(() => {
     const t = this.pausa();
@@ -85,6 +86,8 @@ export class DesbloquearPagina {
     documento.addEventListener('visibilitychange', aoEsconder);
     inject(DestroyRef).onDestroy(() => {
       documento.removeEventListener('visibilitychange', aoEsconder);
+      // "Voltar" durante "Abrindo…": sem isto o modo abriria sozinho depois e puxaria a pessoa de volta.
+      if (this.abrindo() && !this.abriu) this.sessao.bloquear('ausencia');
       clearInterval(this.intervalo);
     });
     afterNextRender(() => this.teclado().focar());
@@ -119,6 +122,7 @@ export class DesbloquearPagina {
     try {
       const resultado = await this.sessao.desbloquear(pin);
       if (resultado.ok) {
+        this.abriu = true;
         this.foco.focarTituloAoChegar();
         await this.router.navigateByUrl(voltaValida(this.volta()), { replaceUrl: true });
         return;

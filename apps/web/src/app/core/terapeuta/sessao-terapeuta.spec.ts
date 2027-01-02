@@ -2,8 +2,9 @@ import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular
 import { TestBed } from '@angular/core/testing';
 import type { DocumentoBase } from '@cartao/shared/models';
 import { ErroDeValidacao } from '../dados/cartao-store';
+import { Armazenamento } from '../plataforma/armazenamento';
 import { Relogio } from '../relogio';
-import { CofreTerapeuta } from './cofre-terapeuta';
+import { CofreTerapeuta, ModoJaExiste } from './cofre-terapeuta';
 import { COFRE_TERAPEUTA, SessaoTerapeuta } from './sessao-terapeuta';
 import { MENSAGEM_SEM_ESPACO, TerapeutaStore } from './terapeuta-store';
 
@@ -66,6 +67,40 @@ afterEach(() => {
 });
 
 describe('SessaoTerapeuta e TerapeutaStore', () => {
+  it('criar o modo pede ao navegador para não apagar os dados', async () => {
+    const pedir = vi.spyOn(TestBed.inject(Armazenamento), 'pedirPersistencia').mockResolvedValue(true);
+    const t = abrirAba();
+    expect(pedir).not.toHaveBeenCalled();
+    await t.sessao.criar(PIN);
+    expect(pedir).toHaveBeenCalledOnce();
+  });
+
+  it('com o armazenamento cheio, o PIN certo ainda abre o modo', async () => {
+    const t = abrirAba();
+    await t.sessao.criar(PIN);
+    t.sessao.bloquear();
+    const put = vi.spyOn(t.cofre.db.meta, 'put').mockRejectedValue(new Error('cheio'));
+    await expect(t.sessao.desbloquear(PIN)).resolves.toEqual({ ok: true });
+    expect(put).not.toHaveBeenCalled();
+
+    t.sessao.bloquear();
+    put.mockRestore();
+    await t.sessao.desbloquear('111213');
+    vi.spyOn(t.cofre.db.meta, 'put').mockRejectedValue(new Error('cheio'));
+    await expect(t.sessao.desbloquear(PIN)).resolves.toEqual({ ok: true });
+  });
+
+  it('falha ao procurar o modo não fica guardada; modo criado em outra aba é avisado como tal', async () => {
+    const primeira = abrirAba();
+    await primeira.sessao.criar(PIN);
+    const t = abrirAba(primeira.nome);
+    vi.spyOn(t.cofre, 'existe').mockRejectedValueOnce(new Error('passageiro'));
+    await t.sessao.carregar();
+    await t.sessao.carregar();
+    expect(t.sessao.estado()).toBe('bloqueado');
+    await expect(t.sessao.criar(PIN)).rejects.toBeInstanceOf(ModoJaExiste);
+  });
+
   it('sem modo: inexistente; ao criar, desbloqueado com o perfil', async () => {
     const aba = abrirAba();
     expect(aba.sessao.estado()).toBe('carregando');

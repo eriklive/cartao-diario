@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TEXTO_PIN_OBVIO } from '@cartao/shared/domain';
 import { ErroDeValidacao } from '../../../core/dados/cartao-store';
+import { ModoJaExiste } from '../../../core/terapeuta/cofre-terapeuta';
 import { SessaoTerapeuta, type Suporte } from '../../../core/terapeuta/sessao-terapeuta';
 import { ComecarPagina, TEXTOS_SEM_SUPORTE, TEXTO_PINS_DIFERENTES } from './comecar';
 
@@ -104,6 +105,17 @@ describe('criar o PIN do modo terapeuta', () => {
     expect(t.erro()).toBe('Não deu para salvar neste celular.');
     expect(t.navegar).not.toHaveBeenCalled();
     expect(t.botao('Criar PIN').disabled).toBe(false);
+  });
+
+  it('modo criado em outra aba: leva à tela do PIN', async () => {
+    const t = await montar();
+    t.criar.mockRejectedValueOnce(new ModoJaExiste());
+    await t.digitar('482915');
+    await t.tocar('Continuar');
+    await t.digitar('482915');
+    await t.entendi();
+    await t.tocar('Criar PIN');
+    expect(t.navegar).toHaveBeenCalledWith('/terapeuta/desbloquear', { replaceUrl: true });
   });
 
   it.each(['sem-protecao', 'sem-armazenamento'] as const)('%s: só a mensagem, sem teclado', async (suporte) => {
