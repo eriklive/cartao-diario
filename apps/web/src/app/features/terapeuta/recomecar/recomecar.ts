@@ -38,8 +38,8 @@ export function confirmaApagar(texto: string): boolean {
         <div class="cd-aviso cd-aviso--alerta aviso">
           <cd-icone nome="alerta" [tamanho]="18" />
           <p>
-            Isto apaga deste celular todos os dados do modo terapeuta: pacientes, cartões recebidos, comentários e
-            anotações de sessão. Não dá para desfazer.
+            Isto apaga deste celular todos os dados do modo terapeuta: pacientes, fichas e contatos de emergência. Não
+            dá para desfazer.
           </p>
         </div>
         <p>
