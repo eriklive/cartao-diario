@@ -49,6 +49,10 @@ import { resumoBloqueio } from './textos';
               </span>
               <cd-icone nome="avancar" [tamanho]="18" />
             </a>
+            <a class="cd-lista__item" routerLink="/terapeuta/ajustes/trocar-pin">
+              <span class="cd-lista__texto"><span class="cd-lista__titulo">Trocar PIN</span></span>
+              <cd-icone nome="avancar" [tamanho]="18" />
+            </a>
           </div>
         </section>
       </div>

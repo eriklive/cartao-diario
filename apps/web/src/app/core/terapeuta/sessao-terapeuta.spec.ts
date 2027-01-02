@@ -245,3 +245,16 @@ describe('SessaoTerapeuta e TerapeutaStore', () => {
     expect(aba.store.colecao('nota')()).toHaveLength(1);
   });
 });
+
+describe('conferir o PIN atual', () => {
+  it('erra no mesmo contador, acerta sem mudar a sessão e respeita a pausa', async () => {
+    const t = abrirAba();
+    await t.sessao.criar(PIN);
+    await expect(t.sessao.conferirPin('111213')).resolves.toMatchObject({ motivo: 'pin', tentativas: { erros: 1 } });
+    await expect(t.sessao.conferirPin(PIN)).resolves.toEqual({ ok: true });
+    expect((await t.sessao.tentativas()).erros).toBe(0);
+    expect(t.sessao.estado()).toBe('desbloqueado');
+    for (let i = 0; i < 5; i++) await t.sessao.conferirPin('111213');
+    await expect(t.sessao.conferirPin(PIN)).resolves.toMatchObject({ motivo: 'pausa' });
+  });
+});

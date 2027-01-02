@@ -30,6 +30,11 @@ export const rotasTerapeuta: Route[] = [
         loadComponent: () => import('./ajustes/ajustes').then((m) => m.AjustesTerapeutaPagina),
       },
       {
+        path: 'ajustes/trocar-pin',
+        title: 'Trocar PIN',
+        loadComponent: () => import('./trocar-pin/trocar-pin').then((m) => m.TrocarPinPagina),
+      },
+      {
         path: 'ajustes/bloqueio',
         title: 'Bloqueio automático',
         loadComponent: () => import('./ajustes/bloqueio').then((m) => m.BloqueioAutomaticoPagina),

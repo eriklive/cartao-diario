@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
   Injector,
   afterNextRender,
   computed,
@@ -11,11 +10,10 @@ import {
   inject,
   input,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { estadoTentativas, normalizarTentativas, textoPausa, textoPinIncorreto } from '@cartao/shared/domain';
+import { estadoTentativas, textoPinIncorreto } from '@cartao/shared/domain';
 import { PIN_MIN, type Tentativas } from '@cartao/shared/models';
 import { CartaoStore } from '../../../core/dados/cartao-store';
 import { FocoDaTela } from '../../../core/foco-da-tela';
@@ -25,15 +23,17 @@ import { SessaoTerapeuta } from '../../../core/terapeuta/sessao-terapeuta';
 import { ApoioCvv } from '../../../ui/apoio';
 import { Icone } from '../../../ui/icone';
 import { TecladoPin } from '../../../ui/teclado-pin';
+import { AvisoPausa, PausaDoPin, TEXTO_FIM_DA_PAUSA } from '../pausa-pin';
 
 export const TEXTO_FALHA_AO_ABRIR = 'Não deu para abrir os dados do modo. Bloqueie e desbloqueie de novo.';
-export const TEXTO_FIM_DA_PAUSA = 'Você pode tentar de novo agora.';
+export { TEXTO_FIM_DA_PAUSA };
 
 /** Tela do PIN: porta do modo, sem nome, contagem nem nada do que está guardado. */
 @Component({
   selector: 'cd-desbloquear',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ApoioCvv, Icone, RouterLink, TecladoPin],
+  imports: [ApoioCvv, AvisoPausa, Icone, RouterLink, TecladoPin],
+  providers: [PausaDoPin],
   templateUrl: './desbloquear.html',
   styleUrl: './desbloquear.scss',
 })
@@ -44,7 +44,8 @@ export class DesbloquearPagina {
   private readonly injector = inject(Injector);
   private readonly relogio = inject(Relogio);
   private readonly teclado = viewChild.required(TecladoPin);
-  private readonly avisoPausa = viewChild<ElementRef<HTMLElement>>('avisoPausa');
+  private readonly avisoPausa = viewChild(AvisoPausa);
+  private readonly pausa = inject(PausaDoPin);
 
   /** `?volta=`: a tela do modo para onde ir depois do PIN. */
   readonly volta = input<string>();
@@ -56,25 +57,9 @@ export class DesbloquearPagina {
   /** Anúncio do fim da pausa. */
   protected readonly liberado = signal('');
 
-  /** Registro das tentativas enquanto há pausa; o tempo que falta vem do relógio do aparelho. */
-  private readonly pausa = signal<Tentativas | null>(null);
-  private readonly agora = signal(0);
-  private intervalo: ReturnType<typeof setInterval> | undefined;
+  protected readonly emPausa = this.pausa.emPausa;
+  /** O PIN abriu o modo: sair desta tela agora não é desistência. */
   private abriu = false;
-
-  protected readonly restanteMs = computed(() => {
-    const t = this.pausa();
-    return t ? estadoTentativas(t, new Date(this.agora())).restanteMs : 0;
-  });
-  protected readonly emPausa = computed(() => this.restanteMs() > 0);
-  protected readonly relogioDaPausa = computed(() => textoPausa(this.restanteMs()));
-  private readonly minutos = computed(() => Math.ceil(this.restanteMs() / 60_000));
-  /** Para o leitor de tela: só muda quando vira o minuto, não a cada segundo. */
-  protected readonly textoAcessivel = computed(() => {
-    this.minutos();
-    const tempo = untracked(this.relogioDaPausa);
-    return `Muitas tentativas seguidas. Você pode tentar de novo em ${tempo}. Nada foi apagado.`;
-  });
   protected readonly podeEnviar = computed(() => this.pin().length >= PIN_MIN && !this.abrindo() && !this.emPausa());
 
   constructor() {
@@ -88,8 +73,12 @@ export class DesbloquearPagina {
       documento.removeEventListener('visibilitychange', aoEsconder);
       // "Voltar" durante "Abrindo…": sem isto o modo abriria sozinho depois e puxaria a pessoa de volta.
       if (this.abrindo() && !this.abriu) this.sessao.bloquear('ausencia');
-      clearInterval(this.intervalo);
     });
+    this.pausa.aoAcabar = () => {
+      this.erro.set(null);
+      this.liberado.set(TEXTO_FIM_DA_PAUSA);
+      afterNextRender(() => this.teclado().focar(), { injector: this.injector });
+    };
     afterNextRender(() => this.teclado().focar());
     // A pausa em curso sobrevive a recarregar e fechar o app.
     void this.sessao.tentativas().then((t) => this.entrarEmPausa(t));
@@ -147,31 +136,8 @@ export class DesbloquearPagina {
   }
 
   private entrarEmPausa(tentativas: Tentativas): void {
-    this.agora.set(this.relogio.agora().getTime());
-    this.pausa.set(tentativas);
-    if (!this.emPausa()) {
-      this.pausa.set(null);
-      return;
-    }
+    if (!this.pausa.entrar(tentativas)) return;
     this.teclado().limpar();
-    clearInterval(this.intervalo);
-    this.intervalo = setInterval(() => this.passarSegundo(), 1000);
-    afterNextRender(() => this.avisoPausa()?.nativeElement.focus(), { injector: this.injector });
-  }
-
-  private passarSegundo(): void {
-    const agora = this.relogio.agora();
-    const atual = this.pausa();
-    // O relógio voltou: grava o fim corrigido, senão a pausa duraria o tempo que ele voltou.
-    if (atual && normalizarTentativas(atual, agora) !== atual) {
-      void this.sessao.tentativas().then((t) => this.pausa.update((p) => p && t));
-    }
-    this.agora.set(agora.getTime());
-    if (this.emPausa()) return;
-    clearInterval(this.intervalo);
-    this.pausa.set(null);
-    this.erro.set(null);
-    this.liberado.set(TEXTO_FIM_DA_PAUSA);
-    afterNextRender(() => this.teclado().focar(), { injector: this.injector });
+    afterNextRender(() => this.avisoPausa()?.focar(), { injector: this.injector });
   }
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AGORA, abrirNoDia, configurar, verificarAcessibilidade } from './apoio';
-import { PIN, criarModo, digitar, tituloDe } from './terapeuta';
+import { PIN, criarModo, desbloquear, digitar, tituloDe } from './terapeuta';
 
 test('criar o PIN: erro de PIN fácil, aviso com "Entendi", e o modo só existe depois de criar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -145,4 +145,31 @@ test('sem diário pessoal, a tela do PIN não oferece "Ir para meu diário"', as
   await expect(page.locator('.relogio')).toHaveText('0:30');
   await expect(page.getByRole('link', { name: 'Ir para meu diário' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'CVV 188' })).toBeVisible();
+});
+
+test('trocar o PIN: depois de bloquear, o antigo falha e o novo abre', async ({ page }) => {
+  await configurar(page);
+  await criarModo(page);
+  await page.goto('./terapeuta/ajustes');
+  await desbloquear(page);
+  await page.getByRole('link', { name: 'Trocar PIN' }).click();
+  await expect(tituloDe(page, 'Trocar PIN')).toBeFocused();
+  await verificarAcessibilidade(page);
+
+  await digitar(page, PIN);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('Passo 2 de 3')).toBeVisible();
+  await digitar(page, '730264');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('Passo 3 de 3')).toBeVisible();
+  await verificarAcessibilidade(page);
+  await digitar(page, '730264');
+  await page.getByRole('button', { name: 'Trocar PIN' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'PIN trocado.' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Bloquear agora' }).first().click();
+  await desbloquear(page, PIN);
+  await expect(page.getByRole('alert').filter({ hasText: 'PIN incorreto.' })).toBeVisible();
+  await desbloquear(page, '730264');
+  await expect(tituloDe(page, 'Ajustes')).toBeVisible();
 });

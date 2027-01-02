@@ -144,6 +144,25 @@ export class SessaoTerapeuta {
     return { ok: true };
   }
 
+  /**
+   * Confere o PIN atual sem mudar nada (antes de trocar o PIN ou desativar o
+   * modo). O erro e a pausa são os mesmos da tela do PIN.
+   */
+  async conferirPin(pin: string): Promise<ResultadoPin> {
+    const geracao = this.geracao;
+    const antes = await this.tentativas();
+    if (estadoTentativas(antes, this.relogio.agora()).emPausa) return { ok: false, motivo: 'pausa', tentativas: antes };
+    try {
+      await this.cofre.abrir(pin);
+    } catch (erro) {
+      if (!(erro instanceof PinIncorreto)) throw erro;
+      return geracao === this.geracao ? this.contarErro() : { ok: false, motivo: 'cancelado' };
+    }
+    if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };
+    await this.zerarTentativas();
+    return { ok: true };
+  }
+
   /** O PIN atual errado conta no mesmo contador da tela do PIN. */
   async trocarPin(atual: string, novo: string): Promise<ResultadoPin> {
     this.exigirPinValido(novo);
