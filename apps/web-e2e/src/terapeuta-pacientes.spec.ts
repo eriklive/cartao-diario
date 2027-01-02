@@ -134,7 +134,12 @@ test('ficha: contato e Ligar sem rolar, apoio, menu e nada do nome na URL', asyn
 
   await page.getByRole('button', { name: 'Mais ações' }).click();
   const folha = page.getByRole('dialog', { name: 'Mais ações' });
-  await expect(folha.getByRole('button')).toHaveText([/Bloquear agora/, /Editar ficha/, /Cancelar/]);
+  await expect(folha.getByRole('button')).toHaveText([
+    /Bloquear agora/,
+    /Editar ficha/,
+    /Encerrar acompanhamento/,
+    /Cancelar/,
+  ]);
   await verificarAcessibilidade(page);
   await folha.getByRole('button', { name: 'Bloquear agora' }).click();
   await desbloquear(page);
@@ -173,4 +178,50 @@ test('editar: salva sozinho, sobrevive a recarregar e pergunta sobre telefone in
   await expect(tituloDe(page, 'Ana')).toBeVisible();
   await expect(page.getByText('Prefere manhã.')).toBeVisible();
   await expect(page.getByText('Nenhum contato de emergência ainda.')).toBeVisible();
+});
+
+test('encerrar, desfazer, reativar e apagar de vez', async ({ page }) => {
+  await restaurarEmAparelhoNovo(page, await arquivoDeBackup([perfil(HOJE), paciente(idDe(1), 'João')], HOJE));
+  await page.goto(`./terapeuta/pacientes/${idDe(1)}`);
+  await desbloquear(page);
+
+  const acao = async (nome: string) => {
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: nome }).click();
+  };
+  const encerrar = async () => {
+    await acao('Encerrar acompanhamento');
+    const dialogo = page.getByRole('dialog', { name: 'Encerrar o acompanhamento de João?' });
+    await expect(dialogo).toBeVisible();
+    await verificarAcessibilidade(page);
+    await dialogo.getByRole('button', { name: 'Encerrar' }).click();
+  };
+  const encerrada = page.getByText('Acompanhamento encerrado em', { exact: false });
+
+  await encerrar();
+  await expect(encerrada).toBeVisible();
+  await expect(tituloDe(page, 'João')).toBeFocused();
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await expect(encerrada).toBeHidden();
+
+  await encerrar();
+  await page.getByRole('button', { name: 'Reativar acompanhamento' }).click();
+  await expect(page.getByText('João voltou para Ativos.')).toBeVisible();
+  await expect(encerrada).toBeHidden();
+
+  await encerrar();
+  await verificarAcessibilidade(page);
+  await acao('Apagar de vez');
+  const apagar = page.getByRole('dialog', { name: 'Apagar João de vez?' });
+  const nome = apagar.getByRole('textbox');
+  await expect(nome).toBeFocused();
+  await nome.fill('Joana');
+  await apagar.getByRole('button', { name: 'Apagar de vez' }).click();
+  await expect(apagar.getByText('O nome não confere. Digite João, como está na ficha.')).toBeVisible();
+  await verificarAcessibilidade(page);
+  await nome.fill('joao');
+  await apagar.getByRole('button', { name: 'Apagar de vez' }).click();
+  await expect(page.getByText('João foi apagado(a) deste aparelho.')).toBeVisible();
+  await expect(tituloDe(page, 'Pacientes')).toBeFocused();
+  await expect(page.getByRole('link', { name: 'Encerrados, 0 pacientes' })).toHaveAttribute('aria-current', 'page');
 });

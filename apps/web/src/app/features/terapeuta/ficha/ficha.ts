@@ -1,4 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { formatarDataNumerica, linkTelefone } from '@cartao/shared/domain';
 import type { ContatoEmergencia } from '@cartao/shared/models';
@@ -6,12 +19,17 @@ import { FocoDaTela } from '../../../core/foco-da-tela';
 import { PacientesStore, TEXTO_FICHA_INEXISTENTE } from '../../../core/terapeuta/pacientes';
 import { TerapeutaStore } from '../../../core/terapeuta/terapeuta-store';
 import { ApoioCvv } from '../../../ui/apoio';
+import { Avisos } from '../../../ui/avisos';
 import { Cabecalho } from '../../../ui/cabecalho';
+import { Dialogo } from '../../../ui/dialogo';
 import { Folha } from '../../../ui/folha';
 import { Icone } from '../../../ui/icone';
 import { DESTINOS_TERAPEUTA } from '../../../ui/menu-principal';
+import { AvisosDePaciente } from '../avisos-de-paciente';
 import { BloquearAgora } from '../botao-bloquear';
 import { EstadoListaPacientes } from '../pacientes/estado-lista';
+import { ApagarDeVez } from './apagar-de-vez';
+import { textoApagado, textoEncerrado, textoVoltouParaAtivos } from './textos';
 
 const nomeDoContato = (c: ContatoEmergencia) => c.nome || 'Contato';
 
@@ -19,7 +37,7 @@ const nomeDoContato = (c: ContatoEmergencia) => c.nome || 'Contato';
 @Component({
   selector: 'cd-ficha-paciente',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ApoioCvv, Cabecalho, Folha, Icone, RouterLink],
+  imports: [ApagarDeVez, ApoioCvv, Cabecalho, Dialogo, Folha, Icone, RouterLink],
   styles: `
     section,
     .acoes-folha {
@@ -70,6 +88,15 @@ const nomeDoContato = (c: ContatoEmergencia) => c.nome || 'Contato';
     .vazio {
       align-items: flex-start;
     }
+    .encerrada {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .perigo {
+      color: var(--cd-perigo);
+    }
   `,
   template: `
     <main class="cd-tela">
@@ -101,6 +128,13 @@ const nomeDoContato = (c: ContatoEmergencia) => c.nome || 'Contato';
 
       <div class="cd-conteudo">
         @if (paciente(); as p) {
+          @if (p.encerradoEm) {
+            <div class="cd-aviso encerrada">
+              <p>Acompanhamento encerrado em {{ data(p.encerradoEm) }}.</p>
+              <button type="button" class="cd-botao" (click)="reativar()">Reativar acompanhamento</button>
+            </div>
+          }
+
           <section aria-labelledby="sec-contatos">
             <h2 id="sec-contatos" class="cd-rotulo-secao">Contatos de emergência</h2>
             @if (p.contatos.length) {
@@ -144,7 +178,7 @@ const nomeDoContato = (c: ContatoEmergencia) => c.nome || 'Contato';
               <a class="cd-botao" [routerLink]="rotaEditar()">Editar ficha</a>
             </div>
           </section>
-        } @else if (aberto()) {
+        } @else if (aberto() && !apagando()) {
           <p>{{ textoInexistente }}</p>
           <a class="cd-botao" routerLink="/terapeuta/pacientes">Ver pacientes</a>
         }
@@ -157,9 +191,34 @@ const nomeDoContato = (c: ContatoEmergencia) => c.nome || 'Contato';
             <cd-icone nome="cadeado" [tamanho]="18" />Bloquear agora
           </button>
           <button type="button" class="cd-botao" (click)="editar()">Editar ficha</button>
+          @if (paciente()?.encerradoEm) {
+            <button type="button" class="cd-botao" (click)="menuAberto.set(false); reativar()">
+              Reativar acompanhamento
+            </button>
+            <button type="button" class="cd-botao perigo" (click)="pedir('apagar')">Apagar de vez</button>
+          } @else {
+            <button type="button" class="cd-botao" (click)="pedir('encerrar')">Encerrar acompanhamento</button>
+          }
           <button type="button" class="cd-botao cd-botao--texto" (click)="menuAberto.set(false)">Cancelar</button>
         </div>
       </cd-folha>
+
+      @if (paciente(); as p) {
+        <cd-dialogo
+          [aberto]="dialogo() === 'encerrar'"
+          [titulo]="'Encerrar o acompanhamento de ' + p.nome + '?'"
+          mensagem="A ficha vai para Encerrados com a data de hoje. Nada é apagado e dá para reativar quando quiser."
+          rotuloConfirmar="Encerrar"
+          (cancelar)="dialogo.set(null)"
+          (confirmar)="encerrar()"
+        />
+        <cd-apagar-de-vez
+          [aberto]="dialogo() === 'apagar'"
+          [paciente]="p"
+          (cancelar)="dialogo.set(null)"
+          (confirmado)="apagar()"
+        />
+      }
     </main>
   `,
 })
@@ -170,6 +229,10 @@ export class FichaPacientePagina {
   private readonly foco = inject(FocoDaTela);
   private readonly bloqueador = inject(BloquearAgora);
   private readonly lista = inject(EstadoListaPacientes);
+  private readonly avisos = inject(Avisos);
+  private readonly avisosDePaciente = inject(AvisosDePaciente);
+  private readonly documento = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
 
   readonly id = input.required<string>();
 
@@ -178,6 +241,8 @@ export class FichaPacientePagina {
   protected readonly data = formatarDataNumerica;
   protected readonly tel = linkTelefone;
   protected readonly menuAberto = signal(false);
+  protected readonly dialogo = signal<'encerrar' | 'apagar' | null>(null);
+  protected readonly apagando = signal(false);
   protected readonly paciente = computed(() => this.pacientes.pacientes().find((p) => p.id === this.id()));
   /** Com o modo bloqueado os dados somem: aí não é "ficha inexistente". */
   protected readonly aberto = computed(() => this.store.perfil() !== null);
@@ -192,7 +257,10 @@ export class FichaPacientePagina {
     return `${mes}/${ano}`;
   });
 
+  private destruida = false;
+
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.destruida = true));
     effect(() => {
       const id = this.id();
       untracked(() => {
@@ -208,6 +276,77 @@ export class FichaPacientePagina {
 
   protected rotulo(c: ContatoEmergencia): string {
     return `Ligar para ${[nomeDoContato(c), c.relacao].filter(Boolean).join(', ')}`;
+  }
+
+  protected pedir(dialogo: 'encerrar' | 'apagar'): void {
+    this.menuAberto.set(false);
+    this.dialogo.set(dialogo);
+  }
+
+  protected async encerrar(): Promise<void> {
+    const p = this.paciente();
+    this.dialogo.set(null);
+    if (!p) return;
+    try {
+      await this.pacientes.encerrar(p.id);
+    } catch (erro) {
+      this.avisos.falha(erro);
+      return;
+    }
+    this.avisosDePaciente.info(textoEncerrado(p.nome), {
+      rotulo: 'Desfazer',
+      executar: () => void this.desfazer(p.id),
+    });
+    this.focarTitulo();
+  }
+
+  protected async reativar(): Promise<void> {
+    const p = this.paciente();
+    if (!p) return;
+    try {
+      await this.pacientes.reativar(p.id);
+    } catch (erro) {
+      this.avisos.falha(erro);
+      return;
+    }
+    this.avisosDePaciente.info(textoVoltouParaAtivos(p.nome));
+    this.focarTitulo();
+  }
+
+  protected async apagar(): Promise<void> {
+    const p = this.paciente();
+    if (!p || this.apagando()) return;
+    this.apagando.set(true);
+    this.dialogo.set(null);
+    try {
+      await this.pacientes.apagarDeVez(p.id);
+    } catch (erro) {
+      this.apagando.set(false);
+      this.avisos.falha(erro, 'Não deu para apagar agora. Nada foi alterado. Tente de novo.');
+      return;
+    }
+    this.avisosDePaciente.info(textoApagado(p.nome));
+    this.foco.focarTituloAoChegar();
+    await this.router.navigateByUrl('/terapeuta/pacientes?aba=encerrados', { replaceUrl: true });
+  }
+
+  /** "Desfazer" do aviso: vale mesmo que a pessoa já tenha saído da ficha. */
+  private async desfazer(id: string): Promise<void> {
+    try {
+      await this.pacientes.reativar(id);
+    } catch (erro) {
+      this.avisos.falha(erro);
+      return;
+    }
+    this.focarTitulo();
+  }
+
+  /** Depois de o diálogo fechar e a ficha mudar, o foco vai para o título. */
+  private focarTitulo(): void {
+    if (this.destruida) return;
+    afterNextRender(() => this.documento.querySelector<HTMLElement>('main h1')?.focus(), {
+      injector: this.injector,
+    });
   }
 
   protected bloquear(): void {

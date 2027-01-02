@@ -17,6 +17,7 @@ import { SessaoTerapeuta } from '../../../core/terapeuta/sessao-terapeuta';
 import { Avisos } from '../../../ui/avisos';
 import { Cabecalho } from '../../../ui/cabecalho';
 import { Dialogo } from '../../../ui/dialogo';
+import { AvisosDePaciente } from '../avisos-de-paciente';
 import { CamposPacienteForm } from './campos-paciente';
 import {
   SEM_ERROS,
@@ -84,6 +85,7 @@ export class NovoPacientePagina implements SaidaConfirmavel {
   private readonly sessao = inject(SessaoTerapeuta);
   private readonly router = inject(Router);
   private readonly avisos = inject(Avisos);
+  private readonly avisosDePaciente = inject(AvisosDePaciente);
   private readonly campos = viewChild.required(CamposPacienteForm);
 
   protected readonly hoje = inject(Relogio).hoje();
@@ -156,7 +158,7 @@ export class NovoPacientePagina implements SaidaConfirmavel {
       return;
     }
     this.salvo = true;
-    this.avisos.info(textoFichaCriada(campos.nome));
+    this.avisosDePaciente.info(textoFichaCriada(campos.nome));
     await this.router.navigate(['/terapeuta/pacientes', id], { replaceUrl: true });
   }
 
