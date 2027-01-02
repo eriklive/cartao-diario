@@ -1,19 +1,29 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { TEXTO_PIN_OBVIO } from '@cartao/shared/domain';
 import { ErroDeValidacao } from '../../../core/dados/cartao-store';
+import { BloqueioAutomatico } from '../../../core/terapeuta/bloqueio-automatico';
 import { ModoJaExiste } from '../../../core/terapeuta/cofre-terapeuta';
+import { PacientesStore } from '../../../core/terapeuta/pacientes';
 import { SessaoTerapeuta, type Suporte } from '../../../core/terapeuta/sessao-terapeuta';
 import { TEXTOS_SEM_SUPORTE, TEXTO_PINS_DIFERENTES } from '../criar-pin/criar-pin';
 import { ComecarPagina } from './comecar';
 
-async function montar(suporte: Suporte = 'ok') {
+async function montar(suporte: Suporte = 'ok', de?: string) {
   const criar = vi.fn<(pin: string) => Promise<void>>().mockResolvedValue();
+  const definirNome = vi.fn<(nome: string) => Promise<void>>().mockResolvedValue();
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: SessaoTerapeuta, useValue: { criar, suporteDisponivel: () => Promise.resolve(suporte) } },
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(de ? { de } : {}) } } },
+      {
+        provide: SessaoTerapeuta,
+        useValue: { criar, estado: signal('desbloqueado'), suporteDisponivel: () => Promise.resolve(suporte) },
+      },
+      { provide: PacientesStore, useValue: { definirNome } },
+      { provide: BloqueioAutomatico, useValue: { iniciar: vi.fn(), parar: vi.fn() } },
     ],
   });
   const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -41,12 +51,28 @@ async function montar(suporte: Suporte = 'ok') {
   const titulo = () => el.querySelector('h1')?.textContent?.trim();
   const erro = () => el.querySelector('[role="alert"]')?.textContent?.trim();
   const campo = () => el.querySelector<HTMLInputElement>('input[name="pin"]');
-  return { el, criar, navegar, botao, tocar, digitar, entendi, titulo, erro, campo };
+  const comecarNoPin = () => tocar('Continuar e criar PIN');
+  return {
+    el,
+    criar,
+    definirNome,
+    comecarNoPin,
+    fixture,
+    navegar,
+    botao,
+    tocar,
+    digitar,
+    entendi,
+    titulo,
+    erro,
+    campo,
+  };
 }
 
 describe('criar o PIN do modo terapeuta', () => {
   it('"Continuar" só com 6 números; PIN fácil mostra o erro, limpa e foca o campo', async () => {
     const t = await montar();
+    await t.comecarNoPin();
     expect(t.titulo()).toBe('Crie um PIN');
     await t.digitar('48291');
     expect(t.botao('Continuar').disabled).toBe(true);
@@ -66,6 +92,7 @@ describe('criar o PIN do modo terapeuta', () => {
 
   it('confirmação exige "Entendi"; PINs diferentes voltam ao começo sem gravar nada', async () => {
     const t = await montar();
+    await t.comecarNoPin();
     await t.digitar('482915');
     await t.tocar('Continuar');
     expect(t.titulo()).toBe('Digite o PIN de novo');
@@ -85,11 +112,12 @@ describe('criar o PIN do modo terapeuta', () => {
     await t.digitar('482915');
     await t.tocar('Criar PIN');
     expect(t.criar).toHaveBeenCalledExactlyOnceWith('482915');
-    expect(t.navegar).toHaveBeenCalledWith('/terapeuta', { replaceUrl: true });
+    expect(t.titulo()).toBe('PIN criado. Como quer ser chamado(a)?');
   });
 
   it('voltar do passo 2b volta a 2a com o campo vazio; falha ao criar mostra a mensagem', async () => {
     const t = await montar();
+    await t.comecarNoPin();
     await t.digitar('482915');
     await t.tocar('Continuar');
     await t.digitar('48');
@@ -110,6 +138,7 @@ describe('criar o PIN do modo terapeuta', () => {
 
   it('modo criado em outra aba: leva à tela do PIN', async () => {
     const t = await montar();
+    await t.comecarNoPin();
     t.criar.mockRejectedValueOnce(new ModoJaExiste());
     await t.digitar('482915');
     await t.tocar('Continuar');
@@ -121,8 +150,60 @@ describe('criar o PIN do modo terapeuta', () => {
 
   it.each(['sem-protecao', 'sem-armazenamento'] as const)('%s: só a mensagem, sem teclado', async (suporte) => {
     const t = await montar(suporte);
+    await t.comecarNoPin();
     expect(t.erro()).toBe(TEXTOS_SEM_SUPORTE[suporte]);
     expect(t.campo()).toBeNull();
     expect(t.el.querySelector('.cd-rodape')).toBeNull();
+  });
+});
+
+describe('passos da ativação', () => {
+  async function ateONome() {
+    const t = await montar();
+    await t.comecarNoPin();
+    await t.digitar('482915');
+    await t.tocar('Continuar');
+    await t.digitar('482915');
+    await t.entendi();
+    await t.tocar('Criar PIN');
+    return t;
+  }
+
+  it('começa no "Sobre", sem nada gravado; voltar do PIN volta a ele', async () => {
+    const t = await montar();
+    expect(t.titulo()).toBe('Organize seus pacientes, só neste aparelho');
+    await t.comecarNoPin();
+    expect(t.titulo()).toBe('Crie um PIN');
+    await t.tocar('Voltar');
+    expect(t.titulo()).toBe('Organize seus pacientes, só neste aparelho');
+    expect(t.criar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['boas-vindas', '/boas-vindas'],
+    ['ajustes', '/ajustes'],
+    ['recomecar', '/hoje'],
+    ['https://exemplo.com', '/hoje'],
+  ])('"Agora não" vindo de %s volta para %s', async (de, destino) => {
+    const t = await montar('ok', de);
+    await t.tocar('Agora não');
+    expect(t.navegar).toHaveBeenCalledWith(destino, { replaceUrl: true });
+  });
+
+  it('"Começar" grava o nome; "Pular" não grava; os dois vão para o Início', async () => {
+    let t = await ateONome();
+    const campo = t.el.querySelector<HTMLInputElement>('input[type="text"]');
+    if (!campo) throw new Error('sem o campo');
+    campo.value = 'Fernanda';
+    campo.dispatchEvent(new Event('input'));
+    await t.fixture.whenStable();
+    await t.tocar('Começar');
+    expect(t.definirNome).toHaveBeenCalledExactlyOnceWith('Fernanda');
+    expect(t.navegar).toHaveBeenCalledWith('/terapeuta', { replaceUrl: true });
+
+    t = await ateONome();
+    await t.tocar('Pular');
+    expect(t.definirNome).not.toHaveBeenCalled();
+    expect(t.navegar).toHaveBeenCalledWith('/terapeuta', { replaceUrl: true });
   });
 });

@@ -22,7 +22,7 @@ test('esqueci o PIN: recomeçar apaga só o modo; o diário continua', async ({ 
   await page.getByLabel('Para confirmar, digite APAGAR').fill('apagar');
   await apagar.click();
 
-  await page.waitForURL('**/terapeuta/comecar');
+  await page.waitForURL('**/terapeuta/comecar?de=recomecar');
   await expect(page.getByText('Os dados do modo foram apagados. Seu diário pessoal continua igual.')).toBeVisible();
 
   // O modo não existe mais e o diário está como antes.

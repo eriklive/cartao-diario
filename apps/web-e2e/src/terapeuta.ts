@@ -12,11 +12,13 @@ export async function digitar(page: Page, pin: string): Promise<void> {
 
 export async function criarModo(page: Page, pin = PIN): Promise<void> {
   await page.goto('./terapeuta/comecar');
+  await page.getByRole('button', { name: 'Continuar e criar PIN' }).click();
   await digitar(page, pin);
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Entendi').check();
   await digitar(page, pin);
   await page.getByRole('button', { name: 'Criar PIN' }).click();
+  await page.getByRole('button', { name: 'Pular' }).click();
   await expect(tituloDe(page, 'Olá')).toBeVisible();
 }
 

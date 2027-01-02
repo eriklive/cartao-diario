@@ -48,7 +48,7 @@ describe('recomeçar o modo', () => {
     await t.apagar();
     expect(t.sessao.apagarModo).toHaveBeenCalledOnce();
     expect(t.avisos()).toContain(TEXTO_MODO_APAGADO);
-    expect(t.navegar).toHaveBeenCalledWith('/terapeuta/comecar', { replaceUrl: true });
+    expect(t.navegar).toHaveBeenCalledWith('/terapeuta/comecar?de=recomecar', { replaceUrl: true });
   });
 
   it('com erro, fica na tela e avisa', async () => {

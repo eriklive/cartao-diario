@@ -6,6 +6,7 @@ test('criar o PIN: erro de PIN fácil, aviso com "Entendi", e o modo só existe 
   await page.setViewportSize({ width: 390, height: 844 });
   await configurar(page);
   await page.goto('./terapeuta/comecar');
+  await page.getByRole('button', { name: 'Continuar e criar PIN' }).click();
   await expect(tituloDe(page, 'Crie um PIN')).toBeFocused();
   await expect(page.getByRole('img', { name: 'Passo 2 de 3' })).toBeVisible();
   await expect(page).toHaveTitle('Cartão Diário');

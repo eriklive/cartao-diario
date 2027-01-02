@@ -99,6 +99,6 @@ export class RecomecarPagina {
       return;
     }
     this.avisos.info(TEXTO_MODO_APAGADO);
-    await this.router.navigateByUrl('/terapeuta/comecar', { replaceUrl: true });
+    await this.router.navigateByUrl('/terapeuta/comecar?de=recomecar', { replaceUrl: true });
   }
 }

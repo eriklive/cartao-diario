@@ -69,3 +69,21 @@
     accent-color: var(--cd-primaria);
   }
 }
+
+/* Passos "Sobre" e "Nome" da ativação, que usam a mesma moldura. */
+ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+form .cd-campo {
+  width: 100%;
+}
+
+.acoes {
+  flex-direction: column;
+  gap: 4px;
+}
