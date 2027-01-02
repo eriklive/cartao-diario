@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Cabecalho } from './cabecalho';
-import { DESTINOS_MENU, destinoAtual } from './menu-principal';
+import { DESTINOS_MENU, DESTINOS_TERAPEUTA, destinoAtual } from './menu-principal';
 
 // jsdom não implementa showModal/close do <dialog>.
 const proto = HTMLDialogElement.prototype as HTMLDialogElement & Record<string, unknown>;
@@ -43,6 +43,15 @@ describe('destinoAtual', () => {
   });
 });
 
+describe('destinoAtual no modo terapeuta', () => {
+  it('casa com os destinos passados, não com os do diário', () => {
+    expect(destinoAtual('/terapeuta', DESTINOS_TERAPEUTA)?.rotulo).toBe('Início');
+    expect(destinoAtual('/terapeuta/ajustes', DESTINOS_TERAPEUTA)?.rotulo).toBe('Ajustes');
+    expect(destinoAtual('/terapeuta/pacientes', DESTINOS_TERAPEUTA)?.rotulo).toBe('Pacientes');
+    expect(destinoAtual('/hoje', DESTINOS_TERAPEUTA)).toBeUndefined();
+  });
+});
+
 describe('DESTINOS_MENU', () => {
   it('tem os 6 destinos na ordem combinada', () => {
     expect(DESTINOS_MENU.map((d) => [d.rotulo, d.rota])).toEqual([
@@ -73,6 +82,19 @@ class TelaTeste {
 })
 class TelaInterna {}
 
+@Component({
+  selector: 'cd-tela-terapeuta',
+  imports: [Cabecalho],
+  template: `<main>
+    <cd-cabecalho titulo="Olá" selo="Modo terapeuta" [menu]="true" [destinosMenu]="destinos">
+      <button cdAcoes type="button" class="cd-botao-icone" aria-label="Bloquear agora">x</button>
+    </cd-cabecalho>
+  </main>`,
+})
+class TelaTerapeuta {
+  protected readonly destinos = DESTINOS_TERAPEUTA;
+}
+
 async function montar(url = '/exportar') {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
@@ -81,6 +103,7 @@ async function montar(url = '/exportar') {
         { path: 'exportar', component: TelaTeste },
         { path: 'hoje', component: TelaTeste, data: {} },
         { path: 'ajustes/comportamentos', component: TelaInterna },
+        { path: 'terapeuta', component: TelaTerapeuta },
         { path: '**', component: TelaTeste },
       ]),
     ],
@@ -99,6 +122,22 @@ async function montar(url = '/exportar') {
 
 describe('cd-menu-principal', () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it('no modo terapeuta, lista os destinos do modo e o menu vem depois das ações', async () => {
+    const { harness, botao, link } = await montar('/terapeuta');
+    const focaveis = [...document.querySelectorAll('header button, header a')]
+      .filter((b) => !b.closest('dialog'))
+      .map((b) => b.getAttribute('aria-label'));
+    expect(focaveis).toEqual(['Bloquear agora', 'Abrir menu']);
+    botao()?.click();
+    await harness.fixture.whenStable();
+    const rotulos = [...document.querySelectorAll('nav[aria-label="Navegação principal"] a')].map((a) =>
+      a.textContent?.trim(),
+    );
+    expect(rotulos).toEqual(['Início', 'Pacientes', 'Ajustes']);
+    expect(link('Início').getAttribute('aria-current')).toBe('page');
+    expect(link('Ajustes').getAttribute('href')).toBe('/terapeuta/ajustes');
+  });
 
   it('aria-expanded acompanha a folha e o toque duplo abre uma só', async () => {
     const { harness, botao, dialogo } = await montar();

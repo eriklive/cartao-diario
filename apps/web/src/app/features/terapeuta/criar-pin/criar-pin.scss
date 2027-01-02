@@ -1,0 +1,89 @@
+.topo {
+  padding: 8px var(--cd-margem) 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.voltar {
+  width: 44px;
+  flex-shrink: 0;
+  margin-left: -10px;
+}
+
+.pontos {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--cd-borda-forte);
+}
+
+.ponto--ativo {
+  width: 24px;
+  background: var(--cd-primaria);
+}
+
+.passo {
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.selo {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--cd-primaria-suave);
+  color: var(--cd-primaria);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.aviso-pin {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.entendi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+
+  input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--cd-primaria);
+  }
+}
+
+/* Passos "Sobre" e "Nome" da ativação, que usam a mesma moldura. */
+ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+form .cd-campo {
+  width: 100%;
+}
+
+.acoes {
+  flex-direction: column;
+  gap: 4px;
+}

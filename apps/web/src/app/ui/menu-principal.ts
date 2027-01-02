@@ -7,6 +7,7 @@ import {
   afterNextRender,
   computed,
   inject,
+  input,
   signal,
   viewChild,
 } from '@angular/core';
@@ -35,10 +36,20 @@ export const DESTINOS_MENU: readonly DestinoMenu[] = [
   { rota: '/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: true },
 ];
 
+/**
+ * Destinos do menu no modo terapeuta. "Sessões" entra com #57: sem item que
+ * leve a tela que ainda não existe.
+ */
+export const DESTINOS_TERAPEUTA: readonly DestinoMenu[] = [
+  { rota: '/terapeuta', rotulo: 'Início', icone: 'hoje', exata: true },
+  { rota: '/terapeuta/pacientes', rotulo: 'Pacientes', icone: 'pessoas', exata: false },
+  { rota: '/terapeuta/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: false },
+];
+
 /** O destino do menu que corresponde à URL (sem `?` e `#`), se houver. */
-export function destinoAtual(url: string): DestinoMenu | undefined {
+export function destinoAtual(url: string, destinos: readonly DestinoMenu[] = DESTINOS_MENU): DestinoMenu | undefined {
   const caminho = url.split(/[?#]/)[0];
-  return DESTINOS_MENU.find((d) => caminho === d.rota || (!d.exata && caminho.startsWith(`${d.rota}/`)));
+  return destinos.find((d) => caminho === d.rota || (!d.exata && caminho.startsWith(`${d.rota}/`)));
 }
 
 let seq = 0;
@@ -147,7 +158,7 @@ let seq = 0;
       </div>
       <nav aria-label="Navegação principal">
         <ul>
-          @for (d of destinos; track d.rota) {
+          @for (d of destinos(); track d.rota) {
             <li>
               <a
                 [attr.href]="href(d)"
@@ -171,7 +182,7 @@ export class MenuPrincipal {
   private readonly injector = inject(Injector);
   private readonly titulo = viewChild.required<ElementRef<HTMLElement>>('titulo');
 
-  protected readonly destinos = DESTINOS_MENU;
+  readonly destinos = input<readonly DestinoMenu[]>(DESTINOS_MENU);
   protected readonly idTitulo = `menu-principal-titulo-${++seq}`;
   readonly aberta = signal(false);
 
@@ -182,7 +193,7 @@ export class MenuPrincipal {
     ),
     { initialValue: this.router.url },
   );
-  protected readonly atual = computed(() => destinoAtual(this.url()));
+  protected readonly atual = computed(() => destinoAtual(this.url(), this.destinos()));
 
   protected href(d: DestinoMenu): string {
     return this.location.prepareExternalUrl(d.rota);

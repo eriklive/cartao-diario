@@ -1,20 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IMPULSOS_FIXOS, LIMITE_ALVOS, PerfilSchema, type Horario } from '@cartao/shared/models';
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { Armazenamento } from '../../core/plataforma/armazenamento';
 import { Backups } from '../../core/plataforma/backups';
 import { LembreteCalendario } from '../../core/plataforma/lembrete-calendario';
+import type { ArquivoEscolhido } from '../../core/terapeuta/restauracao';
 import { Avisos } from '../../ui/avisos';
 import { Icone } from '../../ui/icone';
 import { Interruptor } from '../../ui/interruptor';
+import { AvisoBackupDoModo } from '../terapeuta/restaurar/aviso-backup-do-modo';
 
 const HORARIOS: Horario[] = ['20:00', '21:00', '22:00', '23:00'];
 
 @Component({
   selector: 'cd-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icone, Interruptor],
+  imports: [AvisoBackupDoModo, Icone, Interruptor, RouterLink],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.scss',
 })
@@ -38,6 +40,7 @@ export class OnboardingPagina {
   protected readonly lembreteAtivo = signal(true);
   protected readonly horario = signal<Horario>('21:00');
   protected readonly salvando = signal(false);
+  protected readonly backupDoModo = signal<ArquivoEscolhido | null>(null);
 
   protected readonly nomeValido = computed(() => PerfilSchema.shape.nome.safeParse(this.nome()).success);
   protected readonly podeAdicionar = computed(() => this.alvos().length < LIMITE_ALVOS);
@@ -105,7 +108,12 @@ export class OnboardingPagina {
     const arquivo = input.files?.[0];
     input.value = '';
     if (!arquivo) return;
+    this.backupDoModo.set(null);
     const leitura = await this.backups.ler(arquivo);
+    if ('doModo' in leitura) {
+      this.backupDoModo.set(leitura.doModo);
+      return;
+    }
     if (!leitura.ok) {
       this.avisos.erro(leitura.erro);
       return;

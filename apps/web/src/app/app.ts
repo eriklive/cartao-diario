@@ -3,11 +3,12 @@ import { RouterOutlet } from '@angular/router';
 import { CartaoStore } from './core/dados/cartao-store';
 import { ApoioCvv } from './ui/apoio';
 import { AvisosRegiao } from './ui/avisos';
+import { CapaPrivacidade } from './ui/capa-privacidade';
 
 @Component({
   selector: 'cd-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, AvisosRegiao, ApoioCvv],
+  imports: [RouterOutlet, AvisosRegiao, ApoioCvv, CapaPrivacidade],
   // Só a falha da primeira leitura (sem nenhum dado na memória) troca o app por esta tela.
   // Uma releitura que falha depois (outra aba gravou) mantém as telas; o Histórico oferece "Tentar de novo".
   template: `
@@ -26,6 +27,7 @@ import { AvisosRegiao } from './ui/avisos';
       <router-outlet />
     }
     <cd-avisos />
+    <cd-capa-privacidade />
   `,
 })
 export class App {

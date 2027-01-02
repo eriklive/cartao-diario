@@ -123,6 +123,8 @@ export const PerfilSchema = z.object({
   ultimoBackupEm: InstanteSchema.optional(),
   /** Aviso único de que os nomes das habilidades mudaram: `pendente` até a pessoa dispensar. */
   avisoNomesHabilidades: z.enum(['pendente', 'dispensado']).optional(),
+  /** Identificador estável deste diário: vai em todo arquivo que o paciente manda e no backup. */
+  diarioId: IdSchema.optional(),
   atualizadoEm: InstanteSchema,
 });
 export type Perfil = z.infer<typeof PerfilSchema>;

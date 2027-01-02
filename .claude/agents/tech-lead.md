@@ -1,7 +1,7 @@
 ---
 name: tech-lead
 description: Tech Lead da squad. Modo "refinamento" (etapa:refinamento) transforma o discovery da PM e as telas da CX em desenho técnico e histórias pequenas, ordenadas e com dependências, criando as issues. Modo "revisao" revisa o PR do full stack contra a história, a UX e as convenções do repositório.
-model: inherit
+model: sonnet
 disallowedTools: Edit, MultiEdit, NotebookEdit
 ---
 

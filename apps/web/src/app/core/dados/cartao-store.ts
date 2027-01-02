@@ -249,6 +249,7 @@ export class CartaoStore {
       nome: entrada.nome.trim(),
       lembrete: entrada.lembrete,
       onboardingConcluidoEm: agora,
+      diarioId: this.perfil()?.diarioId ?? novoId(),
       atualizadoEm: agora,
     };
     await this.salvar({ perfil, comportamentos: novos });
@@ -491,10 +492,16 @@ export class CartaoStore {
   }
 
   async restaurarBackup(backup: Backup): Promise<void> {
-    await this.repo.substituirTudo(backup.dados);
+    // O id do diário é o do backup; backup antigo, sem id, mantém o do aparelho (ou ganha um).
+    const { perfil } = backup.dados;
+    const dados: Dados = {
+      ...backup.dados,
+      perfil: perfil && { ...perfil, diarioId: perfil.diarioId ?? this.perfil()?.diarioId ?? novoId() },
+    };
+    await this.repo.substituirTudo(dados);
     // Um espelho pendente é de antes do backup: não pode voltar por cima dele.
     this.espelho.limparTodos();
-    this._dados.set(backup.dados);
+    this._dados.set(dados);
   }
 
   /**

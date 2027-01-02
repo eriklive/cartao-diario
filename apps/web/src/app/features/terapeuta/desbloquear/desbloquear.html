@@ -1,0 +1,42 @@
+<main class="cd-tela">
+  <div class="cd-conteudo porta">
+    <span class="selo"><cd-icone nome="cadeado" [tamanho]="14" />Modo terapeuta</span>
+    <span class="cadeado" aria-hidden="true"><cd-icone nome="cadeado" [tamanho]="40" /></span>
+    <h1 class="cd-titulo-tela" tabindex="-1">Digite seu PIN</h1>
+
+    @if (emPausa()) {
+      <cd-aviso-pausa />
+    }
+    <p class="cd-ajuda" aria-live="polite">{{ liberado() }}</p>
+
+    <cd-teclado-pin
+      [valor]="pin()"
+      [erro]="erro()"
+      [desabilitado]="abrindo() || emPausa()"
+      (valorChange)="digitar($event)"
+      (enviar)="desbloquear()"
+    />
+
+    <button
+      type="button"
+      class="cd-botao cd-botao--primario cd-botao--largo"
+      [disabled]="!podeEnviar()"
+      [attr.aria-busy]="abrindo()"
+      (click)="desbloquear()"
+    >
+      {{ abrindo() ? 'Abrindo…' : 'Desbloquear' }}
+    </button>
+
+    <a class="cd-botao cd-botao--texto" routerLink="/terapeuta/esqueci-pin">Esqueci o PIN</a>
+
+    <div class="saidas">
+      @if (temDiario()) {
+        <a class="cd-botao cd-botao--texto" routerLink="/hoje" (click)="irParaDiario()">
+          Ir para meu diário
+          <cd-icone nome="avancar" [tamanho]="18" />
+        </a>
+      }
+      <cd-apoio-cvv />
+    </div>
+  </div>
+</main>

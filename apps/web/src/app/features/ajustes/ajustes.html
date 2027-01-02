@@ -108,13 +108,21 @@
             Restaurar
             <input
               type="file"
-              accept="application/json,.json"
+              accept="application/json,.json,.backup"
               class="cd-visualmente-oculto"
               (change)="escolherBackup($event)"
             />
           </label>
         </div>
         <span class="cd-ajuda">Último backup: {{ ultimoBackup() }}</span>
+        @if (temModoTerapeuta()) {
+          <span class="cd-ajuda">
+            O backup do diário não leva os dados do modo terapeuta. Eles têm backup próprio, cifrado.
+          </span>
+        }
+        @if (backupDoModo(); as arquivo) {
+          <cd-aviso-backup-do-modo [arquivo]="arquivo" />
+        }
         @switch (armazenamento.persistente()) {
           @case (true) {
             <span class="cd-ajuda">O navegador está protegendo estes dados contra limpeza automática.</span>
@@ -165,6 +173,28 @@
         </div>
       </div>
     </section>
+
+    @if (estadoDoModo() !== 'carregando') {
+      <section class="secao" aria-labelledby="sec-modo">
+        <h2 id="sec-modo" class="cd-rotulo-secao">Modo terapeuta</h2>
+        <div class="cd-lista">
+          @if (temModoTerapeuta()) {
+            <a class="cd-lista__item" routerLink="/terapeuta">
+              <span class="cd-lista__texto"><span class="cd-lista__titulo">Ir para o modo terapeuta</span></span>
+              <cd-icone nome="avancar" [tamanho]="18" />
+            </a>
+          } @else {
+            <a class="cd-lista__item" routerLink="/terapeuta/comecar" [queryParams]="{ de: 'ajustes' }">
+              <span class="cd-lista__texto">
+                <span class="cd-lista__titulo">Usar o app como terapeuta</span>
+                <span class="cd-lista__detalhe">Organize pacientes, protegido por PIN e separado do seu diário.</span>
+              </span>
+              <cd-icone nome="avancar" [tamanho]="18" />
+            </a>
+          }
+        </div>
+      </section>
+    }
 
     <section class="secao" aria-labelledby="sec-privacidade">
       <h2 id="sec-privacidade" class="cd-rotulo-secao">Privacidade</h2>

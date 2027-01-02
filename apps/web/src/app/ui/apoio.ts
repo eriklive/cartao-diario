@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { Icone } from './icone';
 
-/** Atalho fixo para o CVV (188). */
+/**
+ * Atalho fixo para o CVV (188). Na ficha do paciente (`variante="ficha"`), o
+ * texto é para quem acompanha e o SAMU (192) vem junto.
+ */
 @Component({
   selector: 'cd-apoio-cvv',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,13 +25,26 @@ import { Icone } from './icone';
     }
   `,
   template: `
-    <a href="tel:188">
-      <cd-icone nome="apoio" [tamanho]="16" />
-      Precisa de apoio agora? <b>CVV 188</b>
-    </a>
+    @if (variante() === 'ficha') {
+      <a href="tel:188">
+        <cd-icone nome="apoio" [tamanho]="16" />
+        <span><b>CVV 188</b> · apoio emocional 24h, de graça. Pode indicar ao paciente.</span>
+      </a>
+      <a href="tel:192">
+        <cd-icone nome="telefone" [tamanho]="16" />
+        <span><b>SAMU 192</b> · urgência médica, 24h.</span>
+      </a>
+    } @else {
+      <a href="tel:188">
+        <cd-icone nome="apoio" [tamanho]="16" />
+        Precisa de apoio agora? <b>CVV 188</b>
+      </a>
+    }
   `,
 })
-export class ApoioCvv {}
+export class ApoioCvv {
+  readonly variante = input<'diario' | 'ficha'>('diario');
+}
 
 /** Título do destaque no dia de hoje (e nos dias que ainda dá para editar). */
 export const TITULO_APOIO = 'Você não precisa passar por isso sozinho(a).';

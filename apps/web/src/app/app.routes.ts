@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Route, Router } from '@angular/router';
 import { confirmarSaida, exigeConfiguracao, exigeDiaValido, exigeSemConfiguracao } from './core/guardas';
+import { abreNoUltimoModo, anotaModoDiario } from './core/terapeuta/guardas-terapeuta';
 
 export const appRoutes: Route[] = [
   {
@@ -9,15 +10,16 @@ export const appRoutes: Route[] = [
     canActivate: [exigeSemConfiguracao],
     loadComponent: () => import('./features/onboarding/onboarding').then((m) => m.OnboardingPagina),
   },
+  // Só a abertura: escolhe entre o diário e o modo terapeuta.
+  { path: '', pathMatch: 'full', canActivate: [abreNoUltimoModo], children: [] },
   {
     path: '',
-    canActivate: [exigeConfiguracao],
+    canActivate: [exigeConfiguracao, anotaModoDiario],
     children: [
       {
         // Telas principais (com o botão de menu no cabeçalho).
         path: '',
         children: [
-          { path: '', pathMatch: 'full', redirectTo: 'hoje' },
           {
             path: 'hoje',
             title: 'Hoje',
@@ -82,6 +84,11 @@ export const appRoutes: Route[] = [
           inject(Router).createUrlTree(['/dia', params['data']], { queryParams: { novo: 1 } }),
       },
     ],
+  },
+  {
+    // Modo terapeuta: fora do primeiro acesso do diário e fora do bundle inicial.
+    path: 'terapeuta',
+    loadChildren: () => import('./features/terapeuta/terapeuta.routes').then((m) => m.rotasTerapeuta),
   },
   { path: '**', redirectTo: 'hoje' },
 ];

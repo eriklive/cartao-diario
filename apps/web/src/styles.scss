@@ -67,6 +67,12 @@ html {
   background: var(--cd-fundo);
 }
 
+/* Diálogos ficam na camada do topo, acima de qualquer z-index: somem sob a capa de privacidade. */
+html.cd-capa-ativa dialog,
+html.cd-capa-ativa dialog::backdrop {
+  visibility: hidden;
+}
+
 /* Folha aberta (cd-folha): o fundo não rola junto, nem no Safari iOS. */
 html.cd-rolagem-travada,
 html.cd-rolagem-travada body {

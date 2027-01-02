@@ -1,0 +1,86 @@
+<main class="cd-tela">
+  <div class="topo">
+    <button type="button" class="cd-botao-icone voltar" aria-label="Voltar" [disabled]="criando()" (click)="voltar()">
+      <cd-icone nome="voltar" [tamanho]="22" />
+    </button>
+    @if (pontos()) {
+      <div class="pontos" role="img" aria-label="Passo 2 de 3">
+        <span class="ponto"></span>
+        <span class="ponto ponto--ativo"></span>
+        <span class="ponto"></span>
+      </div>
+    } @else {
+      <span class="pontos" aria-hidden="true"></span>
+    }
+    <span class="voltar" aria-hidden="true"></span>
+  </div>
+
+  <div class="cd-conteudo cd-conteudo--com-rodape passo">
+    <span class="selo"><cd-icone nome="cadeado" [tamanho]="14" />Modo terapeuta</span>
+
+    @if (semSuporte(); as texto) {
+      <h1 #tituloDoPasso class="cd-titulo-tela" tabindex="-1">{{ titulo() }}</h1>
+      <p class="cd-aviso cd-aviso--alerta" role="alert">{{ texto }}</p>
+    } @else if (passo() === 'escolher') {
+      <h1 #tituloDoPasso class="cd-titulo-tela" tabindex="-1">{{ titulo() }}</h1>
+      <p class="cd-subtitulo" id="regra-pin">De 6 a 12 números. Evite datas e sequências.</p>
+      <cd-teclado-pin
+        autocomplete="new-password"
+        descritoPor="regra-pin"
+        [valor]="pin()"
+        [erro]="erro()"
+        (valorChange)="digitar($event)"
+        (enviar)="continuar()"
+      />
+    } @else {
+      <h1 #tituloDoPasso class="cd-titulo-tela" tabindex="-1">Digite o PIN de novo</h1>
+      <div class="cd-aviso cd-aviso--alerta aviso-pin" id="aviso-pin">
+        <cd-icone nome="alerta" [tamanho]="18" />
+        <p>
+          O PIN tranca e cifra os dados dos pacientes neste celular. Se você esquecer, ninguém consegue recuperar, nem
+          nós. A saída é um backup cifrado ou recomeçar do zero. Use também o bloqueio de tela do celular.
+        </p>
+      </div>
+      <label class="entendi">
+        <input type="checkbox" [checked]="entendi()" (change)="entendi.set($any($event.target).checked)" />
+        <span>Entendi</span>
+      </label>
+      <cd-teclado-pin
+        autocomplete="new-password"
+        descritoPor="aviso-pin"
+        [valor]="pin()"
+        [erro]="erro()"
+        [desabilitado]="criando()"
+        (valorChange)="digitar($event)"
+        (enviar)="criar()"
+      />
+    }
+  </div>
+
+  @if (!semSuporte()) {
+    <div class="cd-rodape">
+      <div class="cd-rodape__interno">
+        @if (passo() === 'escolher') {
+          <button
+            type="button"
+            class="cd-botao cd-botao--primario cd-botao--largo"
+            [disabled]="!completo()"
+            (click)="continuar()"
+          >
+            Continuar
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="cd-botao cd-botao--primario cd-botao--largo"
+            [disabled]="!podeCriar()"
+            [attr.aria-busy]="criando()"
+            (click)="criar()"
+          >
+            {{ criando() ? 'Protegendo os dados…' : 'Criar PIN' }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+</main>

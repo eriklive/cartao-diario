@@ -1,0 +1,81 @@
+@if (passo() === 'pin') {
+  <cd-criar-pin [pontos]="true" [salvar]="criar" (sair)="voltarAoSobre()" />
+} @else {
+  <main class="cd-tela">
+    <div class="topo">
+      @if (passo() === 'sobre') {
+        <button type="button" class="cd-botao-icone voltar" aria-label="Voltar" (click)="agoraNao()">
+          <cd-icone nome="voltar" [tamanho]="22" />
+        </button>
+      } @else {
+        <span class="voltar" aria-hidden="true"></span>
+      }
+      <div class="pontos" role="img" [attr.aria-label]="passo() === 'sobre' ? 'Passo 1 de 3' : 'Passo 3 de 3'">
+        <span class="ponto" [class.ponto--ativo]="passo() === 'sobre'"></span>
+        <span class="ponto"></span>
+        <span class="ponto" [class.ponto--ativo]="passo() === 'nome'"></span>
+      </div>
+      <span class="voltar" aria-hidden="true"></span>
+    </div>
+
+    <div class="cd-conteudo cd-conteudo--com-rodape passo">
+      <span class="selo"><cd-icone nome="cadeado" [tamanho]="14" />Modo terapeuta</span>
+
+      @if (passo() === 'sobre') {
+        <h1 #titulo class="cd-titulo-tela" tabindex="-1">Organize seus pacientes, só neste aparelho</h1>
+        <ul>
+          <li>Os dados ficam só neste aparelho, protegidos por um PIN que você vai criar agora.</li>
+          <li>Você é responsável pela guarda e pelo sigilo. O app não é prontuário.</li>
+          <li>Sem backup, quem perde o aparelho ou o PIN perde os dados.</li>
+          <li>Use um aparelho só seu, com bloqueio de tela.</li>
+        </ul>
+        <p>Seu diário pessoal, se tiver, fica separado e não muda.</p>
+        @if (avisoIos()) {
+          <p class="cd-aviso cd-aviso--alerta">
+            No iPhone, instale o app (Compartilhar › Adicionar à Tela de Início). Sem isso, o Safari pode apagar os
+            dados depois de 7 dias sem uso.
+          </p>
+        }
+      } @else {
+        <h1 #titulo class="cd-titulo-tela" tabindex="-1" id="titulo-nome">PIN criado. Como quer ser chamado(a)?</h1>
+        <p class="cd-ajuda" id="ajuda-nome">Aparece só no Início do modo.</p>
+        <form id="nome-no-modo" (submit)="comecar($event)">
+          <input
+            class="cd-campo"
+            type="text"
+            autocomplete="nickname"
+            placeholder="Seu nome ou apelido"
+            aria-labelledby="titulo-nome"
+            aria-describedby="ajuda-nome"
+            [attr.maxlength]="maximoNome"
+            [value]="nome()"
+            (input)="nome.set($any($event.target).value)"
+          />
+        </form>
+      }
+    </div>
+
+    <div class="cd-rodape">
+      <div class="cd-rodape__interno acoes">
+        @if (passo() === 'sobre') {
+          <button type="button" class="cd-botao cd-botao--primario cd-botao--largo" (click)="continuar()">
+            Continuar e criar PIN
+          </button>
+          <button type="button" class="cd-botao cd-botao--texto" (click)="agoraNao()">Agora não</button>
+        } @else {
+          <button
+            type="submit"
+            form="nome-no-modo"
+            class="cd-botao cd-botao--primario cd-botao--largo"
+            [disabled]="salvando()"
+          >
+            Começar
+          </button>
+          <button type="button" class="cd-botao cd-botao--texto" [disabled]="salvando()" (click)="irParaOInicio()">
+            Pular
+          </button>
+        }
+      </div>
+    </div>
+  </main>
+}
