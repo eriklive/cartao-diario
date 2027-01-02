@@ -115,6 +115,11 @@
           </label>
         </div>
         <span class="cd-ajuda">Último backup: {{ ultimoBackup() }}</span>
+        @if (temModoTerapeuta()) {
+          <span class="cd-ajuda">
+            O backup do diário não leva os dados do modo terapeuta. Eles têm backup próprio, cifrado.
+          </span>
+        }
         @switch (armazenamento.persistente()) {
           @case (true) {
             <span class="cd-ajuda">O navegador está protegendo estes dados contra limpeza automática.</span>

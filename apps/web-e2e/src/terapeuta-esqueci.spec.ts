@@ -31,7 +31,9 @@ test('esqueci o PIN: recomeçar apaga só o modo; o diário continua', async ({ 
   await expect(page.getByRole('heading', { level: 1, name: 'Olá, Ana' })).toBeVisible();
   await page.getByRole('button', { name: 'Abrir menu' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
-  await expect(page.getByRole('link', { name: /Meus comportamentos/ })).toContainText('3 impulsos · 1 comportamento-alvo');
+  await expect(page.getByRole('link', { name: /Meus comportamentos/ })).toContainText(
+    '3 impulsos · 1 comportamento-alvo',
+  );
 
   // Recriado, o contador de tentativas começa do zero.
   await criarModo(page);

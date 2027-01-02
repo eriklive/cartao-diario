@@ -92,6 +92,22 @@ export class TerapeutaStore {
     return this.escrever(() => ({ remover: ids, mudanca: true }));
   }
 
+  /**
+   * Anota a data do último backup nos dados abertos agora, mesmo que o modo
+   * bloqueie até lá (a chave só é solta quando a gravação pedida termina).
+   */
+  prepararRegistroDeBackup(): (instante: string) => Promise<void> {
+    const aberto = this.aberto;
+    return (instante) =>
+      this.escrever(
+        (documentos) => ({
+          salvar: [{ ...this.exigirPerfil(documentos), ultimoBackupEm: instante, atualizadoEm: instante }],
+          mudanca: false,
+        }),
+        aberto,
+      );
+  }
+
   /** Apaga tudo o que é de um paciente (todo documento com este `pacienteId`). */
   removerPorPaciente(pacienteId: string): Promise<void> {
     return this.escrever((documentos) => ({
@@ -122,8 +138,10 @@ export class TerapeutaStore {
     return perfil;
   }
 
-  private async escrever(montar: (documentos: readonly DocumentoBase[]) => Alteracao): Promise<void> {
-    const aberto = this.aberto;
+  private async escrever(
+    montar: (documentos: readonly DocumentoBase[]) => Alteracao,
+    aberto = this.aberto,
+  ): Promise<void> {
     if (!aberto) throw new ErroDeValidacao('O modo está bloqueado. Digite o PIN para continuar.');
     await this.naFila(aberto, async () => {
       const alteracao = montar(aberto.documentos);

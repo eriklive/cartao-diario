@@ -5,6 +5,7 @@ import {
   normalizarTentativas,
   registrarAcerto,
   registrarErro,
+  senhaPodeSerPin,
   validarPin,
 } from '@cartao/shared/domain';
 import {
@@ -161,6 +162,21 @@ export class SessaoTerapeuta {
     if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };
     await this.zerarTentativas();
     return { ok: true };
+  }
+
+  /**
+   * A senha escolhida para o backup é o PIN? Só com o modo aberto, e sem contar
+   * tentativa: quem está aqui já digitou o PIN.
+   */
+  async senhaAbreCofre(senha: string): Promise<boolean> {
+    if (this._estado() !== 'desbloqueado' || !senhaPodeSerPin(senha)) return false;
+    try {
+      await this.cofre.abrir(senha);
+      return true;
+    } catch (erro) {
+      if (erro instanceof PinIncorreto) return false;
+      throw erro;
+    }
   }
 
   /** O PIN atual errado conta no mesmo contador da tela do PIN. */

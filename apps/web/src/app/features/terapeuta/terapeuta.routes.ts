@@ -45,6 +45,16 @@ export const rotasTerapeuta: Route[] = [
         loadComponent: () => import('./trocar-pin/trocar-pin').then((m) => m.TrocarPinPagina),
       },
       {
+        path: 'ajustes/backup',
+        title: 'Backup cifrado',
+        loadComponent: () => import('./backup/backup').then((m) => m.BackupTerapeutaPagina),
+      },
+      {
+        path: 'ajustes/backup/fazer',
+        title: 'Fazer backup cifrado',
+        loadComponent: () => import('./backup/fazer-backup').then((m) => m.FazerBackupPagina),
+      },
+      {
         path: 'ajustes/bloqueio',
         title: 'Bloqueio automático',
         loadComponent: () => import('./ajustes/bloqueio').then((m) => m.BloqueioAutomaticoPagina),

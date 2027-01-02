@@ -258,3 +258,21 @@ describe('conferir o PIN atual', () => {
     await expect(t.sessao.conferirPin(PIN)).resolves.toMatchObject({ motivo: 'pausa' });
   });
 });
+
+describe('backup e PIN', () => {
+  it('diz se a senha é o PIN sem contar tentativa; a data do backup não conta como mudança', async () => {
+    const t = abrirAba();
+    await t.sessao.criar('482915730264');
+    await expect(t.sessao.senhaAbreCofre('482915730264')).resolves.toBe(true);
+    await expect(t.sessao.senhaAbreCofre('111222333444')).resolves.toBe(false);
+    expect((await t.sessao.tentativas()).erros).toBe(0);
+
+    const antes = t.store.perfil()?.ultimaMudancaEm;
+    const registrar = t.store.prepararRegistroDeBackup();
+    // Bloqueou enquanto o menu de compartilhar estava aberto: a data é gravada mesmo assim.
+    t.sessao.bloquear('ausencia');
+    await registrar('2026-10-19T10:00:00.000Z');
+    await t.sessao.desbloquear('482915730264');
+    expect(t.store.perfil()).toMatchObject({ ultimoBackupEm: '2026-10-19T10:00:00.000Z', ultimaMudancaEm: antes });
+  });
+});

@@ -7,6 +7,7 @@ import { Armazenamento } from '../../core/plataforma/armazenamento';
 import { Backups } from '../../core/plataforma/backups';
 import { Instalacao } from '../../core/plataforma/instalacao';
 import { LembreteCalendario } from '../../core/plataforma/lembrete-calendario';
+import { SessaoTerapeuta } from '../../core/terapeuta/sessao-terapeuta';
 import { formatarInstante, tempoDesde } from '../../core/tempo';
 import { Avisos } from '../../ui/avisos';
 import { Cabecalho } from '../../ui/cabecalho';
@@ -29,6 +30,7 @@ export class AjustesPagina {
   private readonly backups = inject(Backups);
   private readonly calendario = inject(LembreteCalendario);
   private readonly avisos = inject(Avisos);
+  private readonly sessaoTerapeuta = inject(SessaoTerapeuta);
 
   protected readonly perfil = this.store.perfil;
   protected readonly resumoComportamentos = computed(() => resumoComportamentos(this.store.comportamentos()));
@@ -37,10 +39,18 @@ export class AjustesPagina {
     return em ? `${tempoDesde(em, this.store.hoje())} (${formatarInstante(em)})` : 'nunca';
   });
   protected readonly telefone = this.store.telefoneTerapeuta;
+  protected readonly temModoTerapeuta = computed(() => {
+    const estado = this.sessaoTerapeuta.estado();
+    return estado !== 'carregando' && estado !== 'inexistente';
+  });
 
   protected readonly editandoNome = signal(false);
   protected readonly rascunhoNome = signal('');
   protected readonly restaurando = signal<Backup | null>(null);
+
+  constructor() {
+    void this.sessaoTerapeuta.carregar();
+  }
 
   async alternarLembrete(ativo: boolean): Promise<void> {
     const lembrete = this.perfil()?.lembrete;
