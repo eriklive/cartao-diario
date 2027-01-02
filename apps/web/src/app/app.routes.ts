@@ -83,5 +83,10 @@ export const appRoutes: Route[] = [
       },
     ],
   },
+  {
+    // Modo terapeuta: fora do primeiro acesso do diário e fora do bundle inicial.
+    path: 'terapeuta',
+    loadChildren: () => import('./features/terapeuta/terapeuta.routes').then((m) => m.rotasTerapeuta),
+  },
   { path: '**', redirectTo: 'hoje' },
 ];

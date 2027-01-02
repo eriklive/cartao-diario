@@ -1,0 +1,49 @@
+import { inject } from '@angular/core';
+import { RedirectCommand, Router, type CanActivateChildFn, type CanActivateFn } from '@angular/router';
+import { SessaoTerapeuta } from './sessao-terapeuta';
+
+export const ROTA_INICIO_MODO = '/terapeuta';
+export const ROTA_DESBLOQUEAR = '/terapeuta/desbloquear';
+
+/** Telas sem dado nenhum, abertas com o modo bloqueado ou inexistente. */
+const PORTAS: readonly string[] = ['comecar', 'desbloquear', 'esqueci-pin', 'recomecar', 'restaurar'];
+
+/** Só volta para dentro do modo, nunca para uma porta; qualquer outra coisa vai para o Início do modo. */
+export function voltaValida(volta: unknown): string {
+  if (typeof volta !== 'string' || !volta.startsWith(`${ROTA_INICIO_MODO}/`)) return ROTA_INICIO_MODO;
+  const segmentos = volta.split(/[?#]/)[0].split('/').slice(2);
+  const fora = segmentos.some((s) => s === '.' || s === '..') || PORTAS.includes(segmentos[0]?.split(';')[0] ?? '');
+  return fora || !segmentos[0] ? ROTA_INICIO_MODO : volta;
+}
+
+async function sessaoCarregada(): Promise<SessaoTerapeuta> {
+  const sessao = inject(SessaoTerapeuta);
+  await sessao.carregar();
+  return sessao;
+}
+
+/** Sem o modo, as rotas dele levam a Hoje, sem mensagem que revele que ele existe em algum lugar. */
+export const exigeModoAtivo: CanActivateFn = async () => {
+  const router = inject(Router);
+  const sessao = await sessaoCarregada();
+  return sessao.estado() === 'inexistente' ? router.parseUrl('/hoje') : true;
+};
+
+export const exigeModoInexistente: CanActivateFn = async () => {
+  const router = inject(Router);
+  const sessao = await sessaoCarregada();
+  return sessao.estado() === 'inexistente' ? true : router.parseUrl(ROTA_INICIO_MODO);
+};
+
+/** Bloqueado: vai para a tela do PIN no lugar da entrada atual do histórico. */
+export const exigeModoDesbloqueado: CanActivateChildFn = async (_rota, estado) => {
+  const router = inject(Router);
+  const sessao = await sessaoCarregada();
+  if (sessao.estado() === 'desbloqueado') return true;
+  if (sessao.estado() === 'inexistente') return router.parseUrl('/hoje');
+  const volta = voltaValida(estado.url);
+  const destino = router.createUrlTree([ROTA_DESBLOQUEAR], {
+    queryParams: volta === ROTA_INICIO_MODO ? {} : { volta },
+  });
+  return new RedirectCommand(destino, { replaceUrl: true });
+};

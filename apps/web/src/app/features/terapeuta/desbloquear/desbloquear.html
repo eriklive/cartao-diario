@@ -1,0 +1,25 @@
+<main class="cd-tela">
+  <div class="cd-conteudo porta">
+    <span class="selo"><cd-icone nome="cadeado" [tamanho]="14" />Modo terapeuta</span>
+    <span class="cadeado" aria-hidden="true"><cd-icone nome="cadeado" [tamanho]="40" /></span>
+    <h1 class="cd-titulo-tela" tabindex="-1">Digite seu PIN</h1>
+
+    <cd-teclado-pin
+      [valor]="pin()"
+      [erro]="erro()"
+      [desabilitado]="abrindo()"
+      (valorChange)="digitar($event)"
+      (enviar)="desbloquear()"
+    />
+
+    <button
+      type="button"
+      class="cd-botao cd-botao--primario cd-botao--largo"
+      [disabled]="!podeEnviar()"
+      [attr.aria-busy]="abrindo()"
+      (click)="desbloquear()"
+    >
+      {{ abrindo() ? 'Abrindo…' : 'Desbloquear' }}
+    </button>
+  </div>
+</main>

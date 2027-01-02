@@ -1,0 +1,29 @@
+import type { Route } from '@angular/router';
+import { exigeModoAtivo, exigeModoDesbloqueado, exigeModoInexistente } from '../../core/terapeuta/guardas-terapeuta';
+
+/** Rotas de `/terapeuta`. As portas (sem dado) não têm título próprio: a aba fica "Cartão Diário". */
+export const rotasTerapeuta: Route[] = [
+  {
+    path: 'comecar',
+    canActivate: [exigeModoInexistente],
+    loadComponent: () => import('./comecar/comecar').then((m) => m.ComecarPagina),
+  },
+  {
+    path: 'desbloquear',
+    canActivate: [exigeModoAtivo],
+    loadComponent: () => import('./desbloquear/desbloquear').then((m) => m.DesbloquearPagina),
+  },
+  {
+    path: '',
+    canActivateChild: [exigeModoDesbloqueado],
+    loadComponent: () => import('./layout-terapeuta').then((m) => m.LayoutTerapeuta),
+    children: [
+      {
+        path: '',
+        pathMatch: 'full',
+        title: 'Início',
+        loadComponent: () => import('./inicio/inicio').then((m) => m.InicioTerapeutaPagina),
+      },
+    ],
+  },
+];

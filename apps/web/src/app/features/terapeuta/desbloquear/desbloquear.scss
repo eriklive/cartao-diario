@@ -1,0 +1,25 @@
+.porta {
+  align-items: center;
+  text-align: center;
+}
+
+.selo {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--cd-primaria-suave);
+  color: var(--cd-primaria);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cadeado {
+  color: var(--cd-primaria);
+}
+
+cd-teclado-pin {
+  align-self: stretch;
+}
