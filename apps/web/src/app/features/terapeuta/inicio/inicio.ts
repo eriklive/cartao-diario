@@ -2,14 +2,17 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { TerapeutaStore } from '../../../core/terapeuta/terapeuta-store';
 import { Cabecalho } from '../../../ui/cabecalho';
 import { DESTINOS_TERAPEUTA } from '../../../ui/menu-principal';
+import { BotaoBloquear } from '../botao-bloquear';
 
 @Component({
   selector: 'cd-inicio-terapeuta',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Cabecalho],
+  imports: [BotaoBloquear, Cabecalho],
   template: `
     <main class="cd-tela">
-      <cd-cabecalho [titulo]="titulo()" selo="Modo terapeuta" [menu]="true" [destinosMenu]="destinos" />
+      <cd-cabecalho [titulo]="titulo()" selo="Modo terapeuta" [menu]="true" [destinosMenu]="destinos">
+        <cd-botao-bloquear cdAcoes />
+      </cd-cabecalho>
     </main>
   `,
 })

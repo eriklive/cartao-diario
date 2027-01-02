@@ -7,7 +7,13 @@ import {
   registrarErro,
   validarPin,
 } from '@cartao/shared/domain';
-import { ID_PERFIL_TERAPEUTA, type PerfilTerapeuta, type Tentativas } from '@cartao/shared/models';
+import {
+  ConfigBloqueioSchema,
+  ID_PERFIL_TERAPEUTA,
+  type ConfigBloqueio,
+  type PerfilTerapeuta,
+  type Tentativas,
+} from '@cartao/shared/models';
 import { ErroDeValidacao } from '../dados/cartao-store';
 import { Relogio } from '../relogio';
 import { CofreMudou, CofreTerapeuta, ModoJaExiste, type MensagemDoModo } from './cofre-terapeuta';
@@ -44,6 +50,10 @@ export class SessaoTerapeuta {
 
   private readonly _estado = signal<EstadoSessao>('carregando');
   readonly estado = this._estado.asReadonly();
+
+  private readonly _bloqueio = signal<ConfigBloqueio>(ConfigBloqueioSchema.parse({}));
+  /** Tempos do bloqueio automático; relidos ao desbloquear e ao mudar. */
+  readonly bloqueio = this._bloqueio.asReadonly();
 
   #chave: CryptoKey | null = null;
   /** Cresce a cada bloqueio: o que começou antes dele não abre mais a sessão. */
@@ -95,6 +105,7 @@ export class SessaoTerapeuta {
       throw new ErroDeValidacao(MENSAGEM_SEM_ESPACO);
     }
     this.carga = Promise.resolve();
+    this._bloqueio.set(ConfigBloqueioSchema.parse({}));
     this.abrir(chave, [perfil]);
   }
 
@@ -117,9 +128,11 @@ export class SessaoTerapeuta {
       return geracao === this.geracao ? this.contarErro() : { ok: false, motivo: 'cancelado' };
     }
     const documentos = await this.cofre.lerTudo(chave);
+    const bloqueio = await this.cofre.lerBloqueio();
     if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };
     await this.cofre.atualizarTentativas(registrarAcerto);
     if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };
+    this._bloqueio.set(bloqueio);
     this.abrir(chave, documentos);
     return { ok: true };
   }
@@ -138,6 +151,13 @@ export class SessaoTerapeuta {
     }
     await this.cofre.atualizarTentativas(registrarAcerto);
     return { ok: true };
+  }
+
+  /** Vale na hora, nesta aba e nas outras abertas. */
+  async definirBloqueio(config: ConfigBloqueio): Promise<void> {
+    await this.cofre.gravarBloqueio(config);
+    this._bloqueio.set(config);
+    this.cofre.avisar('mudou');
   }
 
   bloquear(motivo: MotivoBloqueio = 'manual'): void {
@@ -211,6 +231,7 @@ export class SessaoTerapeuta {
       return;
     }
     try {
+      this._bloqueio.set(await this.cofre.lerBloqueio());
       await this.store.recarregar(() => this.cofre.lerTudo(chave));
     } catch {
       this.bloquear('outra-aba');

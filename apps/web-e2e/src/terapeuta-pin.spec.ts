@@ -1,23 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { AGORA, abrirNoDia, configurar, verificarAcessibilidade } from './apoio';
-
-const PIN = '482915';
-const tituloDe = (page: Page, nome: string) => page.getByRole('heading', { level: 1, name: nome });
-
-async function digitar(page: Page, pin: string): Promise<void> {
-  const teclado = page.getByRole('group', { name: 'Teclado numérico' });
-  for (const d of pin) await teclado.getByRole('button', { name: d, exact: true }).click();
-}
-
-async function criarModo(page: Page): Promise<void> {
-  await page.goto('./terapeuta/comecar');
-  await digitar(page, PIN);
-  await page.getByRole('button', { name: 'Continuar' }).click();
-  await page.getByLabel('Entendi').check();
-  await digitar(page, PIN);
-  await page.getByRole('button', { name: 'Criar PIN' }).click();
-  await expect(tituloDe(page, 'Olá')).toBeVisible();
-}
+import { PIN, criarModo, digitar, tituloDe } from './terapeuta';
 
 test('criar o PIN: erro de PIN fácil, aviso com "Entendi", e o modo só existe depois de criar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
