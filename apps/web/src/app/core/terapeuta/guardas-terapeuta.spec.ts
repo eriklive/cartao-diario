@@ -9,7 +9,15 @@ import {
   type CanActivateFn,
   type RouterStateSnapshot,
 } from '@angular/router';
-import { exigeModoAtivo, exigeModoDesbloqueado, exigeModoInexistente, voltaValida } from './guardas-terapeuta';
+import { CartaoStore } from '../dados/cartao-store';
+import {
+  abreNoUltimoModo,
+  anotaModoDiario,
+  exigeModoAtivo,
+  exigeModoDesbloqueado,
+  exigeModoInexistente,
+  voltaValida,
+} from './guardas-terapeuta';
 import { SessaoTerapeuta, type EstadoSessao } from './sessao-terapeuta';
 
 const bloquear = vi.fn();
@@ -81,5 +89,57 @@ describe('guardas do modo terapeuta', () => {
     ]) {
       expect(voltaValida(ruim)).toBe('/terapeuta');
     }
+  });
+});
+
+describe('abertura pelo último modo (RN7)', () => {
+  async function abrir(estado: EstadoSessao, ultimo: 'diario' | 'terapeuta' | null, configurado: boolean) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: SessaoTerapeuta,
+          useValue: { estado: signal(estado), carregar: () => Promise.resolve(), ultimoModo: async () => ultimo },
+        },
+        {
+          provide: CartaoStore,
+          useValue: { aguardarCarga: () => Promise.resolve(), configurado: signal(configurado), erro: signal(null) },
+        },
+      ],
+    });
+    const destino = await TestBed.runInInjectionContext(
+      () => abreNoUltimoModo({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot) as Promise<UrlTree>,
+    );
+    return TestBed.inject(Router).serializeUrl(destino);
+  }
+
+  it('modo inexistente ou último uso no diário: Hoje (e dali às Boas-vindas, se for o caso)', async () => {
+    expect(await abrir('inexistente', null, false)).toBe('/hoje');
+    expect(await abrir('bloqueado', 'diario', true)).toBe('/hoje');
+    expect(await abrir('bloqueado', null, true)).toBe('/hoje');
+  });
+
+  it('último uso no modo, ou sem diário: tela do PIN', async () => {
+    expect(await abrir('bloqueado', 'terapeuta', true)).toBe('/terapeuta/desbloquear');
+    expect(await abrir('bloqueado', 'diario', false)).toBe('/terapeuta/desbloquear');
+  });
+
+  it('entrar no diário anota o modo e nunca barra', async () => {
+    const lembrarModo = vi.fn(() => Promise.resolve());
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: SessaoTerapeuta,
+          useValue: { estado: signal('bloqueado'), carregar: () => Promise.resolve(), lembrarModo },
+        },
+      ],
+    });
+    const resultado = await TestBed.runInInjectionContext(
+      () => anotaModoDiario({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot) as Promise<boolean>,
+    );
+    expect(resultado).toBe(true);
+    expect(lembrarModo).toHaveBeenCalledWith('diario');
   });
 });

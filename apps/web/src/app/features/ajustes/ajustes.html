@@ -174,6 +174,28 @@
       </div>
     </section>
 
+    @if (estadoDoModo() !== 'carregando') {
+      <section class="secao" aria-labelledby="sec-modo">
+        <h2 id="sec-modo" class="cd-rotulo-secao">Modo terapeuta</h2>
+        <div class="cd-lista">
+          @if (temModoTerapeuta()) {
+            <a class="cd-lista__item" routerLink="/terapeuta">
+              <span class="cd-lista__texto"><span class="cd-lista__titulo">Ir para o modo terapeuta</span></span>
+              <cd-icone nome="avancar" [tamanho]="18" />
+            </a>
+          } @else {
+            <a class="cd-lista__item" routerLink="/terapeuta/comecar" [queryParams]="{ de: 'ajustes' }">
+              <span class="cd-lista__texto">
+                <span class="cd-lista__titulo">Usar o app como terapeuta</span>
+                <span class="cd-lista__detalhe">Organize pacientes, protegido por PIN e separado do seu diário.</span>
+              </span>
+              <cd-icone nome="avancar" [tamanho]="18" />
+            </a>
+          }
+        </div>
+      </section>
+    }
+
     <section class="secao" aria-labelledby="sec-privacidade">
       <h2 id="sec-privacidade" class="cd-rotulo-secao">Privacidade</h2>
       <div class="cd-lista">

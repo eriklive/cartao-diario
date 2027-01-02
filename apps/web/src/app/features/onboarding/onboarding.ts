@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IMPULSOS_FIXOS, LIMITE_ALVOS, PerfilSchema, type Horario } from '@cartao/shared/models';
 import { CartaoStore } from '../../core/dados/cartao-store';
 import { Armazenamento } from '../../core/plataforma/armazenamento';
@@ -16,7 +16,7 @@ const HORARIOS: Horario[] = ['20:00', '21:00', '22:00', '23:00'];
 @Component({
   selector: 'cd-onboarding',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AvisoBackupDoModo, Icone, Interruptor],
+  imports: [AvisoBackupDoModo, Icone, Interruptor, RouterLink],
   templateUrl: './onboarding.html',
   styleUrl: './onboarding.scss',
 })

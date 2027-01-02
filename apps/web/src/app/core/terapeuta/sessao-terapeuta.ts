@@ -14,6 +14,7 @@ import {
   type ConfigBloqueio,
   type DocumentoBase,
   type PerfilTerapeuta,
+  type PreferenciasModo,
   type Tentativas,
 } from '@cartao/shared/models';
 import { ErroDeValidacao } from '../dados/cartao-store';
@@ -88,6 +89,29 @@ export class SessaoTerapeuta {
     }
   }
 
+  /** Onde a pessoa estava por último (RN7). Não é dado de paciente: fica em aberto no banco do modo. */
+  async ultimoModo(): Promise<PreferenciasModo['ultimoModo'] | null> {
+    try {
+      if (!(await this.cofre.existe())) return null;
+      return (await this.cofre.lerPreferencias())?.ultimoModo ?? null;
+    } catch (erro) {
+      console.error('Falha ao ler o último modo', erro);
+      return null;
+    }
+  }
+
+  /** Sem o modo, não cria o banco. Falhar aqui não atrapalha nada além da próxima abertura. */
+  async lembrarModo(ultimoModo: PreferenciasModo['ultimoModo']): Promise<void> {
+    try {
+      if (!(await this.cofre.existe())) return;
+      // Sem mudança, não grava: com o armazenamento cheio, nada deve depender disso.
+      if ((await this.cofre.lerPreferencias())?.ultimoModo === ultimoModo) return;
+      await this.cofre.gravarPreferencias({ ultimoModo });
+    } catch (erro) {
+      console.error('Falha ao guardar o último modo', erro);
+    }
+  }
+
   async criar(pin: string): Promise<void> {
     this.exigirPinValido(pin);
     const agora = this.relogio.instante();
@@ -114,6 +138,7 @@ export class SessaoTerapeuta {
     this.carga = Promise.resolve();
     this._bloqueio.set(ConfigBloqueioSchema.parse({}));
     this.abrir(chave, [perfil]);
+    await this.lembrarModo('terapeuta');
     // Quem só usa o modo não passa pelo primeiro acesso do diário, que também pede.
     void this.armazenamento.pedirPersistencia();
   }
@@ -142,6 +167,7 @@ export class SessaoTerapeuta {
     this._bloqueio.set(await this.cofre.lerBloqueio());
     this.carga = Promise.resolve();
     this.abrir(chave, documentos);
+    await this.lembrarModo('terapeuta');
     void this.armazenamento.pedirPersistencia();
   }
 
@@ -170,6 +196,7 @@ export class SessaoTerapeuta {
     if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };
     this._bloqueio.set(bloqueio);
     this.abrir(chave, documentos);
+    await this.lembrarModo('terapeuta');
     return { ok: true };
   }
 

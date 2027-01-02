@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { RedirectCommand, Router, type CanActivateChildFn, type CanActivateFn } from '@angular/router';
+import { CartaoStore } from '../dados/cartao-store';
 import { SessaoTerapeuta } from './sessao-terapeuta';
 
 export const ROTA_INICIO_MODO = '/terapeuta';
@@ -52,4 +53,26 @@ export const exigeModoDesbloqueado: CanActivateChildFn = async (_rota, estado) =
     queryParams: volta === ROTA_INICIO_MODO ? {} : { volta },
   });
   return new RedirectCommand(destino, { replaceUrl: true });
+};
+
+/**
+ * Abertura do app (`/`): vai para o último modo usado (RN7). Sem diário
+ * configurado e com o modo criado, é o modo. Sem o modo, segue como sempre.
+ */
+export const abreNoUltimoModo: CanActivateFn = async () => {
+  const router = inject(Router);
+  const diario = inject(CartaoStore);
+  const sessao = await sessaoCarregada();
+  if (sessao.estado() === 'inexistente') return router.parseUrl('/hoje');
+  await diario.aguardarCarga();
+  const semDiario = !diario.configurado() && !diario.erro();
+  const noModo = semDiario || (await sessao.ultimoModo()) === 'terapeuta';
+  return router.parseUrl(noModo ? ROTA_DESBLOQUEAR : '/hoje');
+};
+
+/** Entrou no diário: é para ele que o app abre da próxima vez. Nunca impede a entrada. */
+export const anotaModoDiario: CanActivateFn = async () => {
+  const sessao = await sessaoCarregada();
+  await sessao.lembrarModo('diario');
+  return true;
 };

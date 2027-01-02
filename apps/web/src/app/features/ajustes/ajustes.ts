@@ -41,8 +41,9 @@ export class AjustesPagina {
     return em ? `${tempoDesde(em, this.store.hoje())} (${formatarInstante(em)})` : 'nunca';
   });
   protected readonly telefone = this.store.telefoneTerapeuta;
+  protected readonly estadoDoModo = this.sessaoTerapeuta.estado;
   protected readonly temModoTerapeuta = computed(() => {
-    const estado = this.sessaoTerapeuta.estado();
+    const estado = this.estadoDoModo();
     return estado !== 'carregando' && estado !== 'inexistente';
   });
 
