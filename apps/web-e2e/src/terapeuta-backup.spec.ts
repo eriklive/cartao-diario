@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { configurar, verificarAcessibilidade } from './apoio';
 import { SENHA_BACKUP, arquivoDeBackup, perfil } from './backup-do-modo';
-import { criarModo, criarPinNovo, desbloquear, digitar, tituloDe } from './terapeuta';
+import { criarModo, criarPinNovo, desbloquear, digitar, restaurarEmAparelhoNovo, tituloDe } from './terapeuta';
 
 const SENHA = SENHA_BACKUP;
 const FRASE_NO_DIARIO = 'O backup do diário não leva os dados do modo terapeuta.';
@@ -138,4 +138,24 @@ test('backup do modo no restaurar do diário leva à restauração do modo', asy
   await expect(page.getByText('Este é um backup do modo terapeuta.')).toBeVisible();
   await page.getByRole('button', { name: 'Restaurar no modo terapeuta' }).click();
   await expect(page.getByText('Arquivo: cartao-diario-terapeuta.backup')).toBeVisible();
+});
+
+test('lembrete de backup no Início: 8 dias depois, com mudança; bloqueado, nada aparece', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-10-18T12:00:00Z') });
+  const exportado = new Date('2026-10-18T12:00:00Z');
+  const mudanca = perfil(exportado, { ultimaMudancaEm: '2026-10-18T13:00:00.000Z' });
+  await restaurarEmAparelhoNovo(page, await arquivoDeBackup([mudanca], exportado));
+  const lembrete = page.getByRole('heading', { name: 'Faça um backup cifrado' });
+  await expect(tituloDe(page, 'Olá')).toBeVisible();
+  await expect(lembrete).toHaveCount(0);
+
+  await page.clock.setSystemTime(new Date('2026-10-26T12:00:00Z'));
+  await page.reload();
+  await expect(tituloDe(page, 'Digite seu PIN')).toBeVisible();
+  await expect(lembrete).toHaveCount(0);
+  await desbloquear(page);
+  await expect(page.getByText('há 8 dias')).toBeVisible();
+  await verificarAcessibilidade(page);
+  await page.getByRole('link', { name: 'Fazer backup agora' }).click();
+  await expect(tituloDe(page, 'Fazer backup cifrado')).toBeVisible();
 });

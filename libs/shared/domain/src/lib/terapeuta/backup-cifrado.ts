@@ -7,11 +7,41 @@ import {
   cabecalhoBackupTerapeutaSchema,
   type CabecalhoBackupTerapeuta,
   type ConteudoBackupTerapeuta,
+  type DataLocal,
   type DocumentoBase,
 } from '@cartao/shared/models';
+import { diferencaEmDias, paraDataLocal } from '../datas';
 import { ITERACOES_PBKDF2, cifrarJson, deBase64, decifrarJson, derivarChave, gerarSal, paraBase64 } from './cripto';
 
 export const SENHA_BACKUP_MIN = 12;
+
+/** Dias sem backup, com mudanças, até o lembrete do modo aparecer (RN32). */
+export const DIAS_PARA_LEMBRAR_BACKUP_TERAPEUTA = 7;
+
+interface MarcasDoBackup {
+  ativadoEm: string;
+  ultimaMudancaEm: string;
+  ultimoBackupEm?: string;
+}
+
+const diaDe = (instante: string) => paraDataLocal(new Date(instante));
+
+/**
+ * Texto do lembrete, ou `null`: 7 dias desde o último backup (ou desde a
+ * ativação) **e** alguma mudança depois dele.
+ */
+export function backupTerapeutaPendente(
+  { ativadoEm, ultimaMudancaEm, ultimoBackupEm }: MarcasDoBackup,
+  hoje: DataLocal,
+): string | null {
+  const desde = ultimoBackupEm ?? ativadoEm;
+  if (Date.parse(ultimaMudancaEm) <= Date.parse(desde)) return null;
+  const dias = diferencaEmDias(diaDe(desde), hoje);
+  if (dias < DIAS_PARA_LEMBRAR_BACKUP_TERAPEUTA) return null;
+  return ultimoBackupEm
+    ? `Você tem mudanças desde o último backup, há ${dias} dias. Faça um backup para não perder registros.`
+    : 'Você ainda não fez backup cifrado. Faça um para não perder registros.';
+}
 
 export const TEXTO_BACKUP_NAO_ABRIU = 'Senha incorreta ou arquivo danificado. Nada foi alterado.';
 export const TEXTO_BACKUP_VERSAO_NOVA =

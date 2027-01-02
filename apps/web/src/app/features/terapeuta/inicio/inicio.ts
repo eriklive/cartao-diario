@@ -3,16 +3,21 @@ import { TerapeutaStore } from '../../../core/terapeuta/terapeuta-store';
 import { Cabecalho } from '../../../ui/cabecalho';
 import { DESTINOS_TERAPEUTA } from '../../../ui/menu-principal';
 import { BotaoBloquear } from '../botao-bloquear';
+import { LembreteBackupTerapeuta } from './lembrete-backup-terapeuta';
 
 @Component({
   selector: 'cd-inicio-terapeuta',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BotaoBloquear, Cabecalho],
+  imports: [BotaoBloquear, Cabecalho, LembreteBackupTerapeuta],
   template: `
     <main class="cd-tela">
       <cd-cabecalho [titulo]="titulo()" selo="Modo terapeuta" [menu]="true" [destinosMenu]="destinos">
         <cd-botao-bloquear cdAcoes />
       </cd-cabecalho>
+
+      <div class="cd-conteudo">
+        <cd-lembrete-backup-terapeuta />
+      </div>
     </main>
   `,
 })

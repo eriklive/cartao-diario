@@ -4,6 +4,7 @@ import {
   TEXTO_BACKUP_VERSAO_NOVA,
   TEXTO_NAO_E_BACKUP_TERAPEUTA,
   abrirBackupCifrado,
+  backupTerapeutaPendente,
   gerarBackupCifrado,
   identificarArquivo,
   nomeArquivoBackupTerapeuta,
@@ -96,5 +97,28 @@ describe('backup cifrado do modo', () => {
 
   it('o nome do arquivo só leva a data', () => {
     expect(nomeArquivoBackupTerapeuta('2026-10-18')).toBe('cartao-diario-terapeuta-2026-10-18.backup');
+  });
+});
+
+describe('lembrete de backup do modo', () => {
+  const ativado = '2026-10-01T15:00:00.000Z';
+  const mudou = '2026-10-02T15:00:00.000Z';
+  const sem = 'Você ainda não fez backup cifrado. Faça um para não perder registros.';
+
+  it('sem backup: 7 dias desde a ativação, com mudança', () => {
+    const marcas = { ativadoEm: ativado, ultimaMudancaEm: mudou };
+    expect(backupTerapeutaPendente(marcas, '2026-10-07')).toBeNull();
+    expect(backupTerapeutaPendente(marcas, '2026-10-08')).toBe(sem);
+    expect(backupTerapeutaPendente({ ...marcas, ultimaMudancaEm: ativado }, '2026-10-30')).toBeNull();
+  });
+
+  it('com backup: 7 dias desde ele e mudança depois dele', () => {
+    const marcas = { ativadoEm: ativado, ultimoBackupEm: '2026-10-10T15:00:00.000Z', ultimaMudancaEm: mudou };
+    expect(backupTerapeutaPendente(marcas, '2026-10-30')).toBeNull();
+    const depois = { ...marcas, ultimaMudancaEm: '2026-10-11T15:00:00.000Z' };
+    expect(backupTerapeutaPendente(depois, '2026-10-16')).toBeNull();
+    expect(backupTerapeutaPendente(depois, '2026-10-19')).toBe(
+      'Você tem mudanças desde o último backup, há 9 dias. Faça um backup para não perder registros.',
+    );
   });
 });
