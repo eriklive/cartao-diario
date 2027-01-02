@@ -41,7 +41,7 @@ test('recarregar pede o PIN; PIN errado avisa; o certo volta ao modo e o voltar 
   await configurar(page);
   await criarModo(page);
   await expect(page).toHaveTitle('Início · Cartão Diário');
-  await expect(page.getByText('Modo terapeuta')).toBeVisible();
+  await expect(page.getByText('Modo terapeuta', { exact: true })).toBeVisible();
 
   await page.reload();
   await page.waitForURL('**/terapeuta/desbloquear');
