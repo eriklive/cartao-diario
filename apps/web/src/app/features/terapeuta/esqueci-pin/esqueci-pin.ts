@@ -6,7 +6,7 @@ import { Icone } from '../../../ui/icone';
 
 /**
  * Saídas para quem esqueceu o PIN (RN23, RN24). Porta: nada do que está
- * guardado aparece. "Restaurar um backup cifrado" entra com a restauração.
+ * guardado aparece.
  */
 @Component({
   selector: 'cd-esqueci-pin',
@@ -27,6 +27,13 @@ import { Icone } from '../../../ui/icone';
         </p>
         <p>Se lembrar depois, pode tentar de novo: nada foi apagado.</p>
         <div class="cd-lista">
+          <a class="cd-lista__item" routerLink="/terapeuta/restaurar">
+            <span class="cd-lista__texto">
+              <span class="cd-lista__titulo">Restaurar um backup cifrado</span>
+              <span class="cd-lista__detalhe">Use o arquivo .backup e a senha dele. Depois, crie um PIN novo.</span>
+            </span>
+            <cd-icone nome="avancar" [tamanho]="18" />
+          </a>
           <a class="cd-lista__item" routerLink="/terapeuta/recomecar">
             <span class="cd-lista__texto">
               <span class="cd-lista__titulo perigo">Recomeçar o modo do zero</span>

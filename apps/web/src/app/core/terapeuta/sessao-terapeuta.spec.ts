@@ -276,3 +276,50 @@ describe('backup e PIN', () => {
     expect(t.store.perfil()).toMatchObject({ ultimoBackupEm: '2026-10-19T10:00:00.000Z', ultimaMudancaEm: antes });
   });
 });
+
+describe('restaurar com PIN novo', () => {
+  it('aparelho sem o modo: cria com o conteúdo recebido e abre', async () => {
+    const aba = abrirAba();
+    await aba.sessao.carregar();
+    await aba.sessao.restaurarComPinNovo('730164', [doc('a')]);
+    expect(aba.sessao.estado()).toBe('desbloqueado');
+    aba.sessao.bloquear();
+    expect(await aba.sessao.desbloquear('730164')).toEqual({ ok: true });
+    expect(aba.store.documentos().map((d) => d.id)).toEqual(['a']);
+  });
+
+  it('modo bloqueado: troca tudo, o PIN antigo deixa de valer e as tentativas zeram', async () => {
+    const aba = await modoCriado();
+    aba.sessao.bloquear();
+    await errar(aba, 3);
+    await aba.sessao.restaurarComPinNovo('730164', [doc('b')]);
+    expect(aba.store.documentos().map((d) => d.id)).toEqual(['b']);
+    expect((await aba.sessao.tentativas()).erros).toBe(0);
+    aba.sessao.bloquear();
+    expect((await aba.sessao.desbloquear(PIN)).ok).toBe(false);
+    expect(await aba.sessao.desbloquear('730164')).toEqual({ ok: true });
+  });
+
+  it('PIN fácil: nada muda', async () => {
+    const aba = await modoCriado();
+    await expect(aba.sessao.restaurarComPinNovo('123456', [doc('b')])).rejects.toThrow(ErroDeValidacao);
+    aba.sessao.bloquear();
+    expect(await aba.sessao.desbloquear(PIN)).toEqual({ ok: true });
+  });
+
+  it('com o modo aberto, o store substitui tudo com a chave atual', async () => {
+    const aba = await modoCriado();
+    await aba.store.salvar([doc('velho')]);
+    const perfil = aba.store.perfil();
+    if (!perfil) throw new Error('sem perfil');
+    await aba.store.substituirTudo([perfil, doc('novo')]);
+    aba.sessao.bloquear();
+    await aba.sessao.desbloquear(PIN);
+    expect(
+      aba.store
+        .documentos()
+        .map((d) => d.id)
+        .sort(),
+    ).toEqual(['novo', 'perfil']);
+  });
+});

@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { SENHA_BACKUP } from './backup-do-modo';
 
 export const PIN = '482915';
 
@@ -30,4 +31,30 @@ export async function mudarVisibilidade(page: Page, estado: 'hidden' | 'visible'
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => valor });
     document.dispatchEvent(new Event('visibilitychange'));
   }, estado);
+}
+
+export interface ArquivoEnviado {
+  name: string;
+  mimeType: string;
+  buffer: Buffer;
+}
+
+/** Aparelho sem o modo: restaura o arquivo, cria o PIN e cai no Início do modo. */
+export async function restaurarEmAparelhoNovo(page: Page, arquivo: ArquivoEnviado, pin = PIN): Promise<void> {
+  await page.goto('./terapeuta/restaurar');
+  await page.getByLabel('Escolher arquivo').setInputFiles(arquivo);
+  await page.getByLabel('Senha do backup').fill(SENHA_BACKUP);
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await criarPinNovo(page, pin);
+  await expect(page.getByText('Os dados agora estão protegidos pelo seu PIN novo.')).toBeVisible();
+}
+
+export async function criarPinNovo(page: Page, pin: string): Promise<void> {
+  await expect(tituloDe(page, 'Crie um PIN novo')).toBeVisible();
+  await digitar(page, pin);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel('Entendi').check();
+  await digitar(page, pin);
+  await page.getByRole('button', { name: 'Criar PIN' }).click();
 }

@@ -5,7 +5,7 @@ import type { Tentativas } from '@cartao/shared/models';
 import { ErroDeValidacao } from '../../../core/dados/cartao-store';
 import { SessaoTerapeuta, type ResultadoPin } from '../../../core/terapeuta/sessao-terapeuta';
 import { Avisos } from '../../../ui/avisos';
-import { TEXTO_PINS_DIFERENTES } from '../comecar/comecar';
+import { TEXTO_PINS_DIFERENTES } from '../criar-pin/criar-pin';
 import { TEXTO_PIN_IGUAL, TEXTO_PIN_TROCADO, TrocarPinPagina } from './trocar-pin';
 
 const ATUAL = '482915';

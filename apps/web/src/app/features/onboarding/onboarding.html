@@ -45,11 +45,14 @@
           Já usa o app em outro aparelho? Restaurar backup
           <input
             type="file"
-            accept="application/json,.json"
+            accept="application/json,.json,.backup"
             class="cd-visualmente-oculto"
             (change)="restaurar($event)"
           />
         </label>
+        @if (backupDoModo(); as arquivo) {
+          <cd-aviso-backup-do-modo [arquivo]="arquivo" />
+        }
       </section>
     }
     @case (1) {

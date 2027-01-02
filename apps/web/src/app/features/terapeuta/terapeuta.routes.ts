@@ -1,5 +1,16 @@
-import type { Route } from '@angular/router';
+import { inject } from '@angular/core';
+import type { CanMatchFn, Route } from '@angular/router';
 import { exigeModoAtivo, exigeModoDesbloqueado, exigeModoInexistente } from '../../core/terapeuta/guardas-terapeuta';
+import { SessaoTerapeuta } from '../../core/terapeuta/sessao-terapeuta';
+
+/** Fora do layout do modo só quando não há o que proteger na tela: bloqueado ou inexistente. */
+const semModoAberto: CanMatchFn = async () => {
+  const sessao = inject(SessaoTerapeuta);
+  await sessao.carregar();
+  return sessao.estado() !== 'desbloqueado';
+};
+
+const restaurar = () => import('./restaurar/restaurar').then((m) => m.RestaurarPagina);
 
 /** Rotas de `/terapeuta`. As portas (sem dado) não têm título próprio: a aba fica "Cartão Diário". */
 export const rotasTerapeuta: Route[] = [
@@ -23,6 +34,8 @@ export const rotasTerapeuta: Route[] = [
     canActivate: [exigeModoAtivo],
     loadComponent: () => import('./recomecar/recomecar').then((m) => m.RecomecarPagina),
   },
+  // Com o modo aberto, a mesma tela entra pelo layout (abaixo), com o bloqueio automático ligado.
+  { path: 'restaurar', canMatch: [semModoAberto], loadComponent: restaurar },
   {
     path: '',
     canActivateChild: [exigeModoDesbloqueado],
@@ -54,6 +67,7 @@ export const rotasTerapeuta: Route[] = [
         title: 'Fazer backup cifrado',
         loadComponent: () => import('./backup/fazer-backup').then((m) => m.FazerBackupPagina),
       },
+      { path: 'restaurar', title: 'Restaurar backup', loadComponent: restaurar },
       {
         path: 'ajustes/bloqueio',
         title: 'Bloqueio automático',

@@ -36,7 +36,7 @@ const TIPOS_CONHECIDOS: ReadonlySet<string> = new Set(
 );
 
 /** Tipo conhecido é validado pelo formato dele; tipo desconhecido, só pelos campos comuns. */
-function validar(documento: DocumentoBase): DocumentoBase {
+export function validarDocumento(documento: DocumentoBase): DocumentoBase {
   const esquema = TIPOS_CONHECIDOS.has(documento.tipo) ? DocumentoTerapeutaSchema : DocumentoBaseSchema;
   const lido = esquema.safeParse(documento);
   if (!lido.success) throw new ErroDeValidacao('Não foi possível salvar. Confira os dados e tente de novo.');
@@ -90,6 +90,16 @@ export class TerapeutaStore {
 
   remover(ids: string[]): Promise<void> {
     return this.escrever(() => ({ remover: ids, mudanca: true }));
+  }
+
+  /** Restauração: os documentos passam a ser exatamente estes, numa só transação e com a chave atual. */
+  substituirTudo(documentos: DocumentoBase[]): Promise<void> {
+    const ficam = new Set(documentos.map((d) => d.id));
+    return this.escrever((atuais) => ({
+      salvar: documentos,
+      remover: atuais.filter((d) => !ficam.has(d.id)).map((d) => d.id),
+      mudanca: false,
+    }));
   }
 
   /**
@@ -155,7 +165,7 @@ export class TerapeutaStore {
           { ...perfil, ultimaMudancaEm: agora, atualizadoEm: agora },
         ];
       }
-      salvar = salvar.map(validar);
+      salvar = salvar.map(validarDocumento);
       try {
         await aberto.gravar(salvar, remover);
       } catch (erro) {

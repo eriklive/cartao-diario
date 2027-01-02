@@ -3,11 +3,15 @@
     <button type="button" class="cd-botao-icone voltar" aria-label="Voltar" [disabled]="criando()" (click)="voltar()">
       <cd-icone nome="voltar" [tamanho]="22" />
     </button>
-    <div class="pontos" role="img" aria-label="Passo 2 de 3">
-      <span class="ponto"></span>
-      <span class="ponto ponto--ativo"></span>
-      <span class="ponto"></span>
-    </div>
+    @if (pontos()) {
+      <div class="pontos" role="img" aria-label="Passo 2 de 3">
+        <span class="ponto"></span>
+        <span class="ponto ponto--ativo"></span>
+        <span class="ponto"></span>
+      </div>
+    } @else {
+      <span class="pontos" aria-hidden="true"></span>
+    }
     <span class="voltar" aria-hidden="true"></span>
   </div>
 
@@ -15,10 +19,10 @@
     <span class="selo"><cd-icone nome="cadeado" [tamanho]="14" />Modo terapeuta</span>
 
     @if (semSuporte(); as texto) {
-      <h1 #titulo class="cd-titulo-tela" tabindex="-1">Crie um PIN</h1>
+      <h1 #tituloDoPasso class="cd-titulo-tela" tabindex="-1">{{ titulo() }}</h1>
       <p class="cd-aviso cd-aviso--alerta" role="alert">{{ texto }}</p>
     } @else if (passo() === 'escolher') {
-      <h1 #titulo class="cd-titulo-tela" tabindex="-1">Crie um PIN</h1>
+      <h1 #tituloDoPasso class="cd-titulo-tela" tabindex="-1">{{ titulo() }}</h1>
       <p class="cd-subtitulo" id="regra-pin">De 6 a 12 números. Evite datas e sequências.</p>
       <cd-teclado-pin
         autocomplete="new-password"
@@ -29,7 +33,7 @@
         (enviar)="continuar()"
       />
     } @else {
-      <h1 #titulo class="cd-titulo-tela" tabindex="-1">Digite o PIN de novo</h1>
+      <h1 #tituloDoPasso class="cd-titulo-tela" tabindex="-1">Digite o PIN de novo</h1>
       <div class="cd-aviso cd-aviso--alerta aviso-pin" id="aviso-pin">
         <cd-icone nome="alerta" [tamanho]="18" />
         <p>

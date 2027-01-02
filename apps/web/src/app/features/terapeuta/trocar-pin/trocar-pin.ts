@@ -16,7 +16,7 @@ import { SessaoTerapeuta } from '../../../core/terapeuta/sessao-terapeuta';
 import { Avisos } from '../../../ui/avisos';
 import { Cabecalho } from '../../../ui/cabecalho';
 import { TecladoPin } from '../../../ui/teclado-pin';
-import { TEXTO_PINS_DIFERENTES } from '../comecar/comecar';
+import { TEXTO_PINS_DIFERENTES } from '../criar-pin/criar-pin';
 import { ConfirmarPin } from '../confirmar-pin/confirmar-pin';
 
 export const TEXTO_PIN_IGUAL = 'O PIN novo é igual ao atual. Escolha outro.';

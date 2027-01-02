@@ -108,7 +108,7 @@
             Restaurar
             <input
               type="file"
-              accept="application/json,.json"
+              accept="application/json,.json,.backup"
               class="cd-visualmente-oculto"
               (change)="escolherBackup($event)"
             />
@@ -119,6 +119,9 @@
           <span class="cd-ajuda">
             O backup do diário não leva os dados do modo terapeuta. Eles têm backup próprio, cifrado.
           </span>
+        }
+        @if (backupDoModo(); as arquivo) {
+          <cd-aviso-backup-do-modo [arquivo]="arquivo" />
         }
         @switch (armazenamento.persistente()) {
           @case (true) {

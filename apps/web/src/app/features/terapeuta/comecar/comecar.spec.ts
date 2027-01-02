@@ -4,7 +4,8 @@ import { TEXTO_PIN_OBVIO } from '@cartao/shared/domain';
 import { ErroDeValidacao } from '../../../core/dados/cartao-store';
 import { ModoJaExiste } from '../../../core/terapeuta/cofre-terapeuta';
 import { SessaoTerapeuta, type Suporte } from '../../../core/terapeuta/sessao-terapeuta';
-import { ComecarPagina, TEXTOS_SEM_SUPORTE, TEXTO_PINS_DIFERENTES } from './comecar';
+import { TEXTOS_SEM_SUPORTE, TEXTO_PINS_DIFERENTES } from '../criar-pin/criar-pin';
+import { ComecarPagina } from './comecar';
 
 async function montar(suporte: Suporte = 'ok') {
   const criar = vi.fn<(pin: string) => Promise<void>>().mockResolvedValue();

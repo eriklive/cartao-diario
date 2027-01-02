@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, model, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, input, model, output, signal, viewChild } from '@angular/core';
 import { Icone } from '../../../ui/icone';
 
-/** Campo de senha nova com o olho. O nome do botão é fixo; o estado vai em `aria-pressed`. */
+/** Campo de senha com o olho. O nome do botão é fixo; o estado vai em `aria-pressed`. */
 @Component({
   selector: 'cd-campo-senha',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,8 +26,9 @@ import { Icone } from '../../../ui/icone';
     <label class="cd-rotulo-campo" [for]="campoId()">{{ rotulo() }}</label>
     <div class="linha">
       <input
+        #campo
         class="cd-campo"
-        autocomplete="new-password"
+        [attr.autocomplete]="autocomplete()"
         autocapitalize="none"
         spellcheck="false"
         [id]="campoId()"
@@ -58,6 +59,18 @@ export class CampoSenha {
   readonly valor = model('');
   readonly desabilitado = input(false);
   readonly descritoPor = input<string | null>(null);
+  readonly autocomplete = input<'new-password' | 'current-password'>('new-password');
   readonly saiu = output<void>();
   protected readonly visivel = signal(false);
+  private readonly campo = viewChild.required<ElementRef<HTMLInputElement>>('campo');
+
+  focar(): void {
+    this.campo().nativeElement.focus();
+  }
+
+  /** Foca com o texto selecionado, para digitar por cima ou corrigir. */
+  selecionar(): void {
+    this.focar();
+    this.campo().nativeElement.select();
+  }
 }

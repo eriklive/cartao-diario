@@ -12,6 +12,7 @@ import {
   ConfigBloqueioSchema,
   ID_PERFIL_TERAPEUTA,
   type ConfigBloqueio,
+  type DocumentoBase,
   type PerfilTerapeuta,
   type Tentativas,
 } from '@cartao/shared/models';
@@ -114,6 +115,33 @@ export class SessaoTerapeuta {
     this._bloqueio.set(ConfigBloqueioSchema.parse({}));
     this.abrir(chave, [perfil]);
     // Quem só usa o modo não passa pelo primeiro acesso do diário, que também pede.
+    void this.armazenamento.pedirPersistencia();
+  }
+
+  /**
+   * Restauração sem o modo aberto (aparelho novo ou PIN esquecido): grava o
+   * conteúdo do backup sob um PIN novo, substituindo o que houver, numa só
+   * transação. Nada muda antes dela.
+   */
+  async restaurarComPinNovo(pin: string, documentos: DocumentoBase[]): Promise<void> {
+    this.exigirPinValido(pin);
+    let chave: CryptoKey;
+    try {
+      if (await this.cofre.existe()) {
+        const nova = await this.cofre.novaChave(pin);
+        await this.cofre.substituirTudo(nova.chave, nova.meta, documentos);
+        chave = nova.chave;
+      } else {
+        chave = await this.cofre.criar(pin, documentos);
+      }
+    } catch (erro) {
+      console.error('Falha ao restaurar o modo', erro);
+      throw new ErroDeValidacao(MENSAGEM_SEM_ESPACO);
+    }
+    await this.zerarTentativas();
+    this._bloqueio.set(await this.cofre.lerBloqueio());
+    this.carga = Promise.resolve();
+    this.abrir(chave, documentos);
     void this.armazenamento.pedirPersistencia();
   }
 
