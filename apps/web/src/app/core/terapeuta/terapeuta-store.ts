@@ -24,7 +24,7 @@ interface Aberto {
   fila: Promise<unknown>;
 }
 
-interface Alteracao {
+export interface Alteracao {
   salvar?: DocumentoBase[];
   remover?: string[];
   /** Conta como mudança nos dados (avança `ultimaMudancaEm`, usado pelo lembrete de backup). */
@@ -118,12 +118,24 @@ export class TerapeutaStore {
       );
   }
 
-  /** Apaga tudo o que é de um paciente (todo documento com este `pacienteId`). */
-  removerPorPaciente(pacienteId: string): Promise<void> {
-    return this.escrever((documentos) => ({
-      remover: documentos.filter((d) => d['pacienteId'] === pacienteId).map((d) => d.id),
-      mudanca: true,
-    }));
+  /** Grava e apaga a partir do que está guardado na hora da vez na fila (sem perder gravações em andamento). */
+  alterar(montar: (documentos: readonly DocumentoBase[]) => Alteracao): Promise<void> {
+    return this.escrever(montar);
+  }
+
+  /**
+   * Apaga tudo o que é de um paciente (todo documento com este `pacienteId`).
+   * `junto` acrescenta o que mais sai ou muda na mesma transação.
+   */
+  removerPorPaciente(
+    pacienteId: string,
+    junto?: (documentos: readonly DocumentoBase[]) => Pick<Alteracao, 'salvar' | 'remover'>,
+  ): Promise<void> {
+    return this.escrever((documentos) => {
+      const extra = junto?.(documentos);
+      const doPaciente = documentos.filter((d) => d['pacienteId'] === pacienteId).map((d) => d.id);
+      return { salvar: extra?.salvar, remover: [...doPaciente, ...(extra?.remover ?? [])], mudanca: true };
+    });
   }
 
   async definirNome(nome: string): Promise<void> {
