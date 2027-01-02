@@ -48,6 +48,11 @@ export const rotasTerapeuta: Route[] = [
         loadComponent: () => import('./inicio/inicio').then((m) => m.InicioTerapeutaPagina),
       },
       {
+        path: 'pacientes',
+        title: 'Pacientes',
+        loadComponent: () => import('./pacientes/pacientes').then((m) => m.PacientesPagina),
+      },
+      {
         path: 'sobre',
         title: 'Sobre o modo terapeuta',
         loadComponent: () => import('./sobre/sobre').then((m) => m.SobreTerapeutaPagina),

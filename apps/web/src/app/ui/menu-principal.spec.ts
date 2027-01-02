@@ -47,7 +47,7 @@ describe('destinoAtual no modo terapeuta', () => {
   it('casa com os destinos passados, não com os do diário', () => {
     expect(destinoAtual('/terapeuta', DESTINOS_TERAPEUTA)?.rotulo).toBe('Início');
     expect(destinoAtual('/terapeuta/ajustes', DESTINOS_TERAPEUTA)?.rotulo).toBe('Ajustes');
-    expect(destinoAtual('/terapeuta/pacientes', DESTINOS_TERAPEUTA)).toBeUndefined();
+    expect(destinoAtual('/terapeuta/pacientes', DESTINOS_TERAPEUTA)?.rotulo).toBe('Pacientes');
     expect(destinoAtual('/hoje', DESTINOS_TERAPEUTA)).toBeUndefined();
   });
 });
@@ -134,7 +134,7 @@ describe('cd-menu-principal', () => {
     const rotulos = [...document.querySelectorAll('nav[aria-label="Navegação principal"] a')].map((a) =>
       a.textContent?.trim(),
     );
-    expect(rotulos).toEqual(['Início', 'Ajustes']);
+    expect(rotulos).toEqual(['Início', 'Pacientes', 'Ajustes']);
     expect(link('Início').getAttribute('aria-current')).toBe('page');
     expect(link('Ajustes').getAttribute('href')).toBe('/terapeuta/ajustes');
   });

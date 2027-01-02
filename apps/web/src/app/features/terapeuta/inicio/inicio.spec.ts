@@ -31,7 +31,11 @@ async function montar(opcoes: { perfil?: PerfilTerapeuta | null; pacientes?: Pac
       },
       {
         provide: PacientesStore,
-        useValue: { pacientes: signal(opcoes.pacientes ?? []), recentes: signal(opcoes.recentes ?? []) },
+        useValue: {
+          pacientes: signal(opcoes.pacientes ?? []),
+          ativos: signal((opcoes.pacientes ?? []).filter((p) => !p.encerradoEm)),
+          recentes: signal(opcoes.recentes ?? []),
+        },
       },
     ],
   });
@@ -56,6 +60,12 @@ describe('Início do modo', () => {
     expect(itens).toEqual(['APAna Paula', 'JOJoão']);
     expect(el.querySelector('cd-iniciais-paciente')?.getAttribute('aria-hidden')).toBe('true');
     expect(el.textContent).not.toContain('Aqui você organiza');
+  });
+
+  it('o cartão Pacientes conta só os ativos', async () => {
+    const encerrado = { ...pessoa('3', 'Marina'), encerradoEm: '2026-10-01' };
+    const el = await montar({ pacientes: [pessoa('1', 'Ana'), pessoa('2', 'João'), encerrado] });
+    expect(el.querySelector('a.cd-lista__item[href="/terapeuta/pacientes"]')?.textContent).toContain('2 ativos');
   });
 
   it('sem conseguir ler o perfil, diz o que fazer', async () => {

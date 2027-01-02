@@ -37,11 +37,12 @@ export const DESTINOS_MENU: readonly DestinoMenu[] = [
 ];
 
 /**
- * Destinos do menu no modo terapeuta. "Pacientes" entra com a lista (#54) e
- * "Sessões" com #57: sem item que leve a tela que ainda não existe.
+ * Destinos do menu no modo terapeuta. "Sessões" entra com #57: sem item que
+ * leve a tela que ainda não existe.
  */
 export const DESTINOS_TERAPEUTA: readonly DestinoMenu[] = [
   { rota: '/terapeuta', rotulo: 'Início', icone: 'hoje', exata: true },
+  { rota: '/terapeuta/pacientes', rotulo: 'Pacientes', icone: 'pessoas', exata: false },
   { rota: '/terapeuta/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: false },
 ];
 
