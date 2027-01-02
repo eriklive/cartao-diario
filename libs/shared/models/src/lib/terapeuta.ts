@@ -1,5 +1,7 @@
 import * as z from 'zod';
-import { IdSchema, InstanteSchema, VersionadoSchema } from './comum';
+import { IdSchema, InstanteSchema } from './comum';
+import { DocumentoBaseSchema } from './documento';
+import { PacienteSchema } from './paciente';
 
 /** Tamanho do PIN do modo terapeuta, em números (RN2). */
 export const PIN_MIN = 6;
@@ -61,17 +63,6 @@ export const PreferenciasModoSchema = z.object({
 });
 export type PreferenciasModo = z.infer<typeof PreferenciasModoSchema>;
 
-/**
- * Campos de todo documento do modo. Objetos "soltos": campos de uma versão
- * mais nova do app são mantidos ao regravar.
- */
-export const DocumentoBaseSchema = z.looseObject({
-  id: z.string().min(1),
-  tipo: z.string().min(1),
-  ...VersionadoSchema.shape,
-});
-export type DocumentoBase = z.infer<typeof DocumentoBaseSchema>;
-
 export const PerfilTerapeutaSchema = z.looseObject({
   ...DocumentoBaseSchema.shape,
   id: z.literal(ID_PERFIL_TERAPEUTA),
@@ -85,5 +76,5 @@ export const PerfilTerapeutaSchema = z.looseObject({
 export type PerfilTerapeuta = z.infer<typeof PerfilTerapeutaSchema>;
 
 /** Documentos que este app conhece. Os de outros tipos são guardados como estão. */
-export const DocumentoTerapeutaSchema = z.discriminatedUnion('tipo', [PerfilTerapeutaSchema]);
+export const DocumentoTerapeutaSchema = z.discriminatedUnion('tipo', [PerfilTerapeutaSchema, PacienteSchema]);
 export type DocumentoTerapeuta = z.infer<typeof DocumentoTerapeutaSchema>;
