@@ -71,9 +71,12 @@ export const TEXTO_DADOS_NAO_ABRIRAM = 'Não deu para abrir os dados do modo. Bl
               <h2 id="sec-recentes" class="cd-rotulo-secao">Abertos recentemente</h2>
               <ul class="cd-lista">
                 @for (p of recentes(); track p.id) {
-                  <li class="cd-lista__item">
-                    <cd-iniciais-paciente [nome]="p.nome" />
-                    <span class="cd-lista__titulo nome">{{ p.nome }}</span>
+                  <li>
+                    <a class="cd-lista__item" [routerLink]="['/terapeuta/pacientes', p.id]">
+                      <cd-iniciais-paciente [nome]="p.nome" />
+                      <span class="cd-lista__titulo nome">{{ p.nome }}</span>
+                      <cd-icone nome="avancar" [tamanho]="18" />
+                    </a>
                   </li>
                 }
               </ul>

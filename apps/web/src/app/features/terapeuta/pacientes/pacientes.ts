@@ -102,14 +102,17 @@ export function textoEncontrados(total: number): string {
         @if (lista().length) {
           <ul class="cd-lista">
             @for (p of lista(); track p.id) {
-              <li class="cd-lista__item">
-                <cd-iniciais-paciente [nome]="p.nome" />
-                <span class="cd-lista__texto">
-                  <span class="cd-lista__titulo nome">{{ p.nome }}</span>
-                  @if (p.encerradoEm) {
-                    <span class="cd-lista__detalhe">encerrado em {{ data(p.encerradoEm) }}</span>
-                  }
-                </span>
+              <li>
+                <a class="cd-lista__item" [routerLink]="['/terapeuta/pacientes', p.id]">
+                  <cd-iniciais-paciente [nome]="p.nome" />
+                  <span class="cd-lista__texto">
+                    <span class="cd-lista__titulo nome">{{ p.nome }}</span>
+                    @if (p.encerradoEm) {
+                      <span class="cd-lista__detalhe">encerrado em {{ data(p.encerradoEm) }}</span>
+                    }
+                  </span>
+                  <cd-icone nome="avancar" [tamanho]="18" />
+                </a>
               </li>
             }
           </ul>

@@ -144,8 +144,9 @@ export class NovoPacientePagina implements SaidaConfirmavel {
     this.salvando.set(true);
     this.fecharAlerta();
     const campos = camposDoForm(this.form());
+    let id: string;
     try {
-      await this.pacientes.criarPaciente(campos);
+      id = await this.pacientes.criarPaciente(campos);
     } catch (erro) {
       console.error('Falha ao salvar a ficha', erro);
       this.salvando.set(false);
@@ -156,7 +157,7 @@ export class NovoPacientePagina implements SaidaConfirmavel {
     }
     this.salvo = true;
     this.avisos.info(textoFichaCriada(campos.nome));
-    await this.router.navigate(['/terapeuta/pacientes'], { replaceUrl: true });
+    await this.router.navigate(['/terapeuta/pacientes', id], { replaceUrl: true });
   }
 
   private errosQueRestam(form: FormPaciente) {

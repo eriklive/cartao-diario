@@ -98,6 +98,7 @@ test('cadastro: erros com foco, descartar e salvar com contato', async ({ page }
   await page.getByLabel('Telefone').fill('(11) 98765-4321');
   await page.getByRole('button', { name: 'Salvar paciente' }).click();
   await expect(page.getByText('Ficha de Ana Paula criada.')).toBeVisible();
+  await expect(tituloDe(page, 'Ana Paula')).toBeVisible();
 });
 
 test('cadastro: o que foi digitado volta depois de bloquear', async ({ page }) => {
@@ -109,4 +110,39 @@ test('cadastro: o que foi digitado volta depois de bloquear', async ({ page }) =
   await desbloquear(page);
   await expect(page.getByLabel('Nome ou apelido')).toHaveValue('Bia');
   await expect(page.getByLabel('Observação (opcional)')).toHaveValue('Prefere manhã.');
+});
+
+test('ficha: contato e Ligar sem rolar, apoio, menu e nada do nome na URL', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const contatos = [{ id: idDe(9), nome: 'Regina', relacao: 'mãe', telefone: '(11) 98765-4321' }];
+  const documentos = [perfil(HOJE), paciente(idDe(1), 'Ana Paula', { contatos, inicioEm: '2026-03-10' })];
+  await restaurarEmAparelhoNovo(page, await arquivoDeBackup(documentos, HOJE));
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Pacientes' }).click();
+  await page.getByRole('link', { name: 'Ana Paula' }).click();
+
+  await expect(tituloDe(page, 'Ana Paula')).toBeVisible();
+  await expect(page.getByText('Em acompanhamento desde 03/2026')).toBeVisible();
+  const ligar = page.getByRole('link', { name: 'Ligar para Regina, mãe' });
+  await expect(ligar).toBeInViewport({ ratio: 1 });
+  await expect(ligar).toHaveAttribute('href', 'tel:11987654321');
+  await expect(page.getByRole('link', { name: /CVV 188/ })).toHaveAttribute('href', 'tel:188');
+  await expect(page.getByRole('link', { name: /SAMU 192/ })).toHaveAttribute('href', 'tel:192');
+  await expect(page).toHaveTitle('Ficha · Cartão Diário');
+  expect(page.url()).not.toMatch(/ana|paula/i);
+  await verificarAcessibilidade(page);
+
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  const folha = page.getByRole('dialog', { name: 'Mais ações' });
+  await expect(folha.getByRole('button')).toHaveText([/Bloquear agora/, /Editar ficha/, /Cancelar/]);
+  await verificarAcessibilidade(page);
+  await folha.getByRole('button', { name: 'Bloquear agora' }).click();
+  await desbloquear(page);
+  await expect(tituloDe(page, 'Ana Paula')).toBeVisible();
+
+  await page.goto('./terapeuta/pacientes/00000000-0000-4000-8000-000000000404');
+  await desbloquear(page);
+  await expect(page.getByText('Esta ficha não está mais neste aparelho.')).toBeVisible();
+  await page.getByRole('link', { name: 'Ver pacientes' }).click();
+  await expect(tituloDe(page, 'Pacientes')).toBeVisible();
 });

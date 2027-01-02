@@ -108,7 +108,7 @@ describe('NovoPacientePagina', () => {
     expect(t.pacientes.pacientes().map((p) => p.nome)).toEqual(['Ana']);
     expect(t.pacientes.rascunho()).toBeUndefined();
     expect(TestBed.inject(Avisos).lista().at(-1)?.texto).toBe('Ficha de Ana criada.');
-    expect(t.router.url).toBe('/terapeuta/pacientes');
+    expect(t.router.url).toBe(`/terapeuta/pacientes/${t.pacientes.pacientes()[0].id}`);
   });
 
   it('abre com o rascunho que ficou', async () => {
