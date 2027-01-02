@@ -14,3 +14,4 @@ export * from './lib/terapeuta/tentativas';
 export * from './lib/terapeuta/bloqueio';
 export * from './lib/terapeuta/cripto';
 export * from './lib/terapeuta/pacientes';
+export * from './lib/terapeuta/backup-cifrado';

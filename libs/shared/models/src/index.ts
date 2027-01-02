@@ -6,3 +6,4 @@ export * from './lib/explicacoes-habilidades';
 export * from './lib/documento';
 export * from './lib/paciente';
 export * from './lib/terapeuta';
+export * from './lib/backup-terapeuta';

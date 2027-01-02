@@ -73,22 +73,24 @@ export function gerarSal(): Uint8Array<ArrayBuffer> {
 
 /**
  * Chave AES-GCM 256 **não extraível** derivada do segredo (PIN ou senha do
- * backup) por PBKDF2-HMAC-SHA256. Serve para embrulhar a chave de dados e
- * para cifrar o conteúdo do backup. O segredo é normalizado (NFC) para a
- * mesma senha com acentos abrir em qualquer aparelho.
+ * backup) por PBKDF2-HMAC-SHA256. Por padrão só embrulha a chave de dados; o
+ * backup pede `usos` de cifrar. O segredo é normalizado (NFC) para a mesma
+ * senha com acentos abrir em qualquer aparelho.
  */
 export async function derivarChave(
   segredo: string,
   sal: Uint8Array<ArrayBuffer>,
   iteracoes: number = ITERACOES_PBKDF2,
+  usos: KeyUsage[] = ['wrapKey', 'unwrapKey'],
 ): Promise<CryptoKey> {
   const base = await subtle().importKey('raw', texto(segredo.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-  return subtle().deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: iteracoes }, base, ALG, false, [
-    'encrypt',
-    'decrypt',
-    'wrapKey',
-    'unwrapKey',
-  ]);
+  return subtle().deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: sal, iterations: iteracoes },
+    base,
+    ALG,
+    false,
+    usos,
+  );
 }
 
 /** Chave de dados nova. Extraível só para poder ser embrulhada. */
