@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { InstanteSchema } from './comum';
+import { IdSchema, InstanteSchema, VersionadoSchema } from './comum';
 
 /** Tamanho do PIN do modo terapeuta, em números (RN2). */
 export const PIN_MIN = 6;
@@ -32,3 +32,58 @@ export type ConfigBloqueio = z.infer<typeof ConfigBloqueioSchema>;
 
 /** O aviso de inatividade aparece este tempo antes de bloquear. */
 export const AVISO_INATIVIDADE_MS = 30_000;
+
+/** Quantos pacientes abertos recentemente o Início do modo guarda. */
+export const RECENTES_MAX = 3;
+export const ID_PERFIL_TERAPEUTA = 'perfil';
+export const NOME_TERAPEUTA_MAX = 40;
+
+const Base64Schema = z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/);
+
+/**
+ * O que fica em aberto no banco do modo (`meta.cofre`): o suficiente para
+ * derivar a chave do PIN e desembrulhar a chave de dados. Bytes em base64.
+ */
+export const MetaCofreSchema = z.object({
+  versao: z.literal(1),
+  kdf: z.object({
+    alg: z.literal('PBKDF2-SHA256'),
+    iteracoes: z.number().int().positive(),
+    sal: Base64Schema,
+  }),
+  chaveEmbrulhada: z.object({ iv: Base64Schema, dados: Base64Schema }),
+  criadoEm: InstanteSchema,
+});
+export type MetaCofre = z.infer<typeof MetaCofreSchema>;
+
+export const PreferenciasModoSchema = z.object({
+  ultimoModo: z.enum(['diario', 'terapeuta']),
+});
+export type PreferenciasModo = z.infer<typeof PreferenciasModoSchema>;
+
+/**
+ * Campos de todo documento do modo. Objetos "soltos": campos de uma versão
+ * mais nova do app são mantidos ao regravar.
+ */
+export const DocumentoBaseSchema = z.looseObject({
+  id: z.string().min(1),
+  tipo: z.string().min(1),
+  ...VersionadoSchema.shape,
+});
+export type DocumentoBase = z.infer<typeof DocumentoBaseSchema>;
+
+export const PerfilTerapeutaSchema = z.looseObject({
+  ...DocumentoBaseSchema.shape,
+  id: z.literal(ID_PERFIL_TERAPEUTA),
+  tipo: z.literal('perfil-terapeuta'),
+  nome: z.string().trim().min(1).max(NOME_TERAPEUTA_MAX).optional(),
+  ativadoEm: InstanteSchema,
+  ultimaMudancaEm: InstanteSchema,
+  ultimoBackupEm: InstanteSchema.optional(),
+  recentes: z.array(IdSchema).max(RECENTES_MAX),
+});
+export type PerfilTerapeuta = z.infer<typeof PerfilTerapeutaSchema>;
+
+/** Documentos que este app conhece. Os de outros tipos são guardados como estão. */
+export const DocumentoTerapeutaSchema = z.discriminatedUnion('tipo', [PerfilTerapeutaSchema]);
+export type DocumentoTerapeuta = z.infer<typeof DocumentoTerapeutaSchema>;
