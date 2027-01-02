@@ -14,8 +14,8 @@ export const appRoutes: Route[] = [
     canActivate: [exigeConfiguracao],
     children: [
       {
+        // Telas principais (com o botão de menu no cabeçalho).
         path: '',
-        loadComponent: () => import('./ui/layout-abas').then((m) => m.LayoutAbas),
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'hoje' },
           {

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { configurar, verificarAcessibilidade } from './apoio';
+import { irPeloMenu, itemAtualDoMenu } from './navegacao';
 
 test.beforeEach(async ({ page }) => {
   await configurar(page);
@@ -25,8 +26,9 @@ test('o guia mostra aviso, os 4 módulos com frase, Caminho do Meio, a fonte e n
   await expect(page.getByRole('heading', { level: 3, name: 'TIP' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Outra' })).toHaveCount(0);
   await expect(page.locator('.fonte i')).toHaveText('Treinamento de habilidades em DBT');
-  // Nenhuma aba da navegação fica marcada.
-  await expect(page.locator('nav a.ativo')).toHaveCount(0);
+  // O guia é uma tela principal: tem o menu e não tem o voltar.
+  await expect(page.getByRole('button', { name: 'Abrir menu' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Voltar', exact: true })).toHaveCount(0);
   await verificarAcessibilidade(page);
 });
 
@@ -58,7 +60,7 @@ test('abre e fecha sanfonas, várias ao mesmo tempo; TIP tem aviso de saúde e C
   await expect(page.locator('[aria-expanded="true"]')).toHaveCount(0);
 });
 
-test('pelo Hoje: o atalho abre o guia e o voltar devolve ao Hoje', async ({ page }) => {
+test('pelo Hoje: o atalho abre o guia e o voltar do sistema devolve ao Hoje', async ({ page }) => {
   const atalho = page.getByRole('link', { name: /^Guia de habilidades/ });
   await expect(atalho).toContainText('O que é cada uma, em poucas palavras');
   // Logo abaixo de "Fechar a semana".
@@ -71,24 +73,18 @@ test('pelo Hoje: o atalho abre o guia e o voltar devolve ao Hoje', async ({ page
   await atalho.click();
   await expect(page).toHaveURL(/\/habilidades$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
-  // A navegação continua com as mesmas abas, e nenhuma fica marcada no guia.
-  const nav = page.getByRole('navigation');
-  await expect(nav.getByRole('link')).toHaveText(['Hoje', 'Semana', 'Exportar', 'Ajustes']);
-  await expect(nav.locator('[aria-current="page"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
-  await expect(page).toHaveURL(/\/hoje$/);
+  // No menu, o Guia é a tela atual.
+  expect(await itemAtualDoMenu(page)).toBe('Guia de habilidades');
 
-  // O voltar do sistema também devolve ao Hoje.
-  await atalho.click();
-  await expect(page).toHaveURL(/\/habilidades$/);
+  // O voltar do sistema devolve ao Hoje.
   await page.goBack();
   await expect(page).toHaveURL(/\/hoje$/);
 });
 
-test('por Ajustes: a seção "Tratamento" vem antes de "Lembrete", e o voltar do guia devolve a Ajustes', async ({
+test('por Ajustes: a seção "Tratamento" vem antes de "Lembrete", e o voltar do sistema devolve a Ajustes', async ({
   page,
 }) => {
-  await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
+  await irPeloMenu(page, 'Ajustes');
   await expect(page).toHaveURL(/\/ajustes$/);
   await expect(page.getByRole('heading', { level: 2 })).toContainText(['Registro', 'Tratamento', 'Lembrete']);
   const item = page.getByRole('link', { name: /^Guia de habilidades/ });
@@ -97,17 +93,6 @@ test('por Ajustes: a seção "Tratamento" vem antes de "Lembrete", e o voltar do
 
   await item.click();
   await expect(page).toHaveURL(/\/habilidades$/);
-  await expect(page.getByRole('navigation').locator('[aria-current="page"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
-  await expect(page).toHaveURL(/\/ajustes$/);
-});
-
-test('por link direto, o voltar do guia vai para Hoje', async ({ page }) => {
-  await page.goto('./habilidades');
-  await expect(page.getByRole('heading', { level: 1, name: 'Guia de habilidades' })).toBeVisible();
-  await page.getByRole('button', { name: 'Voltar', exact: true }).click();
-  await expect(page).toHaveURL(/\/hoje$/);
-  // Hoje substituiu o guia no histórico: o voltar do sistema não traz o guia de novo.
   await page.goBack();
-  await expect(page).not.toHaveURL(/\/habilidades$/);
+  await expect(page).toHaveURL(/\/ajustes$/);
 });

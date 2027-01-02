@@ -2,20 +2,23 @@ import { DOCUMENT, Location } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Icone } from './icone';
+import { DESTINOS_MENU, type DestinoMenu, MenuPrincipal } from './menu-principal';
 
 /**
  * Título da tela com voltar opcional. Conteúdo projetado vira o subtítulo;
  * conteúdo com o atributo `cdAcoes` vai para a direita (botões `cd-botao-icone`).
  *
  * - `selo`: texto do selo discreto acima do título (ex.: "Modo terapeuta").
+ * - `menu`: botão de menu à direita, depois das ações; `destinosMenu` troca os itens.
  * - `voltarPara`: destino fixo do voltar.
  * - `voltarNoHistorico`: o voltar volta no histórico quando a pessoa veio de
  *   outra tela do app; aberta por link direto, vai para `voltarPara` (ou `/hoje`).
+ * - `menu`: botão de menu principal à direita (telas principais).
  */
 @Component({
   selector: 'cd-cabecalho',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, Icone],
+  imports: [RouterLink, Icone, MenuPrincipal],
   styles: `
     header {
       padding: 20px var(--cd-margem) 4px;
@@ -28,6 +31,7 @@ import { Icone } from './icone';
       color: var(--cd-texto);
     }
     .textos {
+      flex: 1;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -50,10 +54,16 @@ import { Icone } from './icone';
       display: flex;
       align-items: flex-start;
       gap: 4px;
-      margin: -6px -10px 0 0;
+      margin-top: -6px;
     }
     .acoes:empty {
       display: none;
+    }
+    h1:focus {
+      outline-offset: 4px;
+    }
+    .menu {
+      margin-top: -6px;
     }
   `,
   template: `
@@ -71,10 +81,13 @@ import { Icone } from './icone';
         @if (selo(); as texto) {
           <span class="selo"><cd-icone nome="cadeado" [tamanho]="14" aria-hidden="true" />{{ texto }}</span>
         }
-        <h1 class="cd-titulo-tela">{{ titulo() }}</h1>
+        <h1 class="cd-titulo-tela" tabindex="-1">{{ titulo() }}</h1>
         <div class="cd-subtitulo"><ng-content /></div>
       </div>
       <div class="acoes"><ng-content select="[cdAcoes]" /></div>
+      @if (menu()) {
+        <cd-menu-principal class="menu" [destinos]="destinosMenu()" />
+      }
     </header>
   `,
 })
@@ -84,6 +97,9 @@ export class Cabecalho {
   readonly rotuloVoltar = input('Voltar');
   readonly voltarNoHistorico = input(false);
   readonly selo = input<string | null>(null);
+  readonly menu = input(false);
+  /** Destinos do menu: os do diário por padrão; o modo terapeuta passa os seus. */
+  readonly destinosMenu = input<readonly DestinoMenu[]>(DESTINOS_MENU);
 
   private readonly location = inject(Location);
   private readonly router = inject(Router);

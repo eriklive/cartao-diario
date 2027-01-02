@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { configurar } from './apoio';
+import { irPeloMenu } from './navegacao';
 
 test('depois da primeira visita o app abre e exporta sem internet', async ({ page, context }) => {
   await configurar(page);
@@ -31,7 +32,7 @@ test('depois da primeira visita o app abre e exporta sem internet', async ({ pag
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Olá, Ana' })).toBeVisible();
-  await page.getByRole('link', { name: 'Exportar', exact: true }).click();
+  await irPeloMenu(page, 'Exportar');
   await page.getByRole('button', { name: 'Gerar PDF' }).click();
   await expect(page.getByRole('dialog', { name: 'Arquivo pronto' })).toBeVisible();
 

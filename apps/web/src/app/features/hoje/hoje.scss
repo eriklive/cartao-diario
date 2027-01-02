@@ -1,5 +1,18 @@
+.cd-tela {
+  position: relative;
+}
+
+/* Canto superior direito; a saudação deixa o lugar dele livre. */
+.menu {
+  position: absolute;
+  top: calc(var(--cd-seguro-topo) + 14px);
+  right: var(--cd-margem);
+  z-index: 1;
+}
+
 .saudacao {
   padding-top: 20px;
+  margin-right: 56px;
   display: flex;
   flex-direction: column;
   gap: 4px;

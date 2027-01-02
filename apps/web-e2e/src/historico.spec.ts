@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { configurar, semear, verificarAcessibilidade, type RegistroSemeado } from './apoio';
+import { itemAtualDoMenu } from './navegacao';
 
 /** Três semanas de uso até domingo, 18 de outubro (hoje nos testes). */
 async function semearTresSemanas(page: Page): Promise<void> {
@@ -26,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   await configurar(page, ['Gastar demais']);
 });
 
-test('3 semanas de uso: dias agrupados por semana, do mais recente ao mais antigo, com a aba Semana ativa', async ({
+test('3 semanas de uso: dias agrupados por semana, do mais recente ao mais antigo, com o item Histórico atual no menu', async ({
   page,
 }) => {
   await semearTresSemanas(page);
@@ -34,7 +35,7 @@ test('3 semanas de uso: dias agrupados por semana, do mais recente ao mais antig
 
   await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
   await expect(page.getByText('Suas páginas do diário, da mais recente para a mais antiga.')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Semana', exact: true })).toHaveAttribute('aria-current', 'page');
+  expect(await itemAtualDoMenu(page)).toBe('Histórico');
   // As semanas (o lembrete de backup, no fim, também tem um h2).
   await expect(page.locator('section.semana').getByRole('heading', { level: 2 })).toHaveText([
     '12–18 out · esta semana',
@@ -398,7 +399,7 @@ test('reler pelo Histórico um dia antigo com "Me matar" 4 mostra o apoio com o 
 });
 
 test.describe('Hoje e o lembrete de backup', () => {
-  test('Hoje → "Ver histórico" abre o Histórico com a semana atual no topo e a aba Semana ativa (1 toque)', async ({
+  test('Hoje → "Ver histórico" abre o Histórico com a semana atual no topo e o item Histórico atual no menu (1 toque)', async ({
     page,
   }) => {
     await semearTresSemanas(page);
@@ -414,7 +415,7 @@ test.describe('Hoje e o lembrete de backup', () => {
     await ver.click();
     await expect(page).toHaveURL(/\/historico$/);
     await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('12–18 out · esta semana');
-    await expect(page.getByRole('link', { name: 'Semana', exact: true })).toHaveAttribute('aria-current', 'page');
+    expect(await itemAtualDoMenu(page)).toBe('Histórico');
   });
 
   test('backup pendente: o cartão aparece no fim do Histórico, igual ao de Hoje, e "Fazer backup agora" baixa o arquivo', async ({

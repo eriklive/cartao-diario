@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { abrirNoDia, configurar, verificarAcessibilidade } from './apoio';
+import { irPeloMenu } from './navegacao';
 
 test('primeiro acesso leva a Hoje e fica guardado no aparelho', async ({ page }) => {
   await abrirNoDia(page);
@@ -40,7 +41,7 @@ test('primeiro acesso leva a Hoje e fica guardado no aparelho', async ({ page })
   await page.goto('./boas-vindas');
   await expect(page).toHaveURL(/\/hoje$/);
 
-  await page.getByRole('link', { name: 'Ajustes' }).click();
+  await irPeloMenu(page, 'Ajustes');
   await expect(page.getByText('Todos os dias às 22:00')).toBeVisible();
   await expect(page.getByText('3 impulsos · 1 comportamento-alvo')).toBeVisible();
 });
@@ -52,6 +53,6 @@ test('sem primeiro acesso, qualquer tela leva às boas-vindas', async ({ page })
 
 test('pular os alvos também conclui o primeiro acesso', async ({ page }) => {
   await configurar(page);
-  await page.getByRole('link', { name: 'Ajustes' }).click();
+  await irPeloMenu(page, 'Ajustes');
   await expect(page.getByText('3 impulsos · 0 comportamentos-alvo')).toBeVisible();
 });

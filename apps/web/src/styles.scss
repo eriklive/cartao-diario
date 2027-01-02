@@ -49,7 +49,6 @@
 
   --cd-margem: 20px;
   --cd-largura-max: 480px;
-  --cd-altura-nav: 76px;
   /* Altura do `cd-rodape` (sem a área segura): o foco nunca fica atrás dele. */
   --cd-altura-rodape: 88px;
   --cd-seguro-baixo: env(safe-area-inset-bottom, 0px);
@@ -160,16 +159,48 @@ legend {
   padding-top: var(--cd-seguro-topo);
 }
 
+/*
+ * Névoa: fundo das 6 telas principais (as do menu). As telas internas ficam
+ * com o --cd-fundo sólido. É uma camada fixa atrás do <main>, que cobre a
+ * janela inteira mesmo além de --cd-largura-max; não usa
+ * background-attachment: fixed, que o Safari iOS ignora.
+ *
+ * Contraste: o tom mais escuro permitido aqui é --cd-i1 (#dce4f0). Nesse pior
+ * ponto, --cd-texto tem 12,5:1, --cd-texto-suave 4,7:1 e --cd-primaria 6,9:1
+ * (AA). Não use tom mais escuro que --cd-i1 no gradiente: o axe não mede
+ * contraste sobre gradiente, então esta regra é a garantia.
+ * Só tokens: sem url(), imagem, fonte nova nem animação.
+ */
+.cd-tela--nevoa {
+  position: relative;
+  isolation: isolate;
+}
+
+.cd-tela--nevoa::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--cd-fundo);
+  background-image:
+    radial-gradient(ellipse 70% 45% at 100% 0%, var(--cd-primaria-suave), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 0% 50%, var(--cd-i1), transparent 70%),
+    linear-gradient(180deg, var(--cd-superficie-apagada), var(--cd-fundo));
+}
+
+@media (forced-colors: active) {
+  .cd-tela--nevoa::before {
+    background: Canvas;
+  }
+}
+
 .cd-conteudo {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 12px var(--cd-margem) 24px;
-}
-
-.cd-conteudo--com-nav {
-  padding-bottom: calc(var(--cd-altura-nav) + var(--cd-seguro-baixo) + 24px);
+  padding: 12px var(--cd-margem) calc(24px + var(--cd-seguro-baixo));
 }
 
 .cd-conteudo--com-rodape {
@@ -179,6 +210,8 @@ legend {
 /* Barra de ações fixa no rodapé (Concluir, Salvar…) */
 html:has(.cd-rodape) {
   scroll-padding-bottom: calc(var(--cd-altura-rodape) + var(--cd-seguro-baixo));
+  /* Os avisos (toasts) ficam acima do rodapé, sem cobrir o "Concluir". */
+  --cd-folga-avisos: var(--cd-altura-rodape);
 }
 
 .cd-rodape {
