@@ -146,3 +146,31 @@ test('ficha: contato e Ligar sem rolar, apoio, menu e nada do nome na URL', asyn
   await page.getByRole('link', { name: 'Ver pacientes' }).click();
   await expect(tituloDe(page, 'Pacientes')).toBeVisible();
 });
+
+test('editar: salva sozinho, sobrevive a recarregar e pergunta sobre telefone incompleto', async ({ page }) => {
+  await restaurarEmAparelhoNovo(page, await arquivoDeBackup([perfil(HOJE), paciente(idDe(1), 'Ana')], HOJE));
+  await page.goto(`./terapeuta/pacientes/${idDe(1)}`);
+  await desbloquear(page);
+  await page.getByRole('link', { name: 'Adicionar contato' }).click();
+  await expect(page).toHaveTitle('Editar ficha · Cartão Diário');
+  await expect(page.getByRole('group', { name: 'Contato 1' }).getByLabel('Nome')).toBeFocused();
+
+  await page.getByLabel('Observação (opcional)').fill('Prefere manhã.');
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo' })).toBeVisible();
+  await verificarAcessibilidade(page);
+  await page.reload();
+  await desbloquear(page);
+  await expect(page.getByLabel('Observação (opcional)')).toHaveValue('Prefere manhã.');
+
+  await page.getByRole('button', { name: 'Adicionar contato' }).click();
+  await page.getByRole('group', { name: 'Contato 1' }).getByLabel('Nome').fill('Regina');
+  await page.getByLabel('Telefone').fill('123');
+  await page.getByRole('button', { name: 'Pronto' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'O telefone de Regina está incompleto' });
+  await expect(dialogo).toBeVisible();
+  await verificarAcessibilidade(page);
+  await dialogo.getByRole('button', { name: 'Sair sem esse contato' }).click();
+  await expect(tituloDe(page, 'Ana')).toBeVisible();
+  await expect(page.getByText('Prefere manhã.')).toBeVisible();
+  await expect(page.getByText('Nenhum contato de emergência ainda.')).toBeVisible();
+});

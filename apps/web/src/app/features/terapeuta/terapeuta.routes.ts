@@ -65,6 +65,12 @@ export const rotasTerapeuta: Route[] = [
         loadComponent: () => import('./ficha/ficha').then((m) => m.FichaPacientePagina),
       },
       {
+        path: 'pacientes/:id/editar',
+        title: 'Editar ficha',
+        canDeactivate: [confirmarSaida],
+        loadComponent: () => import('./paciente-form/editar').then((m) => m.EditarPacientePagina),
+      },
+      {
         path: 'sobre',
         title: 'Sobre o modo terapeuta',
         loadComponent: () => import('./sobre/sobre').then((m) => m.SobreTerapeutaPagina),

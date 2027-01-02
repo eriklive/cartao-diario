@@ -1,5 +1,11 @@
 import { validarInicio } from '@cartao/shared/domain';
-import { MENSAGENS_PACIENTE, NOME_PACIENTE_MAX, telefoneValido, type DataLocal } from '@cartao/shared/models';
+import {
+  MENSAGENS_PACIENTE,
+  NOME_PACIENTE_MAX,
+  telefoneValido,
+  type DataLocal,
+  type Paciente,
+} from '@cartao/shared/models';
 import { novoId } from '../../../core/dados/ids';
 import type { CamposPaciente, CamposRascunho } from '../../../core/terapeuta/pacientes';
 
@@ -66,4 +72,53 @@ export function camposDoForm(form: FormPaciente): CamposPaciente {
     observacao: form.observacao.trim() ? form.observacao : undefined,
     contatos: form.contatos.filter((c) => !contatoEmBranco(c)).map(contatoParaGravar),
   };
+}
+
+/** O formulário preenchido com o que está na ficha. */
+export function formDoPaciente(p: Paciente): FormPaciente {
+  return {
+    nome: p.nome,
+    inicioEm: p.inicioEm ?? '',
+    observacao: p.observacao ?? '',
+    contatos: p.contatos.map((c) => ({
+      id: c.id,
+      nome: c.nome ?? '',
+      relacao: c.relacao ?? '',
+      telefone: c.telefone,
+    })),
+  };
+}
+
+/** Os contatos preenchidos cujo telefone não vale. */
+export function contatosComErro(form: FormPaciente): ContatoForm[] {
+  return form.contatos.filter((c) => !contatoEmBranco(c) && !telefoneValido(c.telefone.trim()));
+}
+
+/**
+ * O que dá para gravar agora, no salvamento automático: nome ou data com erro
+ * não entram (vale o que já estava), e um contato com o telefone pela metade
+ * fica como estava antes (se for novo, ainda não entra).
+ */
+export function camposParaAtualizar(form: FormPaciente, atual: Paciente, hoje: DataLocal): CamposPaciente {
+  const campos = camposDoForm(form);
+  return {
+    nome: erroDoNome(form.nome) ? atual.nome : campos.nome,
+    inicioEm: erroDoInicio(form.inicioEm, hoje) ? atual.inicioEm : campos.inicioEm,
+    observacao: campos.observacao,
+    contatos: form.contatos.flatMap((c) => {
+      if (contatoEmBranco(c)) return [];
+      const antes = atual.contatos.find((a) => a.id === c.id);
+      if (!telefoneValido(c.telefone.trim())) return antes ? [antes] : [];
+      // Mantém campos que uma versão mais nova do app tenha gravado no contato.
+      const { nome: _, relacao: __, ...resto } = antes ?? {};
+      return [{ ...resto, ...contatoParaGravar(c) }];
+    }),
+  };
+}
+
+/** A gravação mudaria alguma coisa na ficha? */
+export function mudaAFicha(campos: CamposPaciente, atual: Paciente): boolean {
+  const chave = (c: CamposPaciente) =>
+    JSON.stringify([c.nome, c.inicioEm, c.observacao, c.contatos.map((x) => [x.id, x.nome, x.relacao, x.telefone])]);
+  return chave(campos) !== chave(atual);
 }
