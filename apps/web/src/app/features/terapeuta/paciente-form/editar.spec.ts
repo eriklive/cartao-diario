@@ -104,6 +104,25 @@ describe('EditarPacientePagina', () => {
     expect(t.status()).toBe('Salvo');
   });
 
+  it('a gravação automática não mexe no que está sendo digitado', async () => {
+    const t = await montar();
+    await t.digitar('input', 'Ana ');
+    const nome = t.tela.querySelector<HTMLInputElement>('input') as HTMLInputElement;
+    await t.digitar('textarea', 'manhã');
+    await t.estabilizar(600);
+    expect(t.ana().observacao).toBe('manhã');
+    expect(nome.value).toBe('Ana ');
+  });
+
+  it('a gravação automática mantém o telefone pela metade na tela', async () => {
+    const t = await montar();
+    await t.digitar('input[type=tel]', '123');
+    await t.digitar('textarea', 'manhã');
+    await t.estabilizar(600);
+    expect(t.ana().observacao).toBe('manhã');
+    expect(t.tela.querySelector<HTMLInputElement>('input[type=tel]')?.value).toBe('123');
+  });
+
   it('grava na hora quando o app é escondido', async () => {
     const t = await montar();
     await t.digitar('textarea', 'manhã');

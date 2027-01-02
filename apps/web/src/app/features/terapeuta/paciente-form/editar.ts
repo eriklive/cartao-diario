@@ -11,6 +11,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -131,11 +132,13 @@ export class EditarPacientePagina implements SaidaConfirmavel {
   protected readonly paciente = computed(() => this.pacientes.pacientes().find((p) => p.id === this.id()));
   protected readonly aberto = computed(() => this.store.perfil() !== null);
   protected readonly rotaFicha = computed(() => `/terapeuta/pacientes/${this.id()}`);
+  /** Só muda quando a ficha aparece ou é trocada: a gravação automática não refaz o formulário. */
+  private readonly fichaNaTela = computed(() => (this.paciente() ? this.id() : ''));
   /** Preenchido ao abrir; depois, manda o que está na tela. */
   protected readonly form = linkedSignal<string, FormPaciente>({
-    source: this.id,
+    source: this.fichaNaTela,
     computation: () => {
-      const p = this.paciente();
+      const p = untracked(this.paciente);
       return p ? formDoPaciente(p) : formVazio();
     },
   });
