@@ -112,8 +112,9 @@ export class SessaoTerapeuta {
     try {
       chave = await this.cofre.abrir(pin);
     } catch (erro) {
-      if (erro instanceof PinIncorreto) return this.contarErro();
-      throw erro;
+      if (!(erro instanceof PinIncorreto)) throw erro;
+      // Saiu no meio: a tentativa é descartada. Não revela nada, porque o PIN certo também não abre.
+      return geracao === this.geracao ? this.contarErro() : { ok: false, motivo: 'cancelado' };
     }
     const documentos = await this.cofre.lerTudo(chave);
     if (geracao !== this.geracao) return { ok: false, motivo: 'cancelado' };

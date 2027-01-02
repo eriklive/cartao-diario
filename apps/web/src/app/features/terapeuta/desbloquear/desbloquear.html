@@ -4,10 +4,23 @@
     <span class="cadeado" aria-hidden="true"><cd-icone nome="cadeado" [tamanho]="40" /></span>
     <h1 class="cd-titulo-tela" tabindex="-1">Digite seu PIN</h1>
 
+    @if (emPausa()) {
+      <div #avisoPausa class="cd-aviso pausa" tabindex="-1">
+        <p class="cd-visualmente-oculto" role="alert">{{ textoAcessivel() }}</p>
+        <div aria-hidden="true">
+          <p>Muitas tentativas seguidas.</p>
+          <p>Você pode tentar de novo em</p>
+          <p class="relogio">{{ relogioDaPausa() }}</p>
+          <p>Nada foi apagado.</p>
+        </div>
+      </div>
+    }
+    <p class="cd-ajuda" aria-live="polite">{{ liberado() }}</p>
+
     <cd-teclado-pin
       [valor]="pin()"
       [erro]="erro()"
-      [desabilitado]="abrindo()"
+      [desabilitado]="abrindo() || emPausa()"
       (valorChange)="digitar($event)"
       (enviar)="desbloquear()"
     />
@@ -21,5 +34,15 @@
     >
       {{ abrindo() ? 'Abrindo…' : 'Desbloquear' }}
     </button>
+
+    <div class="saidas">
+      @if (temDiario()) {
+        <a class="cd-botao cd-botao--texto" routerLink="/hoje" (click)="irParaDiario()">
+          Ir para meu diário
+          <cd-icone nome="avancar" [tamanho]="18" />
+        </a>
+      }
+      <cd-apoio-cvv />
+    </div>
   </div>
 </main>

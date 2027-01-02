@@ -23,3 +23,22 @@
 cd-teclado-pin {
   align-self: stretch;
 }
+
+.pausa {
+  align-self: stretch;
+}
+
+.relogio {
+  font-family: var(--cd-fonte-titulo);
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.saidas {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-top: 1px solid var(--cd-borda);
+  padding-top: 8px;
+}

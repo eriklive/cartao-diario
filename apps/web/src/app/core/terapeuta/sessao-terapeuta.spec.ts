@@ -103,6 +103,11 @@ describe('SessaoTerapeuta e TerapeutaStore', () => {
     expect(await tentativa).toEqual({ ok: false, motivo: 'cancelado' });
     expect(aba.sessao.estado()).toBe('bloqueado');
     expect(await aba.sessao.tentativas()).toEqual({ erros: 0 });
+
+    const errada = aba.sessao.desbloquear('000001');
+    aba.sessao.bloquear('ausencia');
+    expect(await errada).toEqual({ ok: false, motivo: 'cancelado' });
+    expect(await aba.sessao.tentativas()).toEqual({ erros: 0 });
   });
 
   it('depois de 5 erros, nem o PIN certo é tentado durante a pausa, e nada mais conta', async () => {

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrirNoDia, configurar, verificarAcessibilidade } from './apoio';
+import { AGORA, abrirNoDia, configurar, verificarAcessibilidade } from './apoio';
 
 const PIN = '482915';
 const tituloDe = (page: Page, nome: string) => page.getByRole('heading', { level: 1, name: nome });
@@ -69,7 +69,9 @@ test('recarregar pede o PIN; PIN errado avisa; o certo volta ao modo e o voltar 
 
   await digitar(page, '000001');
   await page.getByRole('button', { name: 'Desbloquear' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'PIN incorreto.' })).toBeVisible();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Mais 4 tentativas antes de uma pausa de 30 segundos.' }),
+  ).toBeVisible();
   await expect(page.getByLabel('PIN', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('PIN', { exact: true })).toBeFocused();
   await verificarAcessibilidade(page);
@@ -95,3 +97,69 @@ for (const volta of ['https://exemplo.com', '/hoje']) {
     await expect(page).toHaveURL(/\/terapeuta$/);
   });
 }
+
+/** Envia um PIN errado e espera a resposta (o campo volta vazio). */
+async function errar(page: Page): Promise<void> {
+  await digitar(page, '000001');
+  await page.getByRole('button', { name: 'Desbloquear' }).click();
+  await expect(page.getByLabel('PIN', { exact: true })).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Desbloquear' })).toBeVisible();
+}
+
+const passar = (page: Page, segundos: number) => page.clock.setFixedTime(new Date(AGORA.getTime() + segundos * 1000));
+
+test('5 erros: pausa que sobrevive a recarregar e cresce, com o CVV e o diário funcionando', async ({ page }) => {
+  await configurar(page);
+  await criarModo(page);
+  await page.reload();
+  for (let i = 0; i < 5; i++) await errar(page);
+
+  const relogio = page.locator('.relogio');
+  await expect(relogio).toHaveText('0:30');
+  await expect(page.locator('.pausa')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Desbloquear' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '1', exact: true })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'CVV 188' })).toHaveAttribute('href', 'tel:188');
+  await verificarAcessibilidade(page);
+
+  await page.reload();
+  await expect(relogio).toHaveText('0:30');
+  await expect(page.getByRole('button', { name: 'Desbloquear' })).toBeDisabled();
+
+  // Cada erro depois de uma pausa aumenta a próxima: 1 min, 5 min e 15 min.
+  let segundos = 0;
+  for (const [pausa, proxima] of [
+    [30, '1 min'],
+    [60, '5 min'],
+    [300, '15 min'],
+  ] as const) {
+    segundos += pausa + 1;
+    await passar(page, segundos);
+    await expect(page.getByText('Você pode tentar de novo agora.')).toBeVisible();
+    await expect(page.getByLabel('PIN', { exact: true })).toBeFocused();
+    await errar(page);
+    await expect(relogio).toHaveText(proxima);
+  }
+
+  await page.getByRole('link', { name: 'Ir para meu diário' }).click();
+  await page.waitForURL('**/hoje');
+  await expect(tituloDe(page, 'Olá, Ana')).toBeVisible();
+
+  // Nada foi apagado: depois da pausa, o PIN certo abre o modo.
+  await passar(page, segundos + 901);
+  await page.goto('./terapeuta');
+  await digitar(page, PIN);
+  await page.getByRole('button', { name: 'Desbloquear' }).click();
+  await expect(tituloDe(page, 'Olá')).toBeVisible();
+});
+
+test('sem diário pessoal, a tela do PIN não oferece "Ir para meu diário"', async ({ page }) => {
+  await abrirNoDia(page);
+  await page.waitForURL('**/boas-vindas');
+  await criarModo(page);
+  await page.reload();
+  for (let i = 0; i < 5; i++) await errar(page);
+  await expect(page.locator('.relogio')).toHaveText('0:30');
+  await expect(page.getByRole('link', { name: 'Ir para meu diário' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'CVV 188' })).toBeVisible();
+});
