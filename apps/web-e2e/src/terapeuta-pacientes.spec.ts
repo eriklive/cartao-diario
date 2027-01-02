@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { verificarAcessibilidade } from './apoio';
 import { arquivoDeBackup, idDe, paciente, perfil } from './backup-do-modo';
-import { desbloquear, restaurarEmAparelhoNovo, tituloDe } from './terapeuta';
+import { criarModo, desbloquear, restaurarEmAparelhoNovo, tituloDe } from './terapeuta';
 
 const HOJE = new Date('2026-10-18T12:00:00Z');
 
@@ -67,4 +67,46 @@ test('lista vazia explica o que é', async ({ page }) => {
   await page.getByRole('navigation').getByRole('link', { name: 'Pacientes' }).click();
   await expect(page.getByText('Aqui você organiza as pessoas que acompanha')).toBeVisible();
   await verificarAcessibilidade(page);
+});
+
+test('cadastro: erros com foco, descartar e salvar com contato', async ({ page }) => {
+  await criarModo(page);
+  await page.getByRole('link', { name: 'Cadastrar primeiro paciente' }).click();
+  await expect(tituloDe(page, 'Novo paciente')).toBeVisible();
+  await expect(page).toHaveTitle('Novo paciente · Cartão Diário');
+
+  await page.getByRole('button', { name: 'Salvar paciente' }).click();
+  await expect(page.getByLabel('Nome ou apelido')).toBeFocused();
+  await expect(page.getByText('Escreva um nome ou apelido.')).toBeVisible();
+  await page.getByRole('button', { name: 'Adicionar contato' }).click();
+  await page.getByLabel('Telefone').fill('1234567');
+  await page.getByRole('button', { name: 'Salvar paciente' }).click();
+  await expect(page.getByText('Confira o telefone', { exact: false })).toBeVisible();
+  await verificarAcessibilidade(page);
+
+  await page.getByRole('button', { name: 'Voltar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Descartar este cadastro?' })).toBeVisible();
+  await verificarAcessibilidade(page);
+  await page.getByRole('button', { name: 'Descartar' }).click();
+  await expect(tituloDe(page, 'Olá')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Cadastrar primeiro paciente' }).click();
+  await expect(page.getByLabel('Nome ou apelido')).toHaveValue('');
+  await page.getByLabel('Nome ou apelido').fill('Ana Paula');
+  await page.getByRole('button', { name: 'Adicionar contato' }).click();
+  await page.getByRole('group', { name: 'Contato 1' }).getByLabel('Nome').fill('Regina');
+  await page.getByLabel('Telefone').fill('(11) 98765-4321');
+  await page.getByRole('button', { name: 'Salvar paciente' }).click();
+  await expect(page.getByText('Ficha de Ana Paula criada.')).toBeVisible();
+});
+
+test('cadastro: o que foi digitado volta depois de bloquear', async ({ page }) => {
+  await criarModo(page);
+  await page.getByRole('link', { name: 'Cadastrar primeiro paciente' }).click();
+  await page.getByLabel('Nome ou apelido').fill('Bia');
+  await page.getByLabel('Observação (opcional)').fill('Prefere manhã.');
+  await page.reload();
+  await desbloquear(page);
+  await expect(page.getByLabel('Nome ou apelido')).toHaveValue('Bia');
+  await expect(page.getByLabel('Observação (opcional)')).toHaveValue('Prefere manhã.');
 });

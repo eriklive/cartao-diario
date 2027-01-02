@@ -60,6 +60,9 @@ export const TEXTO_DADOS_NAO_ABRIRAM = 'Não deu para abrir os dados do modo. Bl
                 Aqui você organiza as pessoas que acompanha: ficha curta e contatos de emergência. Tudo fica só neste
                 aparelho.
               </p>
+              <a class="cd-botao cd-botao--primario" routerLink="/terapeuta/pacientes/novo">
+                Cadastrar primeiro paciente
+              </a>
             </div>
             <a class="cd-botao cd-botao--texto" routerLink="/terapeuta/sobre">Sobre o modo terapeuta</a>
           }

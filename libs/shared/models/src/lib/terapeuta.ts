@@ -40,6 +40,24 @@ export const RECENTES_MAX = 3;
 export const ID_PERFIL_TERAPEUTA = 'perfil';
 export const NOME_TERAPEUTA_MAX = 40;
 
+export const ID_RASCUNHO_PACIENTE = 'novo-paciente';
+
+/**
+ * O cadastro ainda não salvo, cifrado como o resto: sobrevive ao bloqueio sem
+ * ficar decifrado na memória. Os campos são o texto como foi digitado, sem
+ * validação; nunca aparece em lista.
+ */
+export const RascunhoPacienteSchema = z.looseObject({
+  ...DocumentoBaseSchema.shape,
+  id: z.literal(ID_RASCUNHO_PACIENTE),
+  tipo: z.literal('rascunho'),
+  nome: z.string(),
+  inicioEm: z.string(),
+  observacao: z.string(),
+  contatos: z.array(z.object({ id: IdSchema, nome: z.string(), relacao: z.string(), telefone: z.string() })),
+});
+export type RascunhoPaciente = z.infer<typeof RascunhoPacienteSchema>;
+
 const Base64Schema = z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/);
 
 /**
@@ -76,5 +94,9 @@ export const PerfilTerapeutaSchema = z.looseObject({
 export type PerfilTerapeuta = z.infer<typeof PerfilTerapeutaSchema>;
 
 /** Documentos que este app conhece. Os de outros tipos são guardados como estão. */
-export const DocumentoTerapeutaSchema = z.discriminatedUnion('tipo', [PerfilTerapeutaSchema, PacienteSchema]);
+export const DocumentoTerapeutaSchema = z.discriminatedUnion('tipo', [
+  PerfilTerapeutaSchema,
+  PacienteSchema,
+  RascunhoPacienteSchema,
+]);
 export type DocumentoTerapeuta = z.infer<typeof DocumentoTerapeutaSchema>;

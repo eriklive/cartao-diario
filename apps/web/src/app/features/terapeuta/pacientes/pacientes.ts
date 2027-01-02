@@ -5,6 +5,7 @@ import { contarPorAba, filtrarPacientes, formatarDataNumerica, type AbaPacientes
 import { map } from 'rxjs';
 import { PacientesStore } from '../../../core/terapeuta/pacientes';
 import { Cabecalho } from '../../../ui/cabecalho';
+import { Icone } from '../../../ui/icone';
 import { DESTINOS_TERAPEUTA } from '../../../ui/menu-principal';
 import { BotaoBloquear } from '../botao-bloquear';
 import { IniciaisPaciente } from '../iniciais-paciente';
@@ -24,7 +25,7 @@ export function textoEncontrados(total: number): string {
 @Component({
   selector: 'cd-pacientes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BotaoBloquear, Cabecalho, IniciaisPaciente, RouterLink],
+  imports: [BotaoBloquear, Cabecalho, Icone, IniciaisPaciente, RouterLink],
   styles: `
     .abas {
       display: grid;
@@ -63,6 +64,9 @@ export function textoEncontrados(total: number): string {
     <main class="cd-tela">
       <cd-cabecalho titulo="Pacientes" selo="Modo terapeuta" [menu]="true" [destinosMenu]="destinos">
         <cd-botao-bloquear cdAcoes />
+        <a cdAcoes class="cd-botao-icone" routerLink="/terapeuta/pacientes/novo" aria-label="Novo paciente">
+          <cd-icone nome="mais" [tamanho]="22" />
+        </a>
       </cd-cabecalho>
 
       <div class="cd-conteudo">
@@ -128,6 +132,7 @@ export function textoEncontrados(total: number): string {
             Aqui você organiza as pessoas que acompanha: ficha curta e contatos de emergência. Tudo fica só neste
             aparelho.
           </p>
+          <a class="cd-botao cd-botao--primario" routerLink="/terapeuta/pacientes/novo">Cadastrar primeiro paciente</a>
         } @else {
           <p>Nenhum acompanhamento encerrado. Quando você encerrar um, ele vem para cá, sem perder nada.</p>
         }

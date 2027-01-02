@@ -2,11 +2,13 @@ import { Injectable, computed, inject, type Signal } from '@angular/core';
 import { atualizarRecentes, filtrarPacientes, validarInicio } from '@cartao/shared/domain';
 import {
   ID_PERFIL_TERAPEUTA,
+  ID_RASCUNHO_PACIENTE,
   MENSAGENS_PACIENTE,
   PacienteSchema,
   type DocumentoBase,
   type Paciente,
   type PerfilTerapeuta,
+  type RascunhoPaciente,
 } from '@cartao/shared/models';
 import { ErroDeValidacao } from '../dados/cartao-store';
 import { novoId } from '../dados/ids';
@@ -14,6 +16,8 @@ import { Relogio } from '../relogio';
 import { TerapeutaStore } from './terapeuta-store';
 
 export type CamposPaciente = Pick<Paciente, 'nome' | 'inicioEm' | 'observacao' | 'contatos'>;
+
+export type CamposRascunho = Pick<RascunhoPaciente, 'nome' | 'inicioEm' | 'observacao' | 'contatos'>;
 
 export const TEXTO_FICHA_INEXISTENTE = 'Esta ficha não está mais neste aparelho.';
 export const TEXTO_APAGAR_SO_ENCERRADO = 'Encerre o acompanhamento antes de apagar.';
@@ -48,8 +52,25 @@ export class PacientesStore {
       criadoEm: agora,
       atualizadoEm: agora,
     });
-    await this.store.salvar([paciente]);
+    // O cadastro salvo leva o rascunho junto, na mesma transação.
+    await this.store.alterar(() => ({ salvar: [paciente], remover: [ID_RASCUNHO_PACIENTE], mudanca: true }));
     return paciente.id;
+  }
+
+  /** O cadastro começado e não salvo, se houver. */
+  rascunho(): CamposRascunho | undefined {
+    return this.store.documentos().find((d) => d.id === ID_RASCUNHO_PACIENTE) as CamposRascunho | undefined;
+  }
+
+  /** Não conta como mudança nos dados (não dispara o lembrete de backup). */
+  guardarRascunho(campos: CamposRascunho): Promise<void> {
+    const agora = this.relogio.instante();
+    const rascunho = { ...campos, id: ID_RASCUNHO_PACIENTE, tipo: 'rascunho', criadoEm: agora, atualizadoEm: agora };
+    return this.store.alterar(() => ({ salvar: [rascunho], mudanca: false }));
+  }
+
+  descartarRascunho(): Promise<void> {
+    return this.store.alterar(() => ({ remover: [ID_RASCUNHO_PACIENTE], mudanca: false }));
   }
 
   /** Muda só os campos recebidos; um campo recebido como `undefined` é apagado. */

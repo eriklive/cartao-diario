@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import type { CanMatchFn, Route } from '@angular/router';
+import { confirmarSaida } from '../../core/guardas';
 import { exigeModoAtivo, exigeModoDesbloqueado, exigeModoInexistente } from '../../core/terapeuta/guardas-terapeuta';
 import { SessaoTerapeuta } from '../../core/terapeuta/sessao-terapeuta';
 
@@ -51,6 +52,12 @@ export const rotasTerapeuta: Route[] = [
         path: 'pacientes',
         title: 'Pacientes',
         loadComponent: () => import('./pacientes/pacientes').then((m) => m.PacientesPagina),
+      },
+      {
+        path: 'pacientes/novo',
+        title: 'Novo paciente',
+        canDeactivate: [confirmarSaida],
+        loadComponent: () => import('./paciente-form/novo').then((m) => m.NovoPacientePagina),
       },
       {
         path: 'sobre',
