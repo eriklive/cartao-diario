@@ -19,8 +19,7 @@ import { BotaoBloquear } from '../botao-bloquear';
 export class InicioTerapeutaPagina {
   private readonly store = inject(TerapeutaStore);
 
-  /** Só o que já tem tela: "Ajustes" entra no menu com os Ajustes do modo (#69). */
-  protected readonly destinos = DESTINOS_TERAPEUTA.filter((d) => d.rota === '/terapeuta');
+  protected readonly destinos = DESTINOS_TERAPEUTA;
   protected readonly titulo = computed(() => {
     const nome = this.store.perfil()?.nome;
     return nome ? `Olá, ${nome}` : 'Olá';

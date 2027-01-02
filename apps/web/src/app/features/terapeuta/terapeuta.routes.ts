@@ -24,6 +24,16 @@ export const rotasTerapeuta: Route[] = [
         title: 'Início',
         loadComponent: () => import('./inicio/inicio').then((m) => m.InicioTerapeutaPagina),
       },
+      {
+        path: 'ajustes',
+        title: 'Ajustes',
+        loadComponent: () => import('./ajustes/ajustes').then((m) => m.AjustesTerapeutaPagina),
+      },
+      {
+        path: 'ajustes/bloqueio',
+        title: 'Bloqueio automático',
+        loadComponent: () => import('./ajustes/bloqueio').then((m) => m.BloqueioAutomaticoPagina),
+      },
     ],
   },
 ];

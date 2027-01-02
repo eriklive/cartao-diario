@@ -42,7 +42,7 @@ export const DESTINOS_MENU: readonly DestinoMenu[] = [
  */
 export const DESTINOS_TERAPEUTA: readonly DestinoMenu[] = [
   { rota: '/terapeuta', rotulo: 'Início', icone: 'hoje', exata: true },
-  { rota: '/terapeuta/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: true },
+  { rota: '/terapeuta/ajustes', rotulo: 'Ajustes', icone: 'ajustes', exata: false },
 ];
 
 /** O destino do menu que corresponde à URL (sem `?` e `#`), se houver. */

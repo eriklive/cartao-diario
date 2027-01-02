@@ -73,3 +73,27 @@ test('voltar para o diário bloqueia o modo', async ({ page }) => {
   await page.goForward();
   await expect(tituloDe(page, 'Digite seu PIN')).toBeVisible();
 });
+
+test('Ajustes: "Imediatamente" vale na hora; sair e voltar pede o PIN', async ({ page }) => {
+  await configurar(page);
+  await criarModo(page);
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Ajustes' }).click();
+  await expect(tituloDe(page, 'Ajustes')).toBeVisible();
+  await expect(page.getByText('Ao sair: 1 min · Sem uso: 5 min')).toBeVisible();
+  await verificarAcessibilidade(page);
+
+  await page.getByRole('link', { name: 'Bloqueio automático' }).click();
+  await expect(tituloDe(page, 'Bloqueio automático')).toBeVisible();
+  await verificarAcessibilidade(page);
+  await page.getByRole('radio', { name: 'Imediatamente' }).check();
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo.' })).toBeVisible();
+
+  await mudarVisibilidade(page, 'hidden');
+  await mudarVisibilidade(page, 'visible');
+  await expect(tituloDe(page, 'Digite seu PIN')).toBeVisible();
+  await desbloquear(page);
+  await expect(page.getByRole('radio', { name: 'Imediatamente' })).toBeChecked();
+  await page.getByRole('link', { name: 'Voltar' }).click();
+  await expect(page.getByText('Ao sair: imediatamente · Sem uso: 5 min')).toBeVisible();
+});
