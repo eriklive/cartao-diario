@@ -37,6 +37,14 @@ const dados: Dados = {
 };
 
 describe('backup', () => {
+  it('o identificador do diário vai e volta, sem subir a versão do backup', () => {
+    const diarioId = crypto.randomUUID();
+    const perfil = { nome: 'Ana', lembrete: { ativo: true, horario: '21:00' }, atualizadoEm: T, diarioId };
+    const lido = lerBackup(JSON.stringify(criarBackup({ ...dados, perfil }, new Date(T))));
+    expect(lido.ok && lido.backup.dados.perfil?.diarioId).toBe(diarioId);
+    expect(BACKUP_SCHEMA_VERSION).toBe(3);
+  });
+
   it('faz a ida e volta, zera "seguiu" sem impulso e não apaga H nem habilidades legados', () => {
     const texto = JSON.stringify(criarBackup(dados, new Date(T)));
     const lido = lerBackup(texto);

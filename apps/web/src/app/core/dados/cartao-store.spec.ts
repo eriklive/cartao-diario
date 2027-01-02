@@ -150,6 +150,55 @@ describe('CartaoStore', () => {
     expect((await destino.repo.lerTudo()).registros).toHaveLength(1);
   });
 
+  describe('identificador do diário', () => {
+    const entrada = { nome: 'Ana', alvos: [], lembrete: { ativo: false, horario: '21:00' } };
+    const X = '3f2b8c1a-9d4e-4a7b-8c2d-1e5f6a7b8c9d';
+
+    async function comBackup(diarioId: string | undefined) {
+      const origem = await criarStore();
+      await origem.store.concluirOnboarding(entrada);
+      const backup = origem.store.montarBackup();
+      const perfil = backup.dados.perfil;
+      if (!perfil) throw new Error('sem perfil');
+      const { diarioId: _, ...semId } = perfil;
+      const lido = lerBackup(
+        JSON.stringify({ ...backup, dados: { ...backup.dados, perfil: diarioId ? { ...semId, diarioId } : semId } }),
+      );
+      if (!lido.ok) throw new Error(lido.erro);
+      return lido.backup;
+    }
+
+    it('o primeiro acesso cria o id e ele sai no backup', async () => {
+      const { store } = await criarStore();
+      await store.concluirOnboarding(entrada);
+      expect(store.perfil()?.diarioId).toBeTruthy();
+      expect(store.montarBackup().dados.perfil?.diarioId).toBe(store.perfil()?.diarioId);
+    });
+
+    it('restaurar usa o id do backup, mesmo num aparelho que já tem outro', async () => {
+      const backup = await comBackup(X);
+      const destino = await criarStore();
+      await destino.store.concluirOnboarding(entrada);
+      await destino.store.restaurarBackup(backup);
+      expect(destino.store.perfil()?.diarioId).toBe(X);
+      expect((await destino.repo.lerTudo()).perfil?.diarioId).toBe(X);
+    });
+
+    it('backup antigo sem id mantém o do aparelho; num aparelho novo, ganha um', async () => {
+      const backup = await comBackup(undefined);
+      const destino = await criarStore();
+      await destino.store.concluirOnboarding(entrada);
+      const doAparelho = destino.store.perfil()?.diarioId;
+      await destino.store.restaurarBackup(backup);
+      expect(destino.store.perfil()?.diarioId).toBe(doAparelho);
+
+      const novo = await criarStore();
+      await novo.store.restaurarBackup(backup);
+      expect(novo.store.perfil()?.diarioId).toBeTruthy();
+      expect((await novo.repo.lerTudo()).perfil?.diarioId).toBe(novo.store.perfil()?.diarioId);
+    });
+  });
+
   describe('ocultar "Usar drogas"', () => {
     async function configurado() {
       const r = await criarStore();

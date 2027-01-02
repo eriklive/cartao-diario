@@ -16,6 +16,7 @@ import {
   type Mudancas,
   type Observavel,
 } from './cartao-repository';
+import { novoId } from './ids';
 
 const CHAVE_PERFIL = 'perfil';
 
@@ -44,6 +45,12 @@ async function migrarParaV2(tx: Transaction): Promise<void> {
   }
 }
 
+/** Upgrade 2 → 3, idempotente: o perfil existente ganha o identificador do diário. */
+async function migrarParaV3(tx: Transaction): Promise<void> {
+  const perfil: Perfil | undefined = await tx.table('perfil').get(CHAVE_PERFIL);
+  if (perfil && !perfil.diarioId) await tx.table('perfil').put({ ...perfil, diarioId: novoId() }, CHAVE_PERFIL);
+}
+
 export class BancoCartao extends Dexie {
   perfil!: Table<Perfil, string>;
   comportamentos!: EntityTable<Comportamento, 'id'>;
@@ -58,6 +65,8 @@ export class BancoCartao extends Dexie {
     // 2: DEAR e MAN viram DEAR MAN e, se já havia registros, o aviso de nomes fica pendente.
     // Índices iguais aos da 1: a versão existe pelo upgrade.
     this.version(2).stores(ESQUEMA_V1).upgrade(migrarParaV2);
+    // 3: o perfil ganha `diarioId`.
+    this.version(3).stores(ESQUEMA_V1).upgrade(migrarParaV3);
 
     // Outra aba abriu uma versão mais nova: fecha para não travar o upgrade dela.
     this.on('versionchange', () => {

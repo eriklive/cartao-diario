@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import type { Perfil, Registro } from '@cartao/shared/models';
+import { PerfilSchema, type Perfil, type Registro } from '@cartao/shared/models';
 import { BancoCartao, ESQUEMA_V1, IndexedDbCartaoRepository } from './indexeddb-cartao-repository';
 
 const T = '2026-10-18T21:00:00.000Z';
@@ -47,7 +47,7 @@ describe('BancoCartao: migração para a versão 2', () => {
     await criarBancoV1(nome, { perfil, registros });
     const { banco, dados } = await abrir(nome);
 
-    expect(banco.verno).toBe(2);
+    expect(banco.verno).toBe(3);
     expect(dados.registros).toHaveLength(4);
     const porChave = new Map(dados.registros.map((r) => [`${r.data}|${r.comportamentoId}`, r]));
     expect(porChave.get('2026-10-13|a')).toEqual({
@@ -58,7 +58,7 @@ describe('BancoCartao: migração para a versão 2', () => {
     expect(porChave.get('2026-10-14|a')).toEqual(registros[2]);
     expect(porChave.get('2026-10-15|a')).toEqual({ ...registros[3], habilidades: ['interpessoal.dear-man'] });
     expect(dados.dias).toEqual([{ data: '2026-10-13', concluidoEm: T, criadoEm: T, atualizadoEm: T }]);
-    expect(dados.perfil).toEqual({ ...perfil, avisoNomesHabilidades: 'pendente' });
+    expect(dados.perfil).toEqual({ ...perfil, avisoNomesHabilidades: 'pendente', diarioId: expect.any(String) });
     banco.close();
   });
 
@@ -132,6 +132,47 @@ describe('BancoCartao: migração para a versão 2', () => {
   });
 });
 
+describe('BancoCartao: migração para a versão 3', () => {
+  /** O banco como a versão 2 deixava no aparelho. */
+  async function criarBancoV2(nome: string, comPerfil?: Perfil) {
+    const v2 = new Dexie(nome);
+    v2.version(1).stores(ESQUEMA_V1);
+    v2.version(2).stores(ESQUEMA_V1);
+    await v2.open();
+    if (comPerfil) await v2.table('perfil').put(comPerfil, 'perfil');
+    v2.close();
+  }
+
+  it('dá um diarioId ao perfil, e ele não muda nas aberturas seguintes', async () => {
+    const nome = novoNome();
+    await criarBancoV2(nome, perfil);
+    const primeira = await abrir(nome);
+    const diarioId = primeira.dados.perfil?.diarioId;
+    expect(PerfilSchema.parse(primeira.dados.perfil).diarioId).toBe(diarioId);
+    expect(diarioId).toBeTruthy();
+    expect(primeira.dados.perfil).toEqual({ ...perfil, diarioId });
+    primeira.banco.close();
+    const segunda = await abrir(nome);
+    expect(segunda.dados.perfil?.diarioId).toBe(diarioId);
+    segunda.banco.close();
+  });
+
+  it('mantém o id que já existir e não inventa perfil', async () => {
+    const comId = { ...perfil, diarioId: '3f2b8c1a-9d4e-4a7b-8c2d-1e5f6a7b8c9d' };
+    const nome = novoNome();
+    await criarBancoV2(nome, comId);
+    const a = await abrir(nome);
+    expect(a.dados.perfil).toEqual(comId);
+    a.banco.close();
+
+    const vazio = novoNome();
+    await criarBancoV2(vazio);
+    const b = await abrir(vazio);
+    expect(b.dados.perfil).toBeNull();
+    b.banco.close();
+  });
+});
+
 describe('BancoCartao: outra janela com versão diferente', () => {
   it('fecha o banco e avisa quando outra janela abre uma versão mais nova', async () => {
     const nome = novoNome();
@@ -142,7 +183,7 @@ describe('BancoCartao: outra janela com versão diferente', () => {
     repo.escutarDesatualizado(aviso);
 
     const nova = new Dexie(nome);
-    nova.version(3).stores(ESQUEMA_V1);
+    nova.version(4).stores(ESQUEMA_V1);
     await nova.open();
 
     expect(aviso).toHaveBeenCalledWith('desatualizado');
@@ -177,7 +218,7 @@ describe('BancoCartao: outra janela com versão diferente', () => {
 
     antiga.close();
     await abrindo;
-    expect(banco.verno).toBe(2);
+    expect(banco.verno).toBe(3);
     banco.close();
   });
 });
